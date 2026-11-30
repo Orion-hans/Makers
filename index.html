@@ -7799,7 +7799,7 @@ window.__guideHTML=function(opt){
   /* ★ 2026-11-25 형 "SO 콘탁 18 합창 우 이런 것들 니가 다 만드는 거지?": 한 번 누름 패치가 있는 트랙은 콘탁 기본 소리를 따로 저장할 일이 없음 (패치 안에 콘탁 악기가 들어 있음). 그 줄과 표에서 뺌 */
   tracks.forEach(function(t){ const nm=t.info&&t.info.patchName; if(t.kb && nm && COMBO[nm+'|'+t.patch]){ t.kb=null; t.set=String(t.set||'').split('<br>').filter(function(x){ return x.indexOf('기본 소리 ')!==0; }).join('<br>'); } });
   /* ★ 2026-11-30 오후 형 "미디파일에 패치 이름을 넣어주면 더 빠를것": 트랙마다 누를 패치 이름(MIDI 그대로 기준: 한 번 누름, 없으면 (MIDI), 패치가 없는 트랙은 그대로)을 이 MIDI 에 짝지어 둠. 내려받을 때 트랙 이름으로 */
-  try{ const NMAP={}; tracks.forEach(function(t){ if(t.bin || t.i==null) return; const nm=t.info&&t.info.patchName; if(!nm) return; const cb=COMBO[nm+'|'+t.patch]; NMAP[t.i]=cb?cb:(t.pb?(nm+' (MIDI)'):nm); }); if(window.__soNameMapPut) window.__soNameMapPut(opt.midi, NMAP); }catch(e){ window.__soNameErr=String(e&&e.stack||e); }
+  try{ const NMAP={}; tracks.forEach(function(t){ if(t.bin || t.i==null) return; const nm=t.info&&t.info.patchName; if(!nm){ if(t.kb && t.kb.name) NMAP[t.i]=t.kb.name; return; } const cb=COMBO[nm+'|'+t.patch]; NMAP[t.i]=cb?cb:(t.pb?(nm+' (MIDI)'):nm); }); if(window.__soNameMapPut) window.__soNameMapPut(opt.midi, NMAP); }catch(e){ window.__soNameErr=String(e&&e.stack||e); }
   /* ★ 2026-11-26 형 "곡마다 니가 음색 골라서 다채롭게, 설명서도": 이 곡에서 팔레트(SANITY __kColor)로 바꿔 끼운 악기 */
   { const TO=Object.assign({},window.__KCOLOR_TO||{},window.__KPERC_TO||{}); const WAS={cym:'오케스트라 킷 심벌',mil:'오케스트라 킷 북(War Perc 2)',sn:'오케스트라 킷 북(War Perc 2)',wb:'오케스트라 킷 목탁(War Perc 3)',tri:'킷 조각 트라이앵글',chm:'킷 조각 마크 트리',tmp:'(팀파니 연타 롤을 새 트랙으로)',fcr:'(새로 겹친 트랙)',bow:'(새로 겹친 트랙)',gong:'(새로 겹친 트랙)',st:'현 스타카토',pz:'현 피치카토',arc:'현 아르코',tr:'현 트레몰로',wst:'플루트 섹션 스타카토',bst:'금관 섹션 스타카토',hn:'에픽 호른',wl:'목관 롱',vm:'스트라디바리 바이올린',vcm:'스트라디바리 첼로',ch:'합창 우',vib:'비브라폰',pno:'CSP 피아노',gl:'글로켄슈필',v8:'현 스타카토 8분 되풀이',flag:'(새로 겹친 트랙)'};
     const PLR=[]; tracks.forEach(function(t){ Object.keys(TO).some(function(k){ const pn=TO[k][0].replace(/^\[[^\]]*\]\s*/,''); if(String(t.patch||'').replace(/^\[[^\]]*\]\s*/,'')===pn){ const kb=window.__kbookOf && window.__kbookOf(pn); const nk=kb?kb.name.replace(/^SO 콘탁 \d+ /,''):pn; let row=PLR.find(function(x){ return x.k===k; }); if(!row){ row={k:k, nm:nk, was:WAS[k.split('_')[0]]||'', ns:[]}; PLR.push(row); } row.ns.push(t.n); return true; } return false; }); });
@@ -8060,6 +8060,16 @@ window.__soNameRestore=function(u8){ try{ const d=u8, rd32=function(p){ return (
 (function(){ if(window.__soBlobHook || !window.Blob) return; window.__soBlobHook=1; const OB=window.Blob;
   const NB=function(parts, opts){ try{ if(!window.__MIDI_SONAME_OFF && opts && /audio\/midi/.test(String(opts.type||'')) && parts && parts.length===1){ let u=parts[0]; u=(u instanceof Uint8Array)?u:(u instanceof ArrayBuffer)?new Uint8Array(u):null; if(u){ const r=window.__soNameApply(u); if(r) parts=[r]; } } }catch(e){ window.__soNameErr=String(e&&e.stack||e); } return new OB(parts, opts); };
   NB.prototype=OB.prototype; try{ Object.setPrototypeOf(NB, OB); }catch(e){} window.Blob=NB; })();
+
+/* ★ 2026-11-30 오후 형 "안되는 곳도 이제 싹 바꾸면": zip 안 MIDI(로비 하루, 수면 20곡, 사운드 명상, 시그니처, 마스킹, 리프레시룸)와 캐롤 템플릿 MIDI 도 트랙 이름을 누를 패치로 */
+window.__soTrackNames=function(u8){ const d=u8, rd32=function(p){ return ((d[p]<<24)|(d[p+1]<<16)|(d[p+2]<<8)|d[p+3])>>>0; }; const out=[]; if(rd32(0)!==0x4D546864) return out; const ntr=(d[10]<<8)|d[11]; const dec=new TextDecoder('utf-8'); let p=8+rd32(4);
+  for(let k=0;k<ntr && p<d.length;k++){ const len=rd32(p+4), q0=p+8, end=q0+len; const EV=window.__soLeadEv(d,q0,end); const e=EV.find(function(x){ return x[2]===0x03; }); let nm=null; if(e){ let q=e[0]+3, l=0, b; do{ b=d[q++]; l=(l<<7)|(b&0x7f); }while(b&0x80); nm=dec.decode(d.subarray(q,q+l)); } out.push(nm); p=end; } return out; };
+window.__soNameMapDerive=function(src, dst){ const M=window.__SO_NAMEMAP[window.__soSig(src)]; if(!M) return false; const SN=window.__soTrackNames(src), DN=window.__soTrackNames(dst); const key=function(n){ return String(n||'').replace(/\s*\[Gain [^\]]*\]/g,'').trim(); };
+  const byName={}; Object.keys(M).forEach(function(k){ const n=key(SN[+k]); if(n && !byName.hasOwnProperty(n)) byName[n]=M[k]; else if(n && byName[n]!==M[k]) byName[n]=null; });
+  const D={}; DN.forEach(function(n,i){ const v=byName[key(n)]; if(v) D[i]=v; }); if(!Object.keys(D).length) return false; window.__soNameMapPut(dst, D); return true; };
+window.__soZipFiles=function(files){ if(window.__MIDI_SONAME_OFF || !Array.isArray(files)) return files; let n=0;
+  const out=files.map(function(f){ try{ if(f && /\.mid$/i.test(String(f.name||'')) && !/악보/.test(String(f.name)) && f.data){ const u=(f.data instanceof Uint8Array)?f.data:new Uint8Array(f.data); const r=window.__soNameApply(u); if(r){ n++; return Object.assign({}, f, {data:r}); } } }catch(e){} return f; });
+  window.__SONAME_ZIP={files:files.length, renamed:n, at:Date.now()}; return out; };
 /*GUIDE-END*/
 /*TIDY-BEGIN*/
 globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of a){ x=+x; if(x!==x) return NaN; if(x>m) m=x; } return m; }; globalThis.__amin=globalThis.__amin||function(a){ let m=Infinity; for(let x of a){ x=+x; if(x!==x) return NaN; if(x<m) m=x; } return m; };   /* ★ 2026-10-29 긴 곡(60분 롱믹스) Math.max(...배열) 스택 넘침 막기 */
@@ -18950,7 +18960,7 @@ window.__guideHTML=function(opt){
   /* ★ 2026-11-25 형 "SO 콘탁 18 합창 우 이런 것들 니가 다 만드는 거지?": 한 번 누름 패치가 있는 트랙은 콘탁 기본 소리를 따로 저장할 일이 없음 (패치 안에 콘탁 악기가 들어 있음). 그 줄과 표에서 뺌 */
   tracks.forEach(function(t){ const nm=t.info&&t.info.patchName; if(t.kb && nm && COMBO[nm+'|'+t.patch]){ t.kb=null; t.set=String(t.set||'').split('<br>').filter(function(x){ return x.indexOf('기본 소리 ')!==0; }).join('<br>'); } });
   /* ★ 2026-11-30 오후 형 "미디파일에 패치 이름을 넣어주면 더 빠를것": 트랙마다 누를 패치 이름(MIDI 그대로 기준: 한 번 누름, 없으면 (MIDI), 패치가 없는 트랙은 그대로)을 이 MIDI 에 짝지어 둠. 내려받을 때 트랙 이름으로 */
-  try{ const NMAP={}; tracks.forEach(function(t){ if(t.bin || t.i==null) return; const nm=t.info&&t.info.patchName; if(!nm) return; const cb=COMBO[nm+'|'+t.patch]; NMAP[t.i]=cb?cb:(t.pb?(nm+' (MIDI)'):nm); }); if(window.__soNameMapPut) window.__soNameMapPut(opt.midi, NMAP); }catch(e){ window.__soNameErr=String(e&&e.stack||e); }
+  try{ const NMAP={}; tracks.forEach(function(t){ if(t.bin || t.i==null) return; const nm=t.info&&t.info.patchName; if(!nm){ if(t.kb && t.kb.name) NMAP[t.i]=t.kb.name; return; } const cb=COMBO[nm+'|'+t.patch]; NMAP[t.i]=cb?cb:(t.pb?(nm+' (MIDI)'):nm); }); if(window.__soNameMapPut) window.__soNameMapPut(opt.midi, NMAP); }catch(e){ window.__soNameErr=String(e&&e.stack||e); }
   /* ★ 2026-11-26 형 "곡마다 니가 음색 골라서 다채롭게, 설명서도": 이 곡에서 팔레트(SANITY __kColor)로 바꿔 끼운 악기 */
   { const TO=Object.assign({},window.__KCOLOR_TO||{},window.__KPERC_TO||{}); const WAS={cym:'오케스트라 킷 심벌',mil:'오케스트라 킷 북(War Perc 2)',sn:'오케스트라 킷 북(War Perc 2)',wb:'오케스트라 킷 목탁(War Perc 3)',tri:'킷 조각 트라이앵글',chm:'킷 조각 마크 트리',tmp:'(팀파니 연타 롤을 새 트랙으로)',fcr:'(새로 겹친 트랙)',bow:'(새로 겹친 트랙)',gong:'(새로 겹친 트랙)',st:'현 스타카토',pz:'현 피치카토',arc:'현 아르코',tr:'현 트레몰로',wst:'플루트 섹션 스타카토',bst:'금관 섹션 스타카토',hn:'에픽 호른',wl:'목관 롱',vm:'스트라디바리 바이올린',vcm:'스트라디바리 첼로',ch:'합창 우',vib:'비브라폰',pno:'CSP 피아노',gl:'글로켄슈필',v8:'현 스타카토 8분 되풀이',flag:'(새로 겹친 트랙)'};
     const PLR=[]; tracks.forEach(function(t){ Object.keys(TO).some(function(k){ const pn=TO[k][0].replace(/^\[[^\]]*\]\s*/,''); if(String(t.patch||'').replace(/^\[[^\]]*\]\s*/,'')===pn){ const kb=window.__kbookOf && window.__kbookOf(pn); const nk=kb?kb.name.replace(/^SO 콘탁 \d+ /,''):pn; let row=PLR.find(function(x){ return x.k===k; }); if(!row){ row={k:k, nm:nk, was:WAS[k.split('_')[0]]||'', ns:[]}; PLR.push(row); } row.ns.push(t.n); return true; } return false; }); });
@@ -19211,6 +19221,16 @@ window.__soNameRestore=function(u8){ try{ const d=u8, rd32=function(p){ return (
 (function(){ if(window.__soBlobHook || !window.Blob) return; window.__soBlobHook=1; const OB=window.Blob;
   const NB=function(parts, opts){ try{ if(!window.__MIDI_SONAME_OFF && opts && /audio\/midi/.test(String(opts.type||'')) && parts && parts.length===1){ let u=parts[0]; u=(u instanceof Uint8Array)?u:(u instanceof ArrayBuffer)?new Uint8Array(u):null; if(u){ const r=window.__soNameApply(u); if(r) parts=[r]; } } }catch(e){ window.__soNameErr=String(e&&e.stack||e); } return new OB(parts, opts); };
   NB.prototype=OB.prototype; try{ Object.setPrototypeOf(NB, OB); }catch(e){} window.Blob=NB; })();
+
+/* ★ 2026-11-30 오후 형 "안되는 곳도 이제 싹 바꾸면": zip 안 MIDI(로비 하루, 수면 20곡, 사운드 명상, 시그니처, 마스킹, 리프레시룸)와 캐롤 템플릿 MIDI 도 트랙 이름을 누를 패치로 */
+window.__soTrackNames=function(u8){ const d=u8, rd32=function(p){ return ((d[p]<<24)|(d[p+1]<<16)|(d[p+2]<<8)|d[p+3])>>>0; }; const out=[]; if(rd32(0)!==0x4D546864) return out; const ntr=(d[10]<<8)|d[11]; const dec=new TextDecoder('utf-8'); let p=8+rd32(4);
+  for(let k=0;k<ntr && p<d.length;k++){ const len=rd32(p+4), q0=p+8, end=q0+len; const EV=window.__soLeadEv(d,q0,end); const e=EV.find(function(x){ return x[2]===0x03; }); let nm=null; if(e){ let q=e[0]+3, l=0, b; do{ b=d[q++]; l=(l<<7)|(b&0x7f); }while(b&0x80); nm=dec.decode(d.subarray(q,q+l)); } out.push(nm); p=end; } return out; };
+window.__soNameMapDerive=function(src, dst){ const M=window.__SO_NAMEMAP[window.__soSig(src)]; if(!M) return false; const SN=window.__soTrackNames(src), DN=window.__soTrackNames(dst); const key=function(n){ return String(n||'').replace(/\s*\[Gain [^\]]*\]/g,'').trim(); };
+  const byName={}; Object.keys(M).forEach(function(k){ const n=key(SN[+k]); if(n && !byName.hasOwnProperty(n)) byName[n]=M[k]; else if(n && byName[n]!==M[k]) byName[n]=null; });
+  const D={}; DN.forEach(function(n,i){ const v=byName[key(n)]; if(v) D[i]=v; }); if(!Object.keys(D).length) return false; window.__soNameMapPut(dst, D); return true; };
+window.__soZipFiles=function(files){ if(window.__MIDI_SONAME_OFF || !Array.isArray(files)) return files; let n=0;
+  const out=files.map(function(f){ try{ if(f && /\.mid$/i.test(String(f.name||'')) && !/악보/.test(String(f.name)) && f.data){ const u=(f.data instanceof Uint8Array)?f.data:new Uint8Array(f.data); const r=window.__soNameApply(u); if(r){ n++; return Object.assign({}, f, {data:r}); } } }catch(e){} return f; });
+  window.__SONAME_ZIP={files:files.length, renamed:n, at:Date.now()}; return out; };
 /*GUIDE-END*/
 /*TIDY-BEGIN*/
 globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of a){ x=+x; if(x!==x) return NaN; if(x>m) m=x; } return m; }; globalThis.__amin=globalThis.__amin||function(a){ let m=Infinity; for(let x of a){ x=+x; if(x!==x) return NaN; if(x<m) m=x; } return m; };   /* ★ 2026-10-29 긴 곡(60분 롱믹스) Math.max(...배열) 스택 넘침 막기 */
@@ -34723,7 +34743,7 @@ window.__guideHTML=function(opt){
   /* ★ 2026-11-25 형 "SO 콘탁 18 합창 우 이런 것들 니가 다 만드는 거지?": 한 번 누름 패치가 있는 트랙은 콘탁 기본 소리를 따로 저장할 일이 없음 (패치 안에 콘탁 악기가 들어 있음). 그 줄과 표에서 뺌 */
   tracks.forEach(function(t){ const nm=t.info&&t.info.patchName; if(t.kb && nm && COMBO[nm+'|'+t.patch]){ t.kb=null; t.set=String(t.set||'').split('<br>').filter(function(x){ return x.indexOf('기본 소리 ')!==0; }).join('<br>'); } });
   /* ★ 2026-11-30 오후 형 "미디파일에 패치 이름을 넣어주면 더 빠를것": 트랙마다 누를 패치 이름(MIDI 그대로 기준: 한 번 누름, 없으면 (MIDI), 패치가 없는 트랙은 그대로)을 이 MIDI 에 짝지어 둠. 내려받을 때 트랙 이름으로 */
-  try{ const NMAP={}; tracks.forEach(function(t){ if(t.bin || t.i==null) return; const nm=t.info&&t.info.patchName; if(!nm) return; const cb=COMBO[nm+'|'+t.patch]; NMAP[t.i]=cb?cb:(t.pb?(nm+' (MIDI)'):nm); }); if(window.__soNameMapPut) window.__soNameMapPut(opt.midi, NMAP); }catch(e){ window.__soNameErr=String(e&&e.stack||e); }
+  try{ const NMAP={}; tracks.forEach(function(t){ if(t.bin || t.i==null) return; const nm=t.info&&t.info.patchName; if(!nm){ if(t.kb && t.kb.name) NMAP[t.i]=t.kb.name; return; } const cb=COMBO[nm+'|'+t.patch]; NMAP[t.i]=cb?cb:(t.pb?(nm+' (MIDI)'):nm); }); if(window.__soNameMapPut) window.__soNameMapPut(opt.midi, NMAP); }catch(e){ window.__soNameErr=String(e&&e.stack||e); }
   /* ★ 2026-11-26 형 "곡마다 니가 음색 골라서 다채롭게, 설명서도": 이 곡에서 팔레트(SANITY __kColor)로 바꿔 끼운 악기 */
   { const TO=Object.assign({},window.__KCOLOR_TO||{},window.__KPERC_TO||{}); const WAS={cym:'오케스트라 킷 심벌',mil:'오케스트라 킷 북(War Perc 2)',sn:'오케스트라 킷 북(War Perc 2)',wb:'오케스트라 킷 목탁(War Perc 3)',tri:'킷 조각 트라이앵글',chm:'킷 조각 마크 트리',tmp:'(팀파니 연타 롤을 새 트랙으로)',fcr:'(새로 겹친 트랙)',bow:'(새로 겹친 트랙)',gong:'(새로 겹친 트랙)',st:'현 스타카토',pz:'현 피치카토',arc:'현 아르코',tr:'현 트레몰로',wst:'플루트 섹션 스타카토',bst:'금관 섹션 스타카토',hn:'에픽 호른',wl:'목관 롱',vm:'스트라디바리 바이올린',vcm:'스트라디바리 첼로',ch:'합창 우',vib:'비브라폰',pno:'CSP 피아노',gl:'글로켄슈필',v8:'현 스타카토 8분 되풀이',flag:'(새로 겹친 트랙)'};
     const PLR=[]; tracks.forEach(function(t){ Object.keys(TO).some(function(k){ const pn=TO[k][0].replace(/^\[[^\]]*\]\s*/,''); if(String(t.patch||'').replace(/^\[[^\]]*\]\s*/,'')===pn){ const kb=window.__kbookOf && window.__kbookOf(pn); const nk=kb?kb.name.replace(/^SO 콘탁 \d+ /,''):pn; let row=PLR.find(function(x){ return x.k===k; }); if(!row){ row={k:k, nm:nk, was:WAS[k.split('_')[0]]||'', ns:[]}; PLR.push(row); } row.ns.push(t.n); return true; } return false; }); });
@@ -34984,6 +35004,16 @@ window.__soNameRestore=function(u8){ try{ const d=u8, rd32=function(p){ return (
 (function(){ if(window.__soBlobHook || !window.Blob) return; window.__soBlobHook=1; const OB=window.Blob;
   const NB=function(parts, opts){ try{ if(!window.__MIDI_SONAME_OFF && opts && /audio\/midi/.test(String(opts.type||'')) && parts && parts.length===1){ let u=parts[0]; u=(u instanceof Uint8Array)?u:(u instanceof ArrayBuffer)?new Uint8Array(u):null; if(u){ const r=window.__soNameApply(u); if(r) parts=[r]; } } }catch(e){ window.__soNameErr=String(e&&e.stack||e); } return new OB(parts, opts); };
   NB.prototype=OB.prototype; try{ Object.setPrototypeOf(NB, OB); }catch(e){} window.Blob=NB; })();
+
+/* ★ 2026-11-30 오후 형 "안되는 곳도 이제 싹 바꾸면": zip 안 MIDI(로비 하루, 수면 20곡, 사운드 명상, 시그니처, 마스킹, 리프레시룸)와 캐롤 템플릿 MIDI 도 트랙 이름을 누를 패치로 */
+window.__soTrackNames=function(u8){ const d=u8, rd32=function(p){ return ((d[p]<<24)|(d[p+1]<<16)|(d[p+2]<<8)|d[p+3])>>>0; }; const out=[]; if(rd32(0)!==0x4D546864) return out; const ntr=(d[10]<<8)|d[11]; const dec=new TextDecoder('utf-8'); let p=8+rd32(4);
+  for(let k=0;k<ntr && p<d.length;k++){ const len=rd32(p+4), q0=p+8, end=q0+len; const EV=window.__soLeadEv(d,q0,end); const e=EV.find(function(x){ return x[2]===0x03; }); let nm=null; if(e){ let q=e[0]+3, l=0, b; do{ b=d[q++]; l=(l<<7)|(b&0x7f); }while(b&0x80); nm=dec.decode(d.subarray(q,q+l)); } out.push(nm); p=end; } return out; };
+window.__soNameMapDerive=function(src, dst){ const M=window.__SO_NAMEMAP[window.__soSig(src)]; if(!M) return false; const SN=window.__soTrackNames(src), DN=window.__soTrackNames(dst); const key=function(n){ return String(n||'').replace(/\s*\[Gain [^\]]*\]/g,'').trim(); };
+  const byName={}; Object.keys(M).forEach(function(k){ const n=key(SN[+k]); if(n && !byName.hasOwnProperty(n)) byName[n]=M[k]; else if(n && byName[n]!==M[k]) byName[n]=null; });
+  const D={}; DN.forEach(function(n,i){ const v=byName[key(n)]; if(v) D[i]=v; }); if(!Object.keys(D).length) return false; window.__soNameMapPut(dst, D); return true; };
+window.__soZipFiles=function(files){ if(window.__MIDI_SONAME_OFF || !Array.isArray(files)) return files; let n=0;
+  const out=files.map(function(f){ try{ if(f && /\.mid$/i.test(String(f.name||'')) && !/악보/.test(String(f.name)) && f.data){ const u=(f.data instanceof Uint8Array)?f.data:new Uint8Array(f.data); const r=window.__soNameApply(u); if(r){ n++; return Object.assign({}, f, {data:r}); } } }catch(e){} return f; });
+  window.__SONAME_ZIP={files:files.length, renamed:n, at:Date.now()}; return out; };
 /*GUIDE-END*/
 /*TIDY-BEGIN*/
 globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of a){ x=+x; if(x!==x) return NaN; if(x>m) m=x; } return m; }; globalThis.__amin=globalThis.__amin||function(a){ let m=Infinity; for(let x of a){ x=+x; if(x!==x) return NaN; if(x<m) m=x; } return m; };   /* ★ 2026-10-29 긴 곡(60분 롱믹스) Math.max(...배열) 스택 넘침 막기 */
@@ -59368,7 +59398,7 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
     const vi=document.getElementById('wambInfo'); if(vi && ST.use==='app'){ try{ const V=stingVar(ST.seed||1, ST.stseed||ST.seed||1); vi.textContent+=' 도입음 '+(V.stseed%100000)+': 소리 로고 '+V.logoName+', 부름 '+V.callGap+'박 앞, 숨 '+V.swellLen+'박, 별 '+({harm:'배음',pent:'5음 계단',downup:'내렸다 오름',twinkle:'반짝임'})[V.starPat]+'.'; }catch(e){} } }
   /* ★ 2026-10-28 형: 수면 60분 20곡 화면과 받기. 20곡 한꺼번에는 zip 하나(곡마다 폴더: MIDI, 제작 가이드 html txt)와 목록 txt */
   function sleepName(pc){ const o=pc.o, th=o.th; return 'Sleep60_'+sleepTag(th)+'_'+th.nm.replace(/\s+/g,'_')+'_'+NN[pc.tonic]+'_'+String((o.sseed||1)%100000); }
-  function makeZip(files){ const T=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); T[n]=c>>>0; }
+  function makeZip(files){ try{ if(window.__soZipFiles) files=window.__soZipFiles(files); }catch(e){}   /* ★ 2026-11-30 zip 안 MIDI 트랙 이름도 누를 패치로 */ const T=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); T[n]=c>>>0; }
     const crc=function(d){ let c=0xFFFFFFFF; for(let i=0;i<d.length;i++) c=T[(c^d[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
     const u16=function(v){ return [v&255,(v>>>8)&255]; }, u32=function(v){ return [v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255]; };
     const enc=new TextEncoder(), parts=[], cen=[]; let off=0;
@@ -60241,7 +60271,7 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
     return h; }
 
   /* ===== 받기 ===== */
-  function makeZip(files){ const T=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); T[n]=c>>>0; }
+  function makeZip(files){ try{ if(window.__soZipFiles) files=window.__soZipFiles(files); }catch(e){}   /* ★ 2026-11-30 zip 안 MIDI 트랙 이름도 누를 패치로 */ const T=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); T[n]=c>>>0; }
     const crc=function(d){ let c=0xFFFFFFFF; for(let i=0;i<d.length;i++) c=T[(c^d[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
     const u16=function(v){ return [v&255,(v>>>8)&255]; }, u32=function(v){ return [v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255]; };
     const enc=new TextEncoder(), parts=[], cen=[]; let off=0;
@@ -60754,7 +60784,7 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
     const add=(window.__noDashText||String)(S.join('')); h=/<\/main>/i.test(h)?h.replace(/<\/main>/i, add+'</main>'):h.replace(/<\/body>/i, add+'</body>'); return h; }
 
   /* 압축 없이 묶는 zip (파일 이름 UTF-8) */
-  function zip(files){ const T=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); T[n]=c>>>0; }
+  function zip(files){ try{ if(window.__soZipFiles) files=window.__soZipFiles(files); }catch(e){}   /* ★ 2026-11-30 zip 안 MIDI 트랙 이름도 누를 패치로 */ const T=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); T[n]=c>>>0; }
     const crc=function(u){ let c=0xFFFFFFFF; for(let i=0;i<u.length;i++) c=T[(c^u[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
     const parts=[], cen=[]; let off=0; const le=function(v,n){ const o=[]; for(let i=0;i<n;i++) o.push((v>>>(8*i))&255); return o; };
     files.forEach(function(f){ const nm=Uint8Array.from(Array.from(unescape(encodeURIComponent(f.name))).map(function(c){ return c.charCodeAt(0); })); const d=f.data, c=crc(d);
@@ -66187,7 +66217,7 @@ window.__guideHTML=function(opt){
   /* ★ 2026-11-25 형 "SO 콘탁 18 합창 우 이런 것들 니가 다 만드는 거지?": 한 번 누름 패치가 있는 트랙은 콘탁 기본 소리를 따로 저장할 일이 없음 (패치 안에 콘탁 악기가 들어 있음). 그 줄과 표에서 뺌 */
   tracks.forEach(function(t){ const nm=t.info&&t.info.patchName; if(t.kb && nm && COMBO[nm+'|'+t.patch]){ t.kb=null; t.set=String(t.set||'').split('<br>').filter(function(x){ return x.indexOf('기본 소리 ')!==0; }).join('<br>'); } });
   /* ★ 2026-11-30 오후 형 "미디파일에 패치 이름을 넣어주면 더 빠를것": 트랙마다 누를 패치 이름(MIDI 그대로 기준: 한 번 누름, 없으면 (MIDI), 패치가 없는 트랙은 그대로)을 이 MIDI 에 짝지어 둠. 내려받을 때 트랙 이름으로 */
-  try{ const NMAP={}; tracks.forEach(function(t){ if(t.bin || t.i==null) return; const nm=t.info&&t.info.patchName; if(!nm) return; const cb=COMBO[nm+'|'+t.patch]; NMAP[t.i]=cb?cb:(t.pb?(nm+' (MIDI)'):nm); }); if(window.__soNameMapPut) window.__soNameMapPut(opt.midi, NMAP); }catch(e){ window.__soNameErr=String(e&&e.stack||e); }
+  try{ const NMAP={}; tracks.forEach(function(t){ if(t.bin || t.i==null) return; const nm=t.info&&t.info.patchName; if(!nm){ if(t.kb && t.kb.name) NMAP[t.i]=t.kb.name; return; } const cb=COMBO[nm+'|'+t.patch]; NMAP[t.i]=cb?cb:(t.pb?(nm+' (MIDI)'):nm); }); if(window.__soNameMapPut) window.__soNameMapPut(opt.midi, NMAP); }catch(e){ window.__soNameErr=String(e&&e.stack||e); }
   /* ★ 2026-11-26 형 "곡마다 니가 음색 골라서 다채롭게, 설명서도": 이 곡에서 팔레트(SANITY __kColor)로 바꿔 끼운 악기 */
   { const TO=Object.assign({},window.__KCOLOR_TO||{},window.__KPERC_TO||{}); const WAS={cym:'오케스트라 킷 심벌',mil:'오케스트라 킷 북(War Perc 2)',sn:'오케스트라 킷 북(War Perc 2)',wb:'오케스트라 킷 목탁(War Perc 3)',tri:'킷 조각 트라이앵글',chm:'킷 조각 마크 트리',tmp:'(팀파니 연타 롤을 새 트랙으로)',fcr:'(새로 겹친 트랙)',bow:'(새로 겹친 트랙)',gong:'(새로 겹친 트랙)',st:'현 스타카토',pz:'현 피치카토',arc:'현 아르코',tr:'현 트레몰로',wst:'플루트 섹션 스타카토',bst:'금관 섹션 스타카토',hn:'에픽 호른',wl:'목관 롱',vm:'스트라디바리 바이올린',vcm:'스트라디바리 첼로',ch:'합창 우',vib:'비브라폰',pno:'CSP 피아노',gl:'글로켄슈필',v8:'현 스타카토 8분 되풀이',flag:'(새로 겹친 트랙)'};
     const PLR=[]; tracks.forEach(function(t){ Object.keys(TO).some(function(k){ const pn=TO[k][0].replace(/^\[[^\]]*\]\s*/,''); if(String(t.patch||'').replace(/^\[[^\]]*\]\s*/,'')===pn){ const kb=window.__kbookOf && window.__kbookOf(pn); const nk=kb?kb.name.replace(/^SO 콘탁 \d+ /,''):pn; let row=PLR.find(function(x){ return x.k===k; }); if(!row){ row={k:k, nm:nk, was:WAS[k.split('_')[0]]||'', ns:[]}; PLR.push(row); } row.ns.push(t.n); return true; } return false; }); });
@@ -66448,6 +66478,16 @@ window.__soNameRestore=function(u8){ try{ const d=u8, rd32=function(p){ return (
 (function(){ if(window.__soBlobHook || !window.Blob) return; window.__soBlobHook=1; const OB=window.Blob;
   const NB=function(parts, opts){ try{ if(!window.__MIDI_SONAME_OFF && opts && /audio\/midi/.test(String(opts.type||'')) && parts && parts.length===1){ let u=parts[0]; u=(u instanceof Uint8Array)?u:(u instanceof ArrayBuffer)?new Uint8Array(u):null; if(u){ const r=window.__soNameApply(u); if(r) parts=[r]; } } }catch(e){ window.__soNameErr=String(e&&e.stack||e); } return new OB(parts, opts); };
   NB.prototype=OB.prototype; try{ Object.setPrototypeOf(NB, OB); }catch(e){} window.Blob=NB; })();
+
+/* ★ 2026-11-30 오후 형 "안되는 곳도 이제 싹 바꾸면": zip 안 MIDI(로비 하루, 수면 20곡, 사운드 명상, 시그니처, 마스킹, 리프레시룸)와 캐롤 템플릿 MIDI 도 트랙 이름을 누를 패치로 */
+window.__soTrackNames=function(u8){ const d=u8, rd32=function(p){ return ((d[p]<<24)|(d[p+1]<<16)|(d[p+2]<<8)|d[p+3])>>>0; }; const out=[]; if(rd32(0)!==0x4D546864) return out; const ntr=(d[10]<<8)|d[11]; const dec=new TextDecoder('utf-8'); let p=8+rd32(4);
+  for(let k=0;k<ntr && p<d.length;k++){ const len=rd32(p+4), q0=p+8, end=q0+len; const EV=window.__soLeadEv(d,q0,end); const e=EV.find(function(x){ return x[2]===0x03; }); let nm=null; if(e){ let q=e[0]+3, l=0, b; do{ b=d[q++]; l=(l<<7)|(b&0x7f); }while(b&0x80); nm=dec.decode(d.subarray(q,q+l)); } out.push(nm); p=end; } return out; };
+window.__soNameMapDerive=function(src, dst){ const M=window.__SO_NAMEMAP[window.__soSig(src)]; if(!M) return false; const SN=window.__soTrackNames(src), DN=window.__soTrackNames(dst); const key=function(n){ return String(n||'').replace(/\s*\[Gain [^\]]*\]/g,'').trim(); };
+  const byName={}; Object.keys(M).forEach(function(k){ const n=key(SN[+k]); if(n && !byName.hasOwnProperty(n)) byName[n]=M[k]; else if(n && byName[n]!==M[k]) byName[n]=null; });
+  const D={}; DN.forEach(function(n,i){ const v=byName[key(n)]; if(v) D[i]=v; }); if(!Object.keys(D).length) return false; window.__soNameMapPut(dst, D); return true; };
+window.__soZipFiles=function(files){ if(window.__MIDI_SONAME_OFF || !Array.isArray(files)) return files; let n=0;
+  const out=files.map(function(f){ try{ if(f && /\.mid$/i.test(String(f.name||'')) && !/악보/.test(String(f.name)) && f.data){ const u=(f.data instanceof Uint8Array)?f.data:new Uint8Array(f.data); const r=window.__soNameApply(u); if(r){ n++; return Object.assign({}, f, {data:r}); } } }catch(e){} return f; });
+  window.__SONAME_ZIP={files:files.length, renamed:n, at:Date.now()}; return out; };
 /*GUIDE-END*/
 /*TIDY-BEGIN*/
 globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of a){ x=+x; if(x!==x) return NaN; if(x>m) m=x; } return m; }; globalThis.__amin=globalThis.__amin||function(a){ let m=Infinity; for(let x of a){ x=+x; if(x!==x) return NaN; if(x<m) m=x; } return m; };   /* ★ 2026-10-29 긴 곡(60분 롱믹스) Math.max(...배열) 스택 넘침 막기 */
@@ -100746,7 +100786,7 @@ window.__guideHTML=function(opt){
   /* ★ 2026-11-25 형 "SO 콘탁 18 합창 우 이런 것들 니가 다 만드는 거지?": 한 번 누름 패치가 있는 트랙은 콘탁 기본 소리를 따로 저장할 일이 없음 (패치 안에 콘탁 악기가 들어 있음). 그 줄과 표에서 뺌 */
   tracks.forEach(function(t){ const nm=t.info&&t.info.patchName; if(t.kb && nm && COMBO[nm+'|'+t.patch]){ t.kb=null; t.set=String(t.set||'').split('<br>').filter(function(x){ return x.indexOf('기본 소리 ')!==0; }).join('<br>'); } });
   /* ★ 2026-11-30 오후 형 "미디파일에 패치 이름을 넣어주면 더 빠를것": 트랙마다 누를 패치 이름(MIDI 그대로 기준: 한 번 누름, 없으면 (MIDI), 패치가 없는 트랙은 그대로)을 이 MIDI 에 짝지어 둠. 내려받을 때 트랙 이름으로 */
-  try{ const NMAP={}; tracks.forEach(function(t){ if(t.bin || t.i==null) return; const nm=t.info&&t.info.patchName; if(!nm) return; const cb=COMBO[nm+'|'+t.patch]; NMAP[t.i]=cb?cb:(t.pb?(nm+' (MIDI)'):nm); }); if(window.__soNameMapPut) window.__soNameMapPut(opt.midi, NMAP); }catch(e){ window.__soNameErr=String(e&&e.stack||e); }
+  try{ const NMAP={}; tracks.forEach(function(t){ if(t.bin || t.i==null) return; const nm=t.info&&t.info.patchName; if(!nm){ if(t.kb && t.kb.name) NMAP[t.i]=t.kb.name; return; } const cb=COMBO[nm+'|'+t.patch]; NMAP[t.i]=cb?cb:(t.pb?(nm+' (MIDI)'):nm); }); if(window.__soNameMapPut) window.__soNameMapPut(opt.midi, NMAP); }catch(e){ window.__soNameErr=String(e&&e.stack||e); }
   /* ★ 2026-11-26 형 "곡마다 니가 음색 골라서 다채롭게, 설명서도": 이 곡에서 팔레트(SANITY __kColor)로 바꿔 끼운 악기 */
   { const TO=Object.assign({},window.__KCOLOR_TO||{},window.__KPERC_TO||{}); const WAS={cym:'오케스트라 킷 심벌',mil:'오케스트라 킷 북(War Perc 2)',sn:'오케스트라 킷 북(War Perc 2)',wb:'오케스트라 킷 목탁(War Perc 3)',tri:'킷 조각 트라이앵글',chm:'킷 조각 마크 트리',tmp:'(팀파니 연타 롤을 새 트랙으로)',fcr:'(새로 겹친 트랙)',bow:'(새로 겹친 트랙)',gong:'(새로 겹친 트랙)',st:'현 스타카토',pz:'현 피치카토',arc:'현 아르코',tr:'현 트레몰로',wst:'플루트 섹션 스타카토',bst:'금관 섹션 스타카토',hn:'에픽 호른',wl:'목관 롱',vm:'스트라디바리 바이올린',vcm:'스트라디바리 첼로',ch:'합창 우',vib:'비브라폰',pno:'CSP 피아노',gl:'글로켄슈필',v8:'현 스타카토 8분 되풀이',flag:'(새로 겹친 트랙)'};
     const PLR=[]; tracks.forEach(function(t){ Object.keys(TO).some(function(k){ const pn=TO[k][0].replace(/^\[[^\]]*\]\s*/,''); if(String(t.patch||'').replace(/^\[[^\]]*\]\s*/,'')===pn){ const kb=window.__kbookOf && window.__kbookOf(pn); const nk=kb?kb.name.replace(/^SO 콘탁 \d+ /,''):pn; let row=PLR.find(function(x){ return x.k===k; }); if(!row){ row={k:k, nm:nk, was:WAS[k.split('_')[0]]||'', ns:[]}; PLR.push(row); } row.ns.push(t.n); return true; } return false; }); });
@@ -101007,6 +101047,16 @@ window.__soNameRestore=function(u8){ try{ const d=u8, rd32=function(p){ return (
 (function(){ if(window.__soBlobHook || !window.Blob) return; window.__soBlobHook=1; const OB=window.Blob;
   const NB=function(parts, opts){ try{ if(!window.__MIDI_SONAME_OFF && opts && /audio\/midi/.test(String(opts.type||'')) && parts && parts.length===1){ let u=parts[0]; u=(u instanceof Uint8Array)?u:(u instanceof ArrayBuffer)?new Uint8Array(u):null; if(u){ const r=window.__soNameApply(u); if(r) parts=[r]; } } }catch(e){ window.__soNameErr=String(e&&e.stack||e); } return new OB(parts, opts); };
   NB.prototype=OB.prototype; try{ Object.setPrototypeOf(NB, OB); }catch(e){} window.Blob=NB; })();
+
+/* ★ 2026-11-30 오후 형 "안되는 곳도 이제 싹 바꾸면": zip 안 MIDI(로비 하루, 수면 20곡, 사운드 명상, 시그니처, 마스킹, 리프레시룸)와 캐롤 템플릿 MIDI 도 트랙 이름을 누를 패치로 */
+window.__soTrackNames=function(u8){ const d=u8, rd32=function(p){ return ((d[p]<<24)|(d[p+1]<<16)|(d[p+2]<<8)|d[p+3])>>>0; }; const out=[]; if(rd32(0)!==0x4D546864) return out; const ntr=(d[10]<<8)|d[11]; const dec=new TextDecoder('utf-8'); let p=8+rd32(4);
+  for(let k=0;k<ntr && p<d.length;k++){ const len=rd32(p+4), q0=p+8, end=q0+len; const EV=window.__soLeadEv(d,q0,end); const e=EV.find(function(x){ return x[2]===0x03; }); let nm=null; if(e){ let q=e[0]+3, l=0, b; do{ b=d[q++]; l=(l<<7)|(b&0x7f); }while(b&0x80); nm=dec.decode(d.subarray(q,q+l)); } out.push(nm); p=end; } return out; };
+window.__soNameMapDerive=function(src, dst){ const M=window.__SO_NAMEMAP[window.__soSig(src)]; if(!M) return false; const SN=window.__soTrackNames(src), DN=window.__soTrackNames(dst); const key=function(n){ return String(n||'').replace(/\s*\[Gain [^\]]*\]/g,'').trim(); };
+  const byName={}; Object.keys(M).forEach(function(k){ const n=key(SN[+k]); if(n && !byName.hasOwnProperty(n)) byName[n]=M[k]; else if(n && byName[n]!==M[k]) byName[n]=null; });
+  const D={}; DN.forEach(function(n,i){ const v=byName[key(n)]; if(v) D[i]=v; }); if(!Object.keys(D).length) return false; window.__soNameMapPut(dst, D); return true; };
+window.__soZipFiles=function(files){ if(window.__MIDI_SONAME_OFF || !Array.isArray(files)) return files; let n=0;
+  const out=files.map(function(f){ try{ if(f && /\.mid$/i.test(String(f.name||'')) && !/악보/.test(String(f.name)) && f.data){ const u=(f.data instanceof Uint8Array)?f.data:new Uint8Array(f.data); const r=window.__soNameApply(u); if(r){ n++; return Object.assign({}, f, {data:r}); } } }catch(e){} return f; });
+  window.__SONAME_ZIP={files:files.length, renamed:n, at:Date.now()}; return out; };
 /*GUIDE-END*/
 /*TIDY-BEGIN*/
 globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of a){ x=+x; if(x!==x) return NaN; if(x>m) m=x; } return m; }; globalThis.__amin=globalThis.__amin||function(a){ let m=Infinity; for(let x of a){ x=+x; if(x!==x) return NaN; if(x<m) m=x; } return m; };   /* ★ 2026-10-29 긴 곡(60분 롱믹스) Math.max(...배열) 스택 넘침 막기 */
@@ -114044,7 +114094,7 @@ window.__guideHTML=function(opt){
   /* ★ 2026-11-25 형 "SO 콘탁 18 합창 우 이런 것들 니가 다 만드는 거지?": 한 번 누름 패치가 있는 트랙은 콘탁 기본 소리를 따로 저장할 일이 없음 (패치 안에 콘탁 악기가 들어 있음). 그 줄과 표에서 뺌 */
   tracks.forEach(function(t){ const nm=t.info&&t.info.patchName; if(t.kb && nm && COMBO[nm+'|'+t.patch]){ t.kb=null; t.set=String(t.set||'').split('<br>').filter(function(x){ return x.indexOf('기본 소리 ')!==0; }).join('<br>'); } });
   /* ★ 2026-11-30 오후 형 "미디파일에 패치 이름을 넣어주면 더 빠를것": 트랙마다 누를 패치 이름(MIDI 그대로 기준: 한 번 누름, 없으면 (MIDI), 패치가 없는 트랙은 그대로)을 이 MIDI 에 짝지어 둠. 내려받을 때 트랙 이름으로 */
-  try{ const NMAP={}; tracks.forEach(function(t){ if(t.bin || t.i==null) return; const nm=t.info&&t.info.patchName; if(!nm) return; const cb=COMBO[nm+'|'+t.patch]; NMAP[t.i]=cb?cb:(t.pb?(nm+' (MIDI)'):nm); }); if(window.__soNameMapPut) window.__soNameMapPut(opt.midi, NMAP); }catch(e){ window.__soNameErr=String(e&&e.stack||e); }
+  try{ const NMAP={}; tracks.forEach(function(t){ if(t.bin || t.i==null) return; const nm=t.info&&t.info.patchName; if(!nm){ if(t.kb && t.kb.name) NMAP[t.i]=t.kb.name; return; } const cb=COMBO[nm+'|'+t.patch]; NMAP[t.i]=cb?cb:(t.pb?(nm+' (MIDI)'):nm); }); if(window.__soNameMapPut) window.__soNameMapPut(opt.midi, NMAP); }catch(e){ window.__soNameErr=String(e&&e.stack||e); }
   /* ★ 2026-11-26 형 "곡마다 니가 음색 골라서 다채롭게, 설명서도": 이 곡에서 팔레트(SANITY __kColor)로 바꿔 끼운 악기 */
   { const TO=Object.assign({},window.__KCOLOR_TO||{},window.__KPERC_TO||{}); const WAS={cym:'오케스트라 킷 심벌',mil:'오케스트라 킷 북(War Perc 2)',sn:'오케스트라 킷 북(War Perc 2)',wb:'오케스트라 킷 목탁(War Perc 3)',tri:'킷 조각 트라이앵글',chm:'킷 조각 마크 트리',tmp:'(팀파니 연타 롤을 새 트랙으로)',fcr:'(새로 겹친 트랙)',bow:'(새로 겹친 트랙)',gong:'(새로 겹친 트랙)',st:'현 스타카토',pz:'현 피치카토',arc:'현 아르코',tr:'현 트레몰로',wst:'플루트 섹션 스타카토',bst:'금관 섹션 스타카토',hn:'에픽 호른',wl:'목관 롱',vm:'스트라디바리 바이올린',vcm:'스트라디바리 첼로',ch:'합창 우',vib:'비브라폰',pno:'CSP 피아노',gl:'글로켄슈필',v8:'현 스타카토 8분 되풀이',flag:'(새로 겹친 트랙)'};
     const PLR=[]; tracks.forEach(function(t){ Object.keys(TO).some(function(k){ const pn=TO[k][0].replace(/^\[[^\]]*\]\s*/,''); if(String(t.patch||'').replace(/^\[[^\]]*\]\s*/,'')===pn){ const kb=window.__kbookOf && window.__kbookOf(pn); const nk=kb?kb.name.replace(/^SO 콘탁 \d+ /,''):pn; let row=PLR.find(function(x){ return x.k===k; }); if(!row){ row={k:k, nm:nk, was:WAS[k.split('_')[0]]||'', ns:[]}; PLR.push(row); } row.ns.push(t.n); return true; } return false; }); });
@@ -114305,6 +114355,16 @@ window.__soNameRestore=function(u8){ try{ const d=u8, rd32=function(p){ return (
 (function(){ if(window.__soBlobHook || !window.Blob) return; window.__soBlobHook=1; const OB=window.Blob;
   const NB=function(parts, opts){ try{ if(!window.__MIDI_SONAME_OFF && opts && /audio\/midi/.test(String(opts.type||'')) && parts && parts.length===1){ let u=parts[0]; u=(u instanceof Uint8Array)?u:(u instanceof ArrayBuffer)?new Uint8Array(u):null; if(u){ const r=window.__soNameApply(u); if(r) parts=[r]; } } }catch(e){ window.__soNameErr=String(e&&e.stack||e); } return new OB(parts, opts); };
   NB.prototype=OB.prototype; try{ Object.setPrototypeOf(NB, OB); }catch(e){} window.Blob=NB; })();
+
+/* ★ 2026-11-30 오후 형 "안되는 곳도 이제 싹 바꾸면": zip 안 MIDI(로비 하루, 수면 20곡, 사운드 명상, 시그니처, 마스킹, 리프레시룸)와 캐롤 템플릿 MIDI 도 트랙 이름을 누를 패치로 */
+window.__soTrackNames=function(u8){ const d=u8, rd32=function(p){ return ((d[p]<<24)|(d[p+1]<<16)|(d[p+2]<<8)|d[p+3])>>>0; }; const out=[]; if(rd32(0)!==0x4D546864) return out; const ntr=(d[10]<<8)|d[11]; const dec=new TextDecoder('utf-8'); let p=8+rd32(4);
+  for(let k=0;k<ntr && p<d.length;k++){ const len=rd32(p+4), q0=p+8, end=q0+len; const EV=window.__soLeadEv(d,q0,end); const e=EV.find(function(x){ return x[2]===0x03; }); let nm=null; if(e){ let q=e[0]+3, l=0, b; do{ b=d[q++]; l=(l<<7)|(b&0x7f); }while(b&0x80); nm=dec.decode(d.subarray(q,q+l)); } out.push(nm); p=end; } return out; };
+window.__soNameMapDerive=function(src, dst){ const M=window.__SO_NAMEMAP[window.__soSig(src)]; if(!M) return false; const SN=window.__soTrackNames(src), DN=window.__soTrackNames(dst); const key=function(n){ return String(n||'').replace(/\s*\[Gain [^\]]*\]/g,'').trim(); };
+  const byName={}; Object.keys(M).forEach(function(k){ const n=key(SN[+k]); if(n && !byName.hasOwnProperty(n)) byName[n]=M[k]; else if(n && byName[n]!==M[k]) byName[n]=null; });
+  const D={}; DN.forEach(function(n,i){ const v=byName[key(n)]; if(v) D[i]=v; }); if(!Object.keys(D).length) return false; window.__soNameMapPut(dst, D); return true; };
+window.__soZipFiles=function(files){ if(window.__MIDI_SONAME_OFF || !Array.isArray(files)) return files; let n=0;
+  const out=files.map(function(f){ try{ if(f && /\.mid$/i.test(String(f.name||'')) && !/악보/.test(String(f.name)) && f.data){ const u=(f.data instanceof Uint8Array)?f.data:new Uint8Array(f.data); const r=window.__soNameApply(u); if(r){ n++; return Object.assign({}, f, {data:r}); } } }catch(e){} return f; });
+  window.__SONAME_ZIP={files:files.length, renamed:n, at:Date.now()}; return out; };
 /*GUIDE-END*/
 if(!window.__midiSafety){ }
 (function(){
