@@ -5241,7 +5241,7 @@ window.__labelFix=function(u8){ try{ const b=u8; if(!b||b.length<14||b[0]!==0x4D
   window.__BASS_NEW=M; window.__bassNew=function(s){ s=String(s==null?'':s); if(window.__BASS_SWAP_OFF || s.indexOf('Bass/')<0) return s; M.forEach(function(r){ r[0].lastIndex=0; s=s.replace(r[0], r[1]); }); return s; };
   /* 앱 안 처리(음역, 주법, 셈여림, 고르기)는 옛 이름 그대로 보고 하도록, 이름은 __midiSafety 가 끝난 뒤 맨 마지막에만 바꿈 */
   window.__bassNewMidi=function(u8){ if(window.__BASS_SWAP_OFF || !u8 || !u8.length || !window.__dsRenameMidi) return u8; const o=window.__dsRename; try{ window.__dsRename=window.__bassNew; return window.__dsRenameMidi(u8); }catch(e){ return u8; } finally{ window.__dsRename=o; } };
-  const wrap=function(f){ if(typeof f!=='function' || f.__bass) return f; const g=function(){ let r=f.apply(this, arguments); try{ if(!(r && r.length && r[0]===0x4D)) return r; try{ if(!window.__FINAL_DROP_OFF && window.__finDrop) r=window.__finDrop(r); }catch(e){} r=window.__bassNewMidi(r); try{ if(!window.__BRASS_BAL_OFF && window.__brassBal) r=window.__brassBal(r); }catch(e){} try{ if(window.__animeMix) r=window.__animeMix(r); }catch(e){} try{ if(window.__finInfo) window.__LAST_FIN={t:Date.now(), tr:window.__finInfo(r)}; }catch(e){} try{ window.__LAST_FIN_U8=r; }catch(e){} return r; }catch(e){ return r; } }; g.__bass=true; return g; };
+  const wrap=function(f){ if(typeof f!=='function' || f.__bass) return f; const g=function(){ let r=f.apply(this, arguments); try{ if(!(r && r.length && r[0]===0x4D)) return r; try{ if(!window.__FINAL_DROP_OFF && window.__finDrop) r=window.__finDrop(r); }catch(e){} r=window.__bassNewMidi(r); try{ if(!window.__BRASS_BAL_OFF && window.__brassBal) r=window.__brassBal(r); }catch(e){} try{ if(window.__orchMix) r=window.__orchMix(r); }catch(e){} try{ if(window.__finInfo) window.__LAST_FIN={t:Date.now(), tr:window.__finInfo(r)}; }catch(e){} try{ window.__LAST_FIN_U8=r; }catch(e){} return r; }catch(e){ return r; } }; g.__bass=true; return g; };
   let cur=window.__midiSafety; if(cur) window.__midiSafety=wrap(cur); else { try{ Object.defineProperty(window,'__midiSafety',{configurable:true, enumerable:true, get:function(){ return cur; }, set:function(v){ cur=wrap(v); }}); }catch(e){} } })();
 
 /* ★ 2026-11-29 형 "싹 다 고쳐 제대로 견고하게": 맨 마지막 MIDI 로 (1) 뒤 단계(부딪힘 고침, 독주 자리 비움 등)에서 음이 다 빠진 트랙을 뺌(자리표시 GUIDE ADD Conductor 는 둠), (2) 트랙마다 이름, 채널, 음 수, CC10 을 적어 두고(__LAST_FIN), 셋업 시트 카드를 그 MIDI 에 맞춤(__sheetCardFix): 뒤 단계가 더한 트랙(편 사이 이음 패드, 받침, 스웰, 타악 한 방 등)은 카드를 더하고, 음이 없는 채널의 카드는 뺌 */
@@ -5266,6 +5266,9 @@ window.__sheetCardFix=function(txt){ try{ let s=String(txt==null?'':txt); if(win
   const endOf=function(i){ let j=i+1; while(j<L.length && !/^\s*━+|^\s*■|^\s*══/.test(L[j])) j++; return j; };
   /* 음 없는 채널의 카드 빼기(같은 채널 다른 카드가 음이 있으면 그 카드는 둠) */
   const drop=heads.filter(function(h){ return !(chN[h.ch]>0); }); for(let k=drop.length-1;k>=0;k--){ const a=drop[k].i, z=endOf(a); let a0=a; if(a0>0 && L[a0-1].trim()==='') a0--; L.splice(a0, z-a0); }
+  /* ★ 2026-12-01 오케 장르 신스 라이저를 보잉 심벌로 바꾼 곡: MIDI 에 Riser 트랙이 없으면 설명서의 Riser 카드도 뺌(보잉 심벌 카드는 아래에서 붙음) */
+  if(!TR.some(function(t){ return /Riser/.test(String(t.name||'')); })){ for(let k=L.length-1;k>=0;k--){ const m=HD.exec(L[k]); if(!m || !/Riser/.test(m[1])) continue; const z=endOf(k); let a0=k; if(a0>0 && L[a0-1].trim()==='') a0--; L.splice(a0, z-a0); }
+    for(let k=L.length-1;k>=0;k--){ if(/^\s{4,}FX Riser[^━|]*\s{2,}\S/.test(L[k])) L.splice(k,1); } }
   const L2=L; const cardCh={}; L2.forEach(function(x){ const m=HD.exec(x); if(m) cardCh[+m[2]]=1; });
   const DESC=[[/Seam Pad/i,'편과 편 사이 빈 자리를 여리게 잇는 패드'],[/Bed (Pad|Piano)|받침/i,'선율과 반주가 비는 마디를 받쳐 주는 받침'],[/Vocal Guide/i,'노래 자리 안내 선율. 실제 노래 녹음으로 바꿈'],[/고조/,'절정 구간에서 선율을 겹쳐 부는 고조'],[/lead-in|crescendo/i,'다음 구간으로 끌어올리는 오름'],[/swell/i,'구간 넘어가기 앞 부풀어 오르는 소리'],[/build/i,'절정 앞 쌓아 올리기'],[/orch bed/i,'오케 바닥 받침'],[/pizz/i,'피치카토 받침'],[/Gran Cassa|Tam-?tam|Gong|Timpani|Cymbals?|Tubular/i,'절정과 구간 첫 박을 짚는 타악']];
   const add=[]; TR.forEach(function(t){ if(!(t.n>0)) return; const cs=Object.keys(t.ch).map(Number); if(!cs.length || cs.some(function(c){ return cardCh[c]; })) return;
@@ -5307,14 +5310,18 @@ window.__brassBal=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=wi
   window.__BRASS_REPORT={mel:Math.round(mel*10)/10, rep:rep}; if(!rep.length) return u8;
   let res=head; TR.forEach(function(T){ res=res.concat(T.raw); }); return new Uint8Array(res); }catch(e){ window.__brassErr=String(e&&e.stack||e); return u8; } };
 
-/* ★ 2026-12-01 형 (애니 오케 완곡을 듣고) "라이저가 좀 퀄이 떨어지고 피아노가 너무 작게 바운스된다. 브라스는 아직 넘 크고", "스트링이 더 극적이면 좋겠어":
-   밴드 animeost 마지막에 (1) 라이저 Forever Riser → Cymbal Swell(음원_레퍼런스 효과음 표 리버스 크래시 스웰 칸, SO 밴드 23 효과음 Cymbal Swell),
-   (2) 피아노 세기 v → 40 + 0.72 v (110 위 자름), 둘째 피아노 v → 30 + 0.7 v (90 위 자름), 피아노 Gain +3 dB,
-   (3) 금관(Brass Section 둘): 바이올린 선율보다 9 dB, 피아노보다 6 dB 아래로 Gain 표지와 첫 CC7, 세기 96 위 자름,
-   (4) 바이올린 선율(연주곡 기본 켬, SMODE)을 OE Strings Arco | Strings (soaring melody) 로 이름 붙이고(설명서 SO 밴드 24 현 아르코 한 번 누름), 선율 8va 글로켄슈필은 뺌(애니 오케는 현 팀파니 탐탐만 오케), 구절마다 CC1 아치(구간 세기 따라 60~120),
-       트레몰로 현 두 트랙은 음마다 CC1 이 40 → 120 으로 부풂, 절정 현 아르코는 화음 맨 윗음을 한 옥타브 위로 겹침(79 이하).
-   끄기 window.__ANIME_MIX_OFF. 크기 계산은 __brassBal 과 같음 */
-window.__animeMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.app!=='band' || CX.genre!=='animeost' || window.__ANIME_MIX_OFF) return u8;
+/* ★ 2026-12-01 형 (애니 오케 완곡을 듣고) "라이저가 좀 퀄이 떨어지고 피아노가 너무 작게 바운스된다. 브라스는 아직 넘 크고", "스트링이 더 극적이면 좋겠어",
+   이어서 "아마 이런게 오케나 클래식 계열 전체가 그럴것 같네": 잰 결과 오케 장르 전부(밴드 epic animeost disney saguk, 플레이 cine 일곱 epicaeol classic)가
+   피아노 세기 평균 27~58, 트레몰로 현 CC1 84 고정, 신스 라이저(Forever Riser, Endless Riser), 금관이 선율보다 1~3 dB 아래뿐이었음. 그래서 오케 장르(ORCH 와 같은 범위, 웰니스 편성 빼고) 마지막에
+   (1) 신스 라이저 → 보잉 심벌(Orchestral Essentials 2 Bowed Cymbals D2 50, 누르고 6.24초에 꼭지. 라이저 음 끝 = 꼭지). 곡에 보잉 심벌 트랙이 있으면 거기에 더함(3초 안에 이미 있으면 안 더함).
+   (2) 피아노: 세기 평균 66 아래면 큰 피아노 v → 40 + 0.72 v (110 위 자름), 둘째 피아노(2nd, Piano 2, 오스티나토) v → 30 + 0.7 v (90 위 자름). 큰 피아노가 선율보다 5 dB 넘게 작으면 Gain 을 올림(4 dB 까지, 선율 없으면 +3).
+   (3) 금관: 선율(없으면 보컬 가이드)보다 animeost 9 dB, 몰아치는 장르(epic cineWar cineDrive epicaeol) 5 dB, 나머지 7 dB 아래. animeost 는 피아노보다 6 dB 아래도. 세기 animeost 96, 나머지 100 위 자름.
+   (4) 현: 트레몰로 현은 음마다 CC1 40 → 120 부풂. 절정 현 아르코는 화음 맨 윗음 한 옥타브 위 겹침(79 이하). 긴 현 합주 트랙의 CC1 폭이 50 안 되면 평균을 가운데 두고 50 폭으로 넓힘(40~124).
+   animeost 만: 바이올린 선율(연주곡 기본 켬, SMODE)을 OE Strings Arco | Strings (soaring melody) 로 이름 붙이고 구절마다 CC1 아치, 선율 8va 글로켄슈필 뺌.
+   끄기 window.__ORCH_MIX_OFF (애니만 window.__ANIME_MIX_OFF). 크기 계산은 __brassBal 과 같음 */
+window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=window.__ORCH_G&&window.__ORCH_G[CX.app]; const genre=String(CX.genre||'');
+  if(!G || !G.test(genre) || CX.well || String(CX.ens||'').trim() || window.__ORCH_MIX_OFF) return u8; const ANI=(CX.app==='band' && genre==='animeost'); if(ANI && window.__ANIME_MIX_OFF) return u8;
+  const HERO=/^(epic|cineWar|cineDrive|epicaeol)$/.test(genre);
   const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8; const rd32=function(p){ return ((b[p]<<24)|(b[p+1]<<16)|(b[p+2]<<8)|b[p+3])>>>0; };
   const ppq=((b[12]<<8)|b[13])||480; const hl=rd32(4); let p=8+hl; const head=Array.prototype.slice.call(b,0,p); const dec=new TextDecoder(), enc=new TextEncoder();
   const CH=[]; while(p+8<=b.length){ const len=rd32(p+4); CH.push({s:p, e:p+8+len, trk:(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B)}); p+=8+len; }
@@ -5325,53 +5332,81 @@ window.__animeMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.app!
       const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:abs,o:o++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
     return {ev:ev, eot:Math.max(eot,abs)}; };
   const T=CH.map(function(c,i){ if(!c.trk) return {raw:c}; const P=parse(c); const nE=P.ev.find(function(e){ return e.meta===3; }); return {ev:P.ev, eot:P.eot, nm:nE?dec.decode(new Uint8Array(nE.d)):'', i:i, mod:false}; });
-  const live=T.filter(function(t){ return t.ev; }).slice(1);
+  const tracks=T.filter(function(t){ return t.ev; }); const live=tracks.slice(1);
+  /* 템포 지도 */
+  const TM=[]; tracks.forEach(function(t){ t.ev.forEach(function(e){ if(e.meta===0x51 && e.d.length>=3) TM.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2]}); }); }); TM.sort(function(x,y){ return x.a-y.a; }); if(!TM.length || TM[0].a>0) TM.unshift({a:0, us:500000});
+  const secAt=function(tk){ let s=0; for(let k=0;k<TM.length;k++){ const a=TM[k].a, z=(k+1<TM.length)?Math.min(TM[k+1].a,tk):tk; if(z<=a) break; s+=(z-a)*TM[k].us/1e6/ppq; } return s; };
+  const tickAt=function(sec){ let s=0; for(let k=0;k<TM.length;k++){ const d=TM[k].us/1e6/ppq; const nx=(k+1<TM.length)?TM[k+1].a:Infinity; const span=(nx-TM[k].a)*d; if(sec<=s+span) return Math.round(TM[k].a+(sec-s)/d); s+=span; } return 0; };
+  const usedCh={}; live.forEach(function(t){ t.ev.forEach(function(e){ if(e.st) usedCh[e.st&15]=1; }); });
   const chOf=function(t){ const e=t.ev.find(function(e){ return e.st && (e.st&0xF0)>=0x80 && (e.st&0xF0)<=0xE0; }); return e?(e.st&15):0; };
   const notesOn=function(t){ return t.ev.filter(function(e){ return e.st && (e.st&0xF0)===0x90 && e.d[1]>0; }); };
   const notesOf=function(t){ const open={}, N=[]; t.ev.forEach(function(e){ if(!e.st) return; const hi=e.st&0xF0; const k=(e.st&15)*128+e.d[0]; if(hi===0x90&&e.d[1]>0) (open[k]=open[k]||[]).push(e); else if((hi===0x80||hi===0x90)&&open[k]&&open[k].length){ const on=open[k].shift(); N.push({a:on.a,z:e.a,m:on.d[0],v:on.d[1],on:on}); } }); return N; };
   const gainOf=function(t){ const m=/\[Gain ([+-]?[0-9.]+)dB\]/.exec(t.nm); return m?+m[1]:0; };
+  const role=function(t){ return String(t.nm).split('|').slice(-1)[0]; };
   const setName=function(t,nm){ t.ev=t.ev.filter(function(e){ return e.meta!==3; }); t.ev.push({a:0,o:-9,meta:3,d:Array.from(enc.encode(nm))}); t.nm=nm; t.mod=true; };
   const setGain=function(t,g){ g=Math.round(g*2)/2; const nm=/\[Gain [^\]]*\]/.test(t.nm)?t.nm.replace(/\[Gain [^\]]*\]/,'[Gain '+g+'dB]'):(t.nm+' [Gain '+g+'dB]'); setName(t,nm);
     const c7=Math.max(1,Math.min(127,Math.round(90*Math.pow(10,g/40)))); const e7=t.ev.find(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===7; }); if(e7) e7.d[1]=c7; else t.ev.push({a:0,o:-8,st:0xB0|chOf(t),d:[7,c7]}); };
   const eff=function(t){ let c7=90,c11=127,acc=0,n=0,vs=0; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(!e.st) return; const hi=e.st&0xF0; if(hi===0xB0&&e.d[0]===7) c7=e.d[1]; if(hi===0xB0&&e.d[0]===11) c11=e.d[1];
       if(hi===0x90&&e.d[1]>0&&e.d[0]>=28){ acc+=40*Math.log10(Math.max(1,c7)/90)+40*Math.log10(Math.max(1,c11)/127); vs+=e.d[1]; n++; } }); return n?acc/n+10*Math.log10(vs/n/127):-1e9; };
-  const R={};
-  /* (1) 라이저 */
-  live.forEach(function(t){ if(/Forever Riser/.test(t.nm)){ setName(t, t.nm.replace('Forever Riser','Cymbal Swell')); R.riser=1; } });
-  /* (2) 피아노 */
-  const pno=live.find(function(t){ return /Grand Piano \(Cinematic\)/.test(t.nm) && !/2nd Piano/.test(t.nm); }); const pn2=live.find(function(t){ return /2nd Piano/.test(t.nm); });
-  if(pno){ notesOn(pno).forEach(function(e){ e.d[1]=Math.max(1,Math.min(110,Math.round(40+0.72*e.d[1]))); }); setGain(pno, gainOf(pno)+3); R.piano=gainOf(pno); }
-  if(pn2){ notesOn(pn2).forEach(function(e){ e.d[1]=Math.max(1,Math.min(90,Math.round(30+0.7*e.d[1]))); }); pn2.mod=true; }
-  /* (4) 바이올린 선율 */
-  const mel=live.find(function(t){ return /Melody - Violins/.test(t.nm); });
-  if(mel){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
+  const meanV=function(t){ const N=notesOn(t); return N.length?N.reduce(function(s,e){ return s+e.d[1]; },0)/N.length:0; };
+  const R={g:genre};
+  /* (1) 신스 라이저 → 보잉 심벌 */
+  const BOWLIB='Kontakt > Orchestral Essentials 2/5 Percussion/4 Bowed Cymbals';
+  const synR=live.filter(function(t){ return /Forever Riser|Endless Riser|Swirling Riser|Synthesizer\/Sound Effects\/Cymbal Swell/.test(t.nm) || (/^(FX )?Riser\b|FX Riser/.test(role(t).trim()) && !/Bowed|Cymbals/.test(t.nm)); });
+  if(synR.length){ const tgt=[]; synR.forEach(function(t){ notesOf(t).forEach(function(n){ tgt.push(n.z); }); t.del=true; }); tgt.sort(function(x,y){ return x-y; });
+    let bow=live.find(function(t){ return !t.del && /Bowed Cymbal/.test(t.nm); }); let ch;
+    if(bow) ch=chOf(bow); else { ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !usedCh[c]){ ch=c; break; } } if(ch<0) ch=chOf(synR[0]);
+      bow={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode(BOWLIB+' | Bowed Cymbal swell [Gain -10dB]'))},{a:0,o:-8,st:0xB0|ch,d:[7,Math.round(90*Math.pow(10,-10/40))]},{a:0,o:-7,st:0xB0|ch,d:[10,64]}], eot:0, nm:BOWLIB+' | Bowed Cymbal swell [Gain -10dB]', mod:true, added:true}; }
+    const have=notesOf(bow).map(function(n){ return secAt(n.a); }); let k=0, last=-1e9, o=4e6;
+    tgt.forEach(function(z){ const zs=secAt(z); if(zs-last<8) return; const ss=zs-6.24; if(ss<0.2) return; if(have.some(function(h){ return Math.abs(h-ss)<3; })) { last=zs; return; }
+      const a=tickAt(ss); bow.ev.push({a:a,o:o++,st:0x90|ch,d:[50,96]}); bow.ev.push({a:z+ppq,o:o++,st:0x80|ch,d:[50,0]}); bow.eot=Math.max(bow.eot,z+ppq); last=zs; k++; });
+    bow.mod=true; if(bow.added && k){ T.push(bow); } R.riser=[synR.length,k]; }
+  /* 선율 기준 */
+  let mel=live.find(function(t){ return !t.del && /Melody - Violins/.test(t.nm) && !/8va/.test(t.nm); });
+  /* animeost: 바이올린 선율 */
+  if(ANI && mel){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
     setName(mel, (tag?tag+' ':'')+'Kontakt > Orchestral Essentials/1 Strings Arco | Strings (soaring melody) [Gain '+g+'dB]'); setGain(mel, g);
     const ch=chOf(mel); mel.ev=mel.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && (e.d[0]===1||e.d[0]===11)); }); mel.ev.push({a:0,o:-7,st:0xB0|ch,d:[11,127]});
     const N=notesOf(mel).sort(function(x,y){ return x.a-y.a; }); let ph=[]; const flush=function(){ if(!ph.length) return; const mv=ph.reduce(function(s,n){ return s+n.v; },0)/ph.length; const top=Math.max(70,Math.min(120,Math.round(40+0.75*mv+12)));
         const a0=ph[0].a, z0=ph[ph.length-1].z, L=Math.max(1,z0-a0); const st=Math.max(4,Math.round(ppq/4));
         for(let t=a0;t<=z0;t+=st){ const u=(t-a0)/L; const v=(u<0.6)?(top-28)+28*(u/0.6):top-18*((u-0.6)/0.4); mel.ev.push({a:t,o:-6+u,st:0xB0|ch,d:[1,Math.max(30,Math.min(127,Math.round(v)))]}); } ph=[]; };
-    let last=-1e9; N.forEach(function(n){ if(n.a-last>ppq && ph.length) flush(); ph.push(n); last=Math.max(last,n.z); }); flush(); mel.mod=true; R.mel=1; }
-  /* 트레몰로 부풂 */
-  live.forEach(function(t){ if(!/Strings \(tremolo swell\)|Strings - Tremolo/.test(t.nm)) return; const ch=chOf(t); t.ev=t.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1); });
+    let lastZ=-1e9; N.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush(); mel.mod=true; R.mel=1; }
+  /* 밴드 다른 오케 장르(epic disney saguk): 바이올린 선율 트랙에 패치 길이 없으면(설명서에 한 번 누름이 안 됨) 같은 OE Strings Arco 이름만 붙임(CC 그대로) */
+  if(!ANI && mel && CX.app==='band' && mel.nm.indexOf(' | ')<0){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
+    setName(mel, (tag?tag+' ':'')+'Kontakt > Orchestral Essentials/1 Strings Arco | Strings (soaring melody) [Gain '+g+'dB]'); setGain(mel, g); R.melName=1; }
+  if(!mel){ let best=null, be=-1e9; live.forEach(function(t){ if(t.del) return; const r=role(t); if(!/\bMelody\b|Violin I\b|\bLead\b|Solo Line|Vocal Guide/.test(r) || /Counter|8va|8vb|Glock/.test(r)) return; if(notesOn(t).length<8) return; const e=eff(t); if(e>be){ be=e; best=t; } }); mel=best; }
+  const melE=mel?eff(mel):null;
+  /* (2) 피아노 */
+  const isPno=function(t){ return /Piano/.test(role(t)) && !/Piano Mystique/.test(t.nm); }; const isPno2=function(t){ return /2nd Piano|Piano 2|ostinato|Ostinato|Arp Them/.test(role(t)); };
+  const pnos=live.filter(function(t){ return !t.del && isPno(t) && notesOn(t).length>=8; }); let pno=null;
+  pnos.forEach(function(t){ const two=isPno2(t); const mv=meanV(t); if(mv>=66) { if(!two && !pno) pno=t; return; }
+    notesOn(t).forEach(function(e){ e.d[1]=two?Math.max(1,Math.min(90,Math.round(30+0.7*e.d[1]))):Math.max(1,Math.min(110,Math.round(40+0.72*e.d[1]))); }); t.mod=true; if(!two && !pno) pno=t; (R.pvel=R.pvel||[]).push(Math.round(mv)); });
+  if(pno){ const pe=eff(pno); const up=(melE!=null && melE>-200)?Math.max(0,Math.min(4,(melE-5)-pe)):3; if(up>=0.5){ const g0=gainOf(pno); setGain(pno, g0+up); R.pgain=[g0,gainOf(pno)]; } }
+  /* (4) 현 */
+  live.forEach(function(t){ if(t.del || !/Strings \(tremolo swell\)|Strings - Tremolo|Tremolo/.test(role(t)) || !/String|Violin|Cello/.test(t.nm)) return; const ch=chOf(t); t.ev=t.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1); });
     const N=notesOf(t); const seen={}; N.forEach(function(n){ const k=n.a+':'+n.z; if(seen[k]) return; seen[k]=1; const L=Math.max(1,n.z-n.a), st=Math.max(4,Math.round(L/24)); for(let x=0;x<=24;x++){ const a=Math.min(n.z,n.a+x*st); t.ev.push({a:a,o:-5+x/100,st:0xB0|ch,d:[1,Math.round(40+80*Math.pow(x/24,1.6))]}); } });
     t.mod=true; R.trem=(R.trem||0)+1; });
-  /* 절정 현: 화음 맨 윗음 옥타브 위 */
-  live.forEach(function(t){ if(!/Strings \(climax\)/.test(t.nm)) return; const ch=chOf(t); const N=notesOf(t); const by={}; N.forEach(function(n){ (by[n.a]=by[n.a]||[]).push(n); });
+  live.forEach(function(t){ if(t.del || !/Strings \(climax\)/.test(t.nm)) return; const ch=chOf(t); const N=notesOf(t); const by={}; N.forEach(function(n){ (by[n.a]=by[n.a]||[]).push(n); });
     let o=3e6, k=0; Object.keys(by).forEach(function(a){ const g=by[a]; const top=g.reduce(function(m,n){ return n.m>m.m?n:m; }); const m2=top.m+12; if(m2>79) return; if(g.some(function(n){ return n.m===m2; })) return;
       t.ev.push({a:top.a,o:o++,st:0x90|ch,d:[m2,Math.max(1,top.v-6)]}); t.ev.push({a:top.z,o:o++,st:0x80|ch,d:[m2,0]}); k++; }); if(k){ t.mod=true; R.climax8va=k; } });
+  live.forEach(function(t){ if(t.del || t===mel) return; const r=role(t); if(!/String|Strings|Celli|Cello|Contrabass/.test(r) || /staccato|pizz|short|Staccato|Pizz|Spicc|tremolo|Tremolo|climax|8th|Swell|Brass/.test(r)) return;
+    const C=t.ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }); if(C.length<8) return; let lo=127, hi=0, s=0; C.forEach(function(e){ lo=Math.min(lo,e.d[1]); hi=Math.max(hi,e.d[1]); s+=e.d[1]; }); if(hi-lo>=50) return;
+    const m=s/C.length, k=50/Math.max(8,hi-lo); C.forEach(function(e){ e.d[1]=Math.max(40,Math.min(124,Math.round(m+(e.d[1]-m)*k))); }); t.mod=true; (R.strW=R.strW||[]).push([lo,hi]); });
   /* (3) 금관 */
-  const ref=mel?eff(mel):(pno?eff(pno):null);
-  if(ref!=null && ref>-200 && (mel||pno)){ live.forEach(function(t){ if(!/Brass Section/.test(t.nm)) return; notesOn(t).forEach(function(e){ if(e.d[1]>96) e.d[1]=96; }); const lim=Math.min(mel?eff(mel)-9:1e9, pno?eff(pno)-6:1e9); const over=eff(t)-lim; const g0=gainOf(t); if(over>0.5) setGain(t, g0-over); else t.mod=true; (R.brass=R.brass||[]).push([g0, gainOf(t)]); }); }
-  live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
-  window.__ANIME_MIX_REPORT=R;
+  if(melE!=null && melE>-200){ const X=ANI?9:(HERO?5:7); const cap=ANI?96:100; const pE=(ANI&&pno)?eff(pno):null;
+    live.forEach(function(t){ if(t.del) return; const r=role(t); if(!/Brass|Horn|Trombone|Tuba|Trumpet/i.test(r) || /Strings|Swell/.test(r) || t===mel) return; if(!notesOn(t).length) return;
+      notesOn(t).forEach(function(e){ if(e.d[1]>cap) e.d[1]=cap; }); t.mod=true; const lim=Math.min(melE-X, pE!=null?pE-6:1e9); const over=eff(t)-lim; const g0=gainOf(t); if(over>0.5) setGain(t, g0-over); (R.brass=R.brass||[]).push([g0, gainOf(t)]); }); }
+  if(ANI) live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
+  window.__ORCH_MIX_REPORT=R; if(ANI) window.__ANIME_MIX_REPORT=R;
   const vlqW=function(v,o){ const tt=[v&0x7f]; v>>=7; while(v>0){ tt.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<tt.length;k++) o.push(tt[k]); };
-  const out=head.slice(); const nt=T.filter(function(t){ return !t.del && !t.raw; }).length; out[10]=(nt>>8)&255; out[11]=nt&255;
+  const out=head.slice(); const nt=T.filter(function(t){ return !t.del && !t.raw; }).length+T.filter(function(t){ return t.raw; }).length*0; out[10]=(nt>>8)&255; out[11]=nt&255;
   T.forEach(function(t){ if(t.del) return; if(t.raw || !t.mod){ const c=t.raw||CH[t.i]; for(let q=c.s;q<c.e;q++) out.push(b[q]); return; }
     const rk=function(e){ if(e.meta!=null) return 0; if(e.st&&(e.st&0xF0)===0xB0) return 1; if(e.st&&((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0))) return 1.5; return 2; };
-    const E=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0; let end=t.eot;
+    const E=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0; const end=Math.max(t.eot||0, E.length?E[E.length-1].a:0);
     E.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
     vlqW(Math.max(0,end-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
-  return new Uint8Array(out); }catch(e){ window.__animeMixErr=String(e&&e.stack||e); return u8; } };
+  return new Uint8Array(out); }catch(e){ window.__orchMixErr=String(e&&e.stack||e); if(window.__STAGE_CTX&&window.__STAGE_CTX.genre==='animeost') window.__animeMixErr=window.__orchMixErr; return u8; } };
+window.__animeMix=window.__orchMix;
 /*SANITY-END*/
 /*CCCLEAN-BEGIN*/
 /* ★ 2026-11-02 형: "서스테인이든 익스프레션이든 제대로 된 구간에 안 먹히고 이상하게 찍히는 게 있네. 전체 전수 검증. 스트링이 툭 끊기면 안 됨"
@@ -9922,7 +9957,7 @@ window.__stageGuide=function(opt){ try{ opt=opt||{};
     if(app==='melody'){ const f=D.getElementById('instFam'); S.melFam=function(){ return f?f.value:''; };
       if(f) f.addEventListener('change', function(){ S.user.melody.all=null; show(); }); }
     /* ★ 2026-12-01 형 "스트링이 더 극적이면 좋겠어": 밴드 애니 오케(animeost) 연주곡은 바이올린 주선율 칸을 켬(노래곡이면 끔). 장르나 곡 성격을 바꿀 때만, 그 뒤 손으로 바꾼 것은 그대로 */
-    if(app==='band'){ const animeMel=function(){ try{ if(genreNow()!=='animeost') return; const want=S.get('band','animeost')==='inst'; const c=D.querySelector('.ichip[data-k="melody"]'); if(c && c.classList.contains('on')!==want) c.click(); }catch(e){} };
+    if(app==='band'){ const animeMel=function(){ try{ const gn=genreNow(); if(gn!=='animeost' && gn!=='epic') return; const want=S.get('band',gn)==='inst'; const c=D.querySelector('.ichip[data-k="melody"]'); if(c && c.classList.contains('on')!==want) c.click(); }catch(e){} };
       const stE=D.getElementById('style'); if(stE) stE.addEventListener('change', function(){ setTimeout(animeMel,0); }); sel.addEventListener('change', function(){ setTimeout(animeMel,0); }); }
     show(); setInterval(function(){ try{ const g=genreNow(); if(g!==lastG) show(); else { const ht=hintText(g, S.get(app,g)); if(ht!==lastH){ hint.textContent=ht; lastH=ht; } } }catch(e){} }, 600);
   };
@@ -16560,7 +16595,7 @@ window.__labelFix=function(u8){ try{ const b=u8; if(!b||b.length<14||b[0]!==0x4D
   window.__BASS_NEW=M; window.__bassNew=function(s){ s=String(s==null?'':s); if(window.__BASS_SWAP_OFF || s.indexOf('Bass/')<0) return s; M.forEach(function(r){ r[0].lastIndex=0; s=s.replace(r[0], r[1]); }); return s; };
   /* 앱 안 처리(음역, 주법, 셈여림, 고르기)는 옛 이름 그대로 보고 하도록, 이름은 __midiSafety 가 끝난 뒤 맨 마지막에만 바꿈 */
   window.__bassNewMidi=function(u8){ if(window.__BASS_SWAP_OFF || !u8 || !u8.length || !window.__dsRenameMidi) return u8; const o=window.__dsRename; try{ window.__dsRename=window.__bassNew; return window.__dsRenameMidi(u8); }catch(e){ return u8; } finally{ window.__dsRename=o; } };
-  const wrap=function(f){ if(typeof f!=='function' || f.__bass) return f; const g=function(){ let r=f.apply(this, arguments); try{ if(!(r && r.length && r[0]===0x4D)) return r; try{ if(!window.__FINAL_DROP_OFF && window.__finDrop) r=window.__finDrop(r); }catch(e){} r=window.__bassNewMidi(r); try{ if(!window.__BRASS_BAL_OFF && window.__brassBal) r=window.__brassBal(r); }catch(e){} try{ if(window.__animeMix) r=window.__animeMix(r); }catch(e){} try{ if(window.__finInfo) window.__LAST_FIN={t:Date.now(), tr:window.__finInfo(r)}; }catch(e){} try{ window.__LAST_FIN_U8=r; }catch(e){} return r; }catch(e){ return r; } }; g.__bass=true; return g; };
+  const wrap=function(f){ if(typeof f!=='function' || f.__bass) return f; const g=function(){ let r=f.apply(this, arguments); try{ if(!(r && r.length && r[0]===0x4D)) return r; try{ if(!window.__FINAL_DROP_OFF && window.__finDrop) r=window.__finDrop(r); }catch(e){} r=window.__bassNewMidi(r); try{ if(!window.__BRASS_BAL_OFF && window.__brassBal) r=window.__brassBal(r); }catch(e){} try{ if(window.__orchMix) r=window.__orchMix(r); }catch(e){} try{ if(window.__finInfo) window.__LAST_FIN={t:Date.now(), tr:window.__finInfo(r)}; }catch(e){} try{ window.__LAST_FIN_U8=r; }catch(e){} return r; }catch(e){ return r; } }; g.__bass=true; return g; };
   let cur=window.__midiSafety; if(cur) window.__midiSafety=wrap(cur); else { try{ Object.defineProperty(window,'__midiSafety',{configurable:true, enumerable:true, get:function(){ return cur; }, set:function(v){ cur=wrap(v); }}); }catch(e){} } })();
 
 /* ★ 2026-11-29 형 "싹 다 고쳐 제대로 견고하게": 맨 마지막 MIDI 로 (1) 뒤 단계(부딪힘 고침, 독주 자리 비움 등)에서 음이 다 빠진 트랙을 뺌(자리표시 GUIDE ADD Conductor 는 둠), (2) 트랙마다 이름, 채널, 음 수, CC10 을 적어 두고(__LAST_FIN), 셋업 시트 카드를 그 MIDI 에 맞춤(__sheetCardFix): 뒤 단계가 더한 트랙(편 사이 이음 패드, 받침, 스웰, 타악 한 방 등)은 카드를 더하고, 음이 없는 채널의 카드는 뺌 */
@@ -16585,6 +16620,9 @@ window.__sheetCardFix=function(txt){ try{ let s=String(txt==null?'':txt); if(win
   const endOf=function(i){ let j=i+1; while(j<L.length && !/^\s*━+|^\s*■|^\s*══/.test(L[j])) j++; return j; };
   /* 음 없는 채널의 카드 빼기(같은 채널 다른 카드가 음이 있으면 그 카드는 둠) */
   const drop=heads.filter(function(h){ return !(chN[h.ch]>0); }); for(let k=drop.length-1;k>=0;k--){ const a=drop[k].i, z=endOf(a); let a0=a; if(a0>0 && L[a0-1].trim()==='') a0--; L.splice(a0, z-a0); }
+  /* ★ 2026-12-01 오케 장르 신스 라이저를 보잉 심벌로 바꾼 곡: MIDI 에 Riser 트랙이 없으면 설명서의 Riser 카드도 뺌(보잉 심벌 카드는 아래에서 붙음) */
+  if(!TR.some(function(t){ return /Riser/.test(String(t.name||'')); })){ for(let k=L.length-1;k>=0;k--){ const m=HD.exec(L[k]); if(!m || !/Riser/.test(m[1])) continue; const z=endOf(k); let a0=k; if(a0>0 && L[a0-1].trim()==='') a0--; L.splice(a0, z-a0); }
+    for(let k=L.length-1;k>=0;k--){ if(/^\s{4,}FX Riser[^━|]*\s{2,}\S/.test(L[k])) L.splice(k,1); } }
   const L2=L; const cardCh={}; L2.forEach(function(x){ const m=HD.exec(x); if(m) cardCh[+m[2]]=1; });
   const DESC=[[/Seam Pad/i,'편과 편 사이 빈 자리를 여리게 잇는 패드'],[/Bed (Pad|Piano)|받침/i,'선율과 반주가 비는 마디를 받쳐 주는 받침'],[/Vocal Guide/i,'노래 자리 안내 선율. 실제 노래 녹음으로 바꿈'],[/고조/,'절정 구간에서 선율을 겹쳐 부는 고조'],[/lead-in|crescendo/i,'다음 구간으로 끌어올리는 오름'],[/swell/i,'구간 넘어가기 앞 부풀어 오르는 소리'],[/build/i,'절정 앞 쌓아 올리기'],[/orch bed/i,'오케 바닥 받침'],[/pizz/i,'피치카토 받침'],[/Gran Cassa|Tam-?tam|Gong|Timpani|Cymbals?|Tubular/i,'절정과 구간 첫 박을 짚는 타악']];
   const add=[]; TR.forEach(function(t){ if(!(t.n>0)) return; const cs=Object.keys(t.ch).map(Number); if(!cs.length || cs.some(function(c){ return cardCh[c]; })) return;
@@ -16626,14 +16664,18 @@ window.__brassBal=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=wi
   window.__BRASS_REPORT={mel:Math.round(mel*10)/10, rep:rep}; if(!rep.length) return u8;
   let res=head; TR.forEach(function(T){ res=res.concat(T.raw); }); return new Uint8Array(res); }catch(e){ window.__brassErr=String(e&&e.stack||e); return u8; } };
 
-/* ★ 2026-12-01 형 (애니 오케 완곡을 듣고) "라이저가 좀 퀄이 떨어지고 피아노가 너무 작게 바운스된다. 브라스는 아직 넘 크고", "스트링이 더 극적이면 좋겠어":
-   밴드 animeost 마지막에 (1) 라이저 Forever Riser → Cymbal Swell(음원_레퍼런스 효과음 표 리버스 크래시 스웰 칸, SO 밴드 23 효과음 Cymbal Swell),
-   (2) 피아노 세기 v → 40 + 0.72 v (110 위 자름), 둘째 피아노 v → 30 + 0.7 v (90 위 자름), 피아노 Gain +3 dB,
-   (3) 금관(Brass Section 둘): 바이올린 선율보다 9 dB, 피아노보다 6 dB 아래로 Gain 표지와 첫 CC7, 세기 96 위 자름,
-   (4) 바이올린 선율(연주곡 기본 켬, SMODE)을 OE Strings Arco | Strings (soaring melody) 로 이름 붙이고(설명서 SO 밴드 24 현 아르코 한 번 누름), 선율 8va 글로켄슈필은 뺌(애니 오케는 현 팀파니 탐탐만 오케), 구절마다 CC1 아치(구간 세기 따라 60~120),
-       트레몰로 현 두 트랙은 음마다 CC1 이 40 → 120 으로 부풂, 절정 현 아르코는 화음 맨 윗음을 한 옥타브 위로 겹침(79 이하).
-   끄기 window.__ANIME_MIX_OFF. 크기 계산은 __brassBal 과 같음 */
-window.__animeMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.app!=='band' || CX.genre!=='animeost' || window.__ANIME_MIX_OFF) return u8;
+/* ★ 2026-12-01 형 (애니 오케 완곡을 듣고) "라이저가 좀 퀄이 떨어지고 피아노가 너무 작게 바운스된다. 브라스는 아직 넘 크고", "스트링이 더 극적이면 좋겠어",
+   이어서 "아마 이런게 오케나 클래식 계열 전체가 그럴것 같네": 잰 결과 오케 장르 전부(밴드 epic animeost disney saguk, 플레이 cine 일곱 epicaeol classic)가
+   피아노 세기 평균 27~58, 트레몰로 현 CC1 84 고정, 신스 라이저(Forever Riser, Endless Riser), 금관이 선율보다 1~3 dB 아래뿐이었음. 그래서 오케 장르(ORCH 와 같은 범위, 웰니스 편성 빼고) 마지막에
+   (1) 신스 라이저 → 보잉 심벌(Orchestral Essentials 2 Bowed Cymbals D2 50, 누르고 6.24초에 꼭지. 라이저 음 끝 = 꼭지). 곡에 보잉 심벌 트랙이 있으면 거기에 더함(3초 안에 이미 있으면 안 더함).
+   (2) 피아노: 세기 평균 66 아래면 큰 피아노 v → 40 + 0.72 v (110 위 자름), 둘째 피아노(2nd, Piano 2, 오스티나토) v → 30 + 0.7 v (90 위 자름). 큰 피아노가 선율보다 5 dB 넘게 작으면 Gain 을 올림(4 dB 까지, 선율 없으면 +3).
+   (3) 금관: 선율(없으면 보컬 가이드)보다 animeost 9 dB, 몰아치는 장르(epic cineWar cineDrive epicaeol) 5 dB, 나머지 7 dB 아래. animeost 는 피아노보다 6 dB 아래도. 세기 animeost 96, 나머지 100 위 자름.
+   (4) 현: 트레몰로 현은 음마다 CC1 40 → 120 부풂. 절정 현 아르코는 화음 맨 윗음 한 옥타브 위 겹침(79 이하). 긴 현 합주 트랙의 CC1 폭이 50 안 되면 평균을 가운데 두고 50 폭으로 넓힘(40~124).
+   animeost 만: 바이올린 선율(연주곡 기본 켬, SMODE)을 OE Strings Arco | Strings (soaring melody) 로 이름 붙이고 구절마다 CC1 아치, 선율 8va 글로켄슈필 뺌.
+   끄기 window.__ORCH_MIX_OFF (애니만 window.__ANIME_MIX_OFF). 크기 계산은 __brassBal 과 같음 */
+window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=window.__ORCH_G&&window.__ORCH_G[CX.app]; const genre=String(CX.genre||'');
+  if(!G || !G.test(genre) || CX.well || String(CX.ens||'').trim() || window.__ORCH_MIX_OFF) return u8; const ANI=(CX.app==='band' && genre==='animeost'); if(ANI && window.__ANIME_MIX_OFF) return u8;
+  const HERO=/^(epic|cineWar|cineDrive|epicaeol)$/.test(genre);
   const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8; const rd32=function(p){ return ((b[p]<<24)|(b[p+1]<<16)|(b[p+2]<<8)|b[p+3])>>>0; };
   const ppq=((b[12]<<8)|b[13])||480; const hl=rd32(4); let p=8+hl; const head=Array.prototype.slice.call(b,0,p); const dec=new TextDecoder(), enc=new TextEncoder();
   const CH=[]; while(p+8<=b.length){ const len=rd32(p+4); CH.push({s:p, e:p+8+len, trk:(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B)}); p+=8+len; }
@@ -16644,53 +16686,81 @@ window.__animeMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.app!
       const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:abs,o:o++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
     return {ev:ev, eot:Math.max(eot,abs)}; };
   const T=CH.map(function(c,i){ if(!c.trk) return {raw:c}; const P=parse(c); const nE=P.ev.find(function(e){ return e.meta===3; }); return {ev:P.ev, eot:P.eot, nm:nE?dec.decode(new Uint8Array(nE.d)):'', i:i, mod:false}; });
-  const live=T.filter(function(t){ return t.ev; }).slice(1);
+  const tracks=T.filter(function(t){ return t.ev; }); const live=tracks.slice(1);
+  /* 템포 지도 */
+  const TM=[]; tracks.forEach(function(t){ t.ev.forEach(function(e){ if(e.meta===0x51 && e.d.length>=3) TM.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2]}); }); }); TM.sort(function(x,y){ return x.a-y.a; }); if(!TM.length || TM[0].a>0) TM.unshift({a:0, us:500000});
+  const secAt=function(tk){ let s=0; for(let k=0;k<TM.length;k++){ const a=TM[k].a, z=(k+1<TM.length)?Math.min(TM[k+1].a,tk):tk; if(z<=a) break; s+=(z-a)*TM[k].us/1e6/ppq; } return s; };
+  const tickAt=function(sec){ let s=0; for(let k=0;k<TM.length;k++){ const d=TM[k].us/1e6/ppq; const nx=(k+1<TM.length)?TM[k+1].a:Infinity; const span=(nx-TM[k].a)*d; if(sec<=s+span) return Math.round(TM[k].a+(sec-s)/d); s+=span; } return 0; };
+  const usedCh={}; live.forEach(function(t){ t.ev.forEach(function(e){ if(e.st) usedCh[e.st&15]=1; }); });
   const chOf=function(t){ const e=t.ev.find(function(e){ return e.st && (e.st&0xF0)>=0x80 && (e.st&0xF0)<=0xE0; }); return e?(e.st&15):0; };
   const notesOn=function(t){ return t.ev.filter(function(e){ return e.st && (e.st&0xF0)===0x90 && e.d[1]>0; }); };
   const notesOf=function(t){ const open={}, N=[]; t.ev.forEach(function(e){ if(!e.st) return; const hi=e.st&0xF0; const k=(e.st&15)*128+e.d[0]; if(hi===0x90&&e.d[1]>0) (open[k]=open[k]||[]).push(e); else if((hi===0x80||hi===0x90)&&open[k]&&open[k].length){ const on=open[k].shift(); N.push({a:on.a,z:e.a,m:on.d[0],v:on.d[1],on:on}); } }); return N; };
   const gainOf=function(t){ const m=/\[Gain ([+-]?[0-9.]+)dB\]/.exec(t.nm); return m?+m[1]:0; };
+  const role=function(t){ return String(t.nm).split('|').slice(-1)[0]; };
   const setName=function(t,nm){ t.ev=t.ev.filter(function(e){ return e.meta!==3; }); t.ev.push({a:0,o:-9,meta:3,d:Array.from(enc.encode(nm))}); t.nm=nm; t.mod=true; };
   const setGain=function(t,g){ g=Math.round(g*2)/2; const nm=/\[Gain [^\]]*\]/.test(t.nm)?t.nm.replace(/\[Gain [^\]]*\]/,'[Gain '+g+'dB]'):(t.nm+' [Gain '+g+'dB]'); setName(t,nm);
     const c7=Math.max(1,Math.min(127,Math.round(90*Math.pow(10,g/40)))); const e7=t.ev.find(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===7; }); if(e7) e7.d[1]=c7; else t.ev.push({a:0,o:-8,st:0xB0|chOf(t),d:[7,c7]}); };
   const eff=function(t){ let c7=90,c11=127,acc=0,n=0,vs=0; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(!e.st) return; const hi=e.st&0xF0; if(hi===0xB0&&e.d[0]===7) c7=e.d[1]; if(hi===0xB0&&e.d[0]===11) c11=e.d[1];
       if(hi===0x90&&e.d[1]>0&&e.d[0]>=28){ acc+=40*Math.log10(Math.max(1,c7)/90)+40*Math.log10(Math.max(1,c11)/127); vs+=e.d[1]; n++; } }); return n?acc/n+10*Math.log10(vs/n/127):-1e9; };
-  const R={};
-  /* (1) 라이저 */
-  live.forEach(function(t){ if(/Forever Riser/.test(t.nm)){ setName(t, t.nm.replace('Forever Riser','Cymbal Swell')); R.riser=1; } });
-  /* (2) 피아노 */
-  const pno=live.find(function(t){ return /Grand Piano \(Cinematic\)/.test(t.nm) && !/2nd Piano/.test(t.nm); }); const pn2=live.find(function(t){ return /2nd Piano/.test(t.nm); });
-  if(pno){ notesOn(pno).forEach(function(e){ e.d[1]=Math.max(1,Math.min(110,Math.round(40+0.72*e.d[1]))); }); setGain(pno, gainOf(pno)+3); R.piano=gainOf(pno); }
-  if(pn2){ notesOn(pn2).forEach(function(e){ e.d[1]=Math.max(1,Math.min(90,Math.round(30+0.7*e.d[1]))); }); pn2.mod=true; }
-  /* (4) 바이올린 선율 */
-  const mel=live.find(function(t){ return /Melody - Violins/.test(t.nm); });
-  if(mel){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
+  const meanV=function(t){ const N=notesOn(t); return N.length?N.reduce(function(s,e){ return s+e.d[1]; },0)/N.length:0; };
+  const R={g:genre};
+  /* (1) 신스 라이저 → 보잉 심벌 */
+  const BOWLIB='Kontakt > Orchestral Essentials 2/5 Percussion/4 Bowed Cymbals';
+  const synR=live.filter(function(t){ return /Forever Riser|Endless Riser|Swirling Riser|Synthesizer\/Sound Effects\/Cymbal Swell/.test(t.nm) || (/^(FX )?Riser\b|FX Riser/.test(role(t).trim()) && !/Bowed|Cymbals/.test(t.nm)); });
+  if(synR.length){ const tgt=[]; synR.forEach(function(t){ notesOf(t).forEach(function(n){ tgt.push(n.z); }); t.del=true; }); tgt.sort(function(x,y){ return x-y; });
+    let bow=live.find(function(t){ return !t.del && /Bowed Cymbal/.test(t.nm); }); let ch;
+    if(bow) ch=chOf(bow); else { ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !usedCh[c]){ ch=c; break; } } if(ch<0) ch=chOf(synR[0]);
+      bow={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode(BOWLIB+' | Bowed Cymbal swell [Gain -10dB]'))},{a:0,o:-8,st:0xB0|ch,d:[7,Math.round(90*Math.pow(10,-10/40))]},{a:0,o:-7,st:0xB0|ch,d:[10,64]}], eot:0, nm:BOWLIB+' | Bowed Cymbal swell [Gain -10dB]', mod:true, added:true}; }
+    const have=notesOf(bow).map(function(n){ return secAt(n.a); }); let k=0, last=-1e9, o=4e6;
+    tgt.forEach(function(z){ const zs=secAt(z); if(zs-last<8) return; const ss=zs-6.24; if(ss<0.2) return; if(have.some(function(h){ return Math.abs(h-ss)<3; })) { last=zs; return; }
+      const a=tickAt(ss); bow.ev.push({a:a,o:o++,st:0x90|ch,d:[50,96]}); bow.ev.push({a:z+ppq,o:o++,st:0x80|ch,d:[50,0]}); bow.eot=Math.max(bow.eot,z+ppq); last=zs; k++; });
+    bow.mod=true; if(bow.added && k){ T.push(bow); } R.riser=[synR.length,k]; }
+  /* 선율 기준 */
+  let mel=live.find(function(t){ return !t.del && /Melody - Violins/.test(t.nm) && !/8va/.test(t.nm); });
+  /* animeost: 바이올린 선율 */
+  if(ANI && mel){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
     setName(mel, (tag?tag+' ':'')+'Kontakt > Orchestral Essentials/1 Strings Arco | Strings (soaring melody) [Gain '+g+'dB]'); setGain(mel, g);
     const ch=chOf(mel); mel.ev=mel.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && (e.d[0]===1||e.d[0]===11)); }); mel.ev.push({a:0,o:-7,st:0xB0|ch,d:[11,127]});
     const N=notesOf(mel).sort(function(x,y){ return x.a-y.a; }); let ph=[]; const flush=function(){ if(!ph.length) return; const mv=ph.reduce(function(s,n){ return s+n.v; },0)/ph.length; const top=Math.max(70,Math.min(120,Math.round(40+0.75*mv+12)));
         const a0=ph[0].a, z0=ph[ph.length-1].z, L=Math.max(1,z0-a0); const st=Math.max(4,Math.round(ppq/4));
         for(let t=a0;t<=z0;t+=st){ const u=(t-a0)/L; const v=(u<0.6)?(top-28)+28*(u/0.6):top-18*((u-0.6)/0.4); mel.ev.push({a:t,o:-6+u,st:0xB0|ch,d:[1,Math.max(30,Math.min(127,Math.round(v)))]}); } ph=[]; };
-    let last=-1e9; N.forEach(function(n){ if(n.a-last>ppq && ph.length) flush(); ph.push(n); last=Math.max(last,n.z); }); flush(); mel.mod=true; R.mel=1; }
-  /* 트레몰로 부풂 */
-  live.forEach(function(t){ if(!/Strings \(tremolo swell\)|Strings - Tremolo/.test(t.nm)) return; const ch=chOf(t); t.ev=t.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1); });
+    let lastZ=-1e9; N.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush(); mel.mod=true; R.mel=1; }
+  /* 밴드 다른 오케 장르(epic disney saguk): 바이올린 선율 트랙에 패치 길이 없으면(설명서에 한 번 누름이 안 됨) 같은 OE Strings Arco 이름만 붙임(CC 그대로) */
+  if(!ANI && mel && CX.app==='band' && mel.nm.indexOf(' | ')<0){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
+    setName(mel, (tag?tag+' ':'')+'Kontakt > Orchestral Essentials/1 Strings Arco | Strings (soaring melody) [Gain '+g+'dB]'); setGain(mel, g); R.melName=1; }
+  if(!mel){ let best=null, be=-1e9; live.forEach(function(t){ if(t.del) return; const r=role(t); if(!/\bMelody\b|Violin I\b|\bLead\b|Solo Line|Vocal Guide/.test(r) || /Counter|8va|8vb|Glock/.test(r)) return; if(notesOn(t).length<8) return; const e=eff(t); if(e>be){ be=e; best=t; } }); mel=best; }
+  const melE=mel?eff(mel):null;
+  /* (2) 피아노 */
+  const isPno=function(t){ return /Piano/.test(role(t)) && !/Piano Mystique/.test(t.nm); }; const isPno2=function(t){ return /2nd Piano|Piano 2|ostinato|Ostinato|Arp Them/.test(role(t)); };
+  const pnos=live.filter(function(t){ return !t.del && isPno(t) && notesOn(t).length>=8; }); let pno=null;
+  pnos.forEach(function(t){ const two=isPno2(t); const mv=meanV(t); if(mv>=66) { if(!two && !pno) pno=t; return; }
+    notesOn(t).forEach(function(e){ e.d[1]=two?Math.max(1,Math.min(90,Math.round(30+0.7*e.d[1]))):Math.max(1,Math.min(110,Math.round(40+0.72*e.d[1]))); }); t.mod=true; if(!two && !pno) pno=t; (R.pvel=R.pvel||[]).push(Math.round(mv)); });
+  if(pno){ const pe=eff(pno); const up=(melE!=null && melE>-200)?Math.max(0,Math.min(4,(melE-5)-pe)):3; if(up>=0.5){ const g0=gainOf(pno); setGain(pno, g0+up); R.pgain=[g0,gainOf(pno)]; } }
+  /* (4) 현 */
+  live.forEach(function(t){ if(t.del || !/Strings \(tremolo swell\)|Strings - Tremolo|Tremolo/.test(role(t)) || !/String|Violin|Cello/.test(t.nm)) return; const ch=chOf(t); t.ev=t.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1); });
     const N=notesOf(t); const seen={}; N.forEach(function(n){ const k=n.a+':'+n.z; if(seen[k]) return; seen[k]=1; const L=Math.max(1,n.z-n.a), st=Math.max(4,Math.round(L/24)); for(let x=0;x<=24;x++){ const a=Math.min(n.z,n.a+x*st); t.ev.push({a:a,o:-5+x/100,st:0xB0|ch,d:[1,Math.round(40+80*Math.pow(x/24,1.6))]}); } });
     t.mod=true; R.trem=(R.trem||0)+1; });
-  /* 절정 현: 화음 맨 윗음 옥타브 위 */
-  live.forEach(function(t){ if(!/Strings \(climax\)/.test(t.nm)) return; const ch=chOf(t); const N=notesOf(t); const by={}; N.forEach(function(n){ (by[n.a]=by[n.a]||[]).push(n); });
+  live.forEach(function(t){ if(t.del || !/Strings \(climax\)/.test(t.nm)) return; const ch=chOf(t); const N=notesOf(t); const by={}; N.forEach(function(n){ (by[n.a]=by[n.a]||[]).push(n); });
     let o=3e6, k=0; Object.keys(by).forEach(function(a){ const g=by[a]; const top=g.reduce(function(m,n){ return n.m>m.m?n:m; }); const m2=top.m+12; if(m2>79) return; if(g.some(function(n){ return n.m===m2; })) return;
       t.ev.push({a:top.a,o:o++,st:0x90|ch,d:[m2,Math.max(1,top.v-6)]}); t.ev.push({a:top.z,o:o++,st:0x80|ch,d:[m2,0]}); k++; }); if(k){ t.mod=true; R.climax8va=k; } });
+  live.forEach(function(t){ if(t.del || t===mel) return; const r=role(t); if(!/String|Strings|Celli|Cello|Contrabass/.test(r) || /staccato|pizz|short|Staccato|Pizz|Spicc|tremolo|Tremolo|climax|8th|Swell|Brass/.test(r)) return;
+    const C=t.ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }); if(C.length<8) return; let lo=127, hi=0, s=0; C.forEach(function(e){ lo=Math.min(lo,e.d[1]); hi=Math.max(hi,e.d[1]); s+=e.d[1]; }); if(hi-lo>=50) return;
+    const m=s/C.length, k=50/Math.max(8,hi-lo); C.forEach(function(e){ e.d[1]=Math.max(40,Math.min(124,Math.round(m+(e.d[1]-m)*k))); }); t.mod=true; (R.strW=R.strW||[]).push([lo,hi]); });
   /* (3) 금관 */
-  const ref=mel?eff(mel):(pno?eff(pno):null);
-  if(ref!=null && ref>-200 && (mel||pno)){ live.forEach(function(t){ if(!/Brass Section/.test(t.nm)) return; notesOn(t).forEach(function(e){ if(e.d[1]>96) e.d[1]=96; }); const lim=Math.min(mel?eff(mel)-9:1e9, pno?eff(pno)-6:1e9); const over=eff(t)-lim; const g0=gainOf(t); if(over>0.5) setGain(t, g0-over); else t.mod=true; (R.brass=R.brass||[]).push([g0, gainOf(t)]); }); }
-  live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
-  window.__ANIME_MIX_REPORT=R;
+  if(melE!=null && melE>-200){ const X=ANI?9:(HERO?5:7); const cap=ANI?96:100; const pE=(ANI&&pno)?eff(pno):null;
+    live.forEach(function(t){ if(t.del) return; const r=role(t); if(!/Brass|Horn|Trombone|Tuba|Trumpet/i.test(r) || /Strings|Swell/.test(r) || t===mel) return; if(!notesOn(t).length) return;
+      notesOn(t).forEach(function(e){ if(e.d[1]>cap) e.d[1]=cap; }); t.mod=true; const lim=Math.min(melE-X, pE!=null?pE-6:1e9); const over=eff(t)-lim; const g0=gainOf(t); if(over>0.5) setGain(t, g0-over); (R.brass=R.brass||[]).push([g0, gainOf(t)]); }); }
+  if(ANI) live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
+  window.__ORCH_MIX_REPORT=R; if(ANI) window.__ANIME_MIX_REPORT=R;
   const vlqW=function(v,o){ const tt=[v&0x7f]; v>>=7; while(v>0){ tt.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<tt.length;k++) o.push(tt[k]); };
-  const out=head.slice(); const nt=T.filter(function(t){ return !t.del && !t.raw; }).length; out[10]=(nt>>8)&255; out[11]=nt&255;
+  const out=head.slice(); const nt=T.filter(function(t){ return !t.del && !t.raw; }).length+T.filter(function(t){ return t.raw; }).length*0; out[10]=(nt>>8)&255; out[11]=nt&255;
   T.forEach(function(t){ if(t.del) return; if(t.raw || !t.mod){ const c=t.raw||CH[t.i]; for(let q=c.s;q<c.e;q++) out.push(b[q]); return; }
     const rk=function(e){ if(e.meta!=null) return 0; if(e.st&&(e.st&0xF0)===0xB0) return 1; if(e.st&&((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0))) return 1.5; return 2; };
-    const E=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0; let end=t.eot;
+    const E=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0; const end=Math.max(t.eot||0, E.length?E[E.length-1].a:0);
     E.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
     vlqW(Math.max(0,end-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
-  return new Uint8Array(out); }catch(e){ window.__animeMixErr=String(e&&e.stack||e); return u8; } };
+  return new Uint8Array(out); }catch(e){ window.__orchMixErr=String(e&&e.stack||e); if(window.__STAGE_CTX&&window.__STAGE_CTX.genre==='animeost') window.__animeMixErr=window.__orchMixErr; return u8; } };
+window.__animeMix=window.__orchMix;
 /*SANITY-END*/
 /*CCCLEAN-BEGIN*/
 /* ★ 2026-11-02 형: "서스테인이든 익스프레션이든 제대로 된 구간에 안 먹히고 이상하게 찍히는 게 있네. 전체 전수 검증. 스트링이 툭 끊기면 안 됨"
@@ -21241,7 +21311,7 @@ window.__stageGuide=function(opt){ try{ opt=opt||{};
     if(app==='melody'){ const f=D.getElementById('instFam'); S.melFam=function(){ return f?f.value:''; };
       if(f) f.addEventListener('change', function(){ S.user.melody.all=null; show(); }); }
     /* ★ 2026-12-01 형 "스트링이 더 극적이면 좋겠어": 밴드 애니 오케(animeost) 연주곡은 바이올린 주선율 칸을 켬(노래곡이면 끔). 장르나 곡 성격을 바꿀 때만, 그 뒤 손으로 바꾼 것은 그대로 */
-    if(app==='band'){ const animeMel=function(){ try{ if(genreNow()!=='animeost') return; const want=S.get('band','animeost')==='inst'; const c=D.querySelector('.ichip[data-k="melody"]'); if(c && c.classList.contains('on')!==want) c.click(); }catch(e){} };
+    if(app==='band'){ const animeMel=function(){ try{ const gn=genreNow(); if(gn!=='animeost' && gn!=='epic') return; const want=S.get('band',gn)==='inst'; const c=D.querySelector('.ichip[data-k="melody"]'); if(c && c.classList.contains('on')!==want) c.click(); }catch(e){} };
       const stE=D.getElementById('style'); if(stE) stE.addEventListener('change', function(){ setTimeout(animeMel,0); }); sel.addEventListener('change', function(){ setTimeout(animeMel,0); }); }
     show(); setInterval(function(){ try{ const g=genreNow(); if(g!==lastG) show(); else { const ht=hintText(g, S.get(app,g)); if(ht!==lastH){ hint.textContent=ht; lastH=ht; } } }catch(e){} }, 600);
   };
@@ -32501,7 +32571,7 @@ window.__labelFix=function(u8){ try{ const b=u8; if(!b||b.length<14||b[0]!==0x4D
   window.__BASS_NEW=M; window.__bassNew=function(s){ s=String(s==null?'':s); if(window.__BASS_SWAP_OFF || s.indexOf('Bass/')<0) return s; M.forEach(function(r){ r[0].lastIndex=0; s=s.replace(r[0], r[1]); }); return s; };
   /* 앱 안 처리(음역, 주법, 셈여림, 고르기)는 옛 이름 그대로 보고 하도록, 이름은 __midiSafety 가 끝난 뒤 맨 마지막에만 바꿈 */
   window.__bassNewMidi=function(u8){ if(window.__BASS_SWAP_OFF || !u8 || !u8.length || !window.__dsRenameMidi) return u8; const o=window.__dsRename; try{ window.__dsRename=window.__bassNew; return window.__dsRenameMidi(u8); }catch(e){ return u8; } finally{ window.__dsRename=o; } };
-  const wrap=function(f){ if(typeof f!=='function' || f.__bass) return f; const g=function(){ let r=f.apply(this, arguments); try{ if(!(r && r.length && r[0]===0x4D)) return r; try{ if(!window.__FINAL_DROP_OFF && window.__finDrop) r=window.__finDrop(r); }catch(e){} r=window.__bassNewMidi(r); try{ if(!window.__BRASS_BAL_OFF && window.__brassBal) r=window.__brassBal(r); }catch(e){} try{ if(window.__animeMix) r=window.__animeMix(r); }catch(e){} try{ if(window.__finInfo) window.__LAST_FIN={t:Date.now(), tr:window.__finInfo(r)}; }catch(e){} try{ window.__LAST_FIN_U8=r; }catch(e){} return r; }catch(e){ return r; } }; g.__bass=true; return g; };
+  const wrap=function(f){ if(typeof f!=='function' || f.__bass) return f; const g=function(){ let r=f.apply(this, arguments); try{ if(!(r && r.length && r[0]===0x4D)) return r; try{ if(!window.__FINAL_DROP_OFF && window.__finDrop) r=window.__finDrop(r); }catch(e){} r=window.__bassNewMidi(r); try{ if(!window.__BRASS_BAL_OFF && window.__brassBal) r=window.__brassBal(r); }catch(e){} try{ if(window.__orchMix) r=window.__orchMix(r); }catch(e){} try{ if(window.__finInfo) window.__LAST_FIN={t:Date.now(), tr:window.__finInfo(r)}; }catch(e){} try{ window.__LAST_FIN_U8=r; }catch(e){} return r; }catch(e){ return r; } }; g.__bass=true; return g; };
   let cur=window.__midiSafety; if(cur) window.__midiSafety=wrap(cur); else { try{ Object.defineProperty(window,'__midiSafety',{configurable:true, enumerable:true, get:function(){ return cur; }, set:function(v){ cur=wrap(v); }}); }catch(e){} } })();
 
 /* ★ 2026-11-29 형 "싹 다 고쳐 제대로 견고하게": 맨 마지막 MIDI 로 (1) 뒤 단계(부딪힘 고침, 독주 자리 비움 등)에서 음이 다 빠진 트랙을 뺌(자리표시 GUIDE ADD Conductor 는 둠), (2) 트랙마다 이름, 채널, 음 수, CC10 을 적어 두고(__LAST_FIN), 셋업 시트 카드를 그 MIDI 에 맞춤(__sheetCardFix): 뒤 단계가 더한 트랙(편 사이 이음 패드, 받침, 스웰, 타악 한 방 등)은 카드를 더하고, 음이 없는 채널의 카드는 뺌 */
@@ -32526,6 +32596,9 @@ window.__sheetCardFix=function(txt){ try{ let s=String(txt==null?'':txt); if(win
   const endOf=function(i){ let j=i+1; while(j<L.length && !/^\s*━+|^\s*■|^\s*══/.test(L[j])) j++; return j; };
   /* 음 없는 채널의 카드 빼기(같은 채널 다른 카드가 음이 있으면 그 카드는 둠) */
   const drop=heads.filter(function(h){ return !(chN[h.ch]>0); }); for(let k=drop.length-1;k>=0;k--){ const a=drop[k].i, z=endOf(a); let a0=a; if(a0>0 && L[a0-1].trim()==='') a0--; L.splice(a0, z-a0); }
+  /* ★ 2026-12-01 오케 장르 신스 라이저를 보잉 심벌로 바꾼 곡: MIDI 에 Riser 트랙이 없으면 설명서의 Riser 카드도 뺌(보잉 심벌 카드는 아래에서 붙음) */
+  if(!TR.some(function(t){ return /Riser/.test(String(t.name||'')); })){ for(let k=L.length-1;k>=0;k--){ const m=HD.exec(L[k]); if(!m || !/Riser/.test(m[1])) continue; const z=endOf(k); let a0=k; if(a0>0 && L[a0-1].trim()==='') a0--; L.splice(a0, z-a0); }
+    for(let k=L.length-1;k>=0;k--){ if(/^\s{4,}FX Riser[^━|]*\s{2,}\S/.test(L[k])) L.splice(k,1); } }
   const L2=L; const cardCh={}; L2.forEach(function(x){ const m=HD.exec(x); if(m) cardCh[+m[2]]=1; });
   const DESC=[[/Seam Pad/i,'편과 편 사이 빈 자리를 여리게 잇는 패드'],[/Bed (Pad|Piano)|받침/i,'선율과 반주가 비는 마디를 받쳐 주는 받침'],[/Vocal Guide/i,'노래 자리 안내 선율. 실제 노래 녹음으로 바꿈'],[/고조/,'절정 구간에서 선율을 겹쳐 부는 고조'],[/lead-in|crescendo/i,'다음 구간으로 끌어올리는 오름'],[/swell/i,'구간 넘어가기 앞 부풀어 오르는 소리'],[/build/i,'절정 앞 쌓아 올리기'],[/orch bed/i,'오케 바닥 받침'],[/pizz/i,'피치카토 받침'],[/Gran Cassa|Tam-?tam|Gong|Timpani|Cymbals?|Tubular/i,'절정과 구간 첫 박을 짚는 타악']];
   const add=[]; TR.forEach(function(t){ if(!(t.n>0)) return; const cs=Object.keys(t.ch).map(Number); if(!cs.length || cs.some(function(c){ return cardCh[c]; })) return;
@@ -32567,14 +32640,18 @@ window.__brassBal=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=wi
   window.__BRASS_REPORT={mel:Math.round(mel*10)/10, rep:rep}; if(!rep.length) return u8;
   let res=head; TR.forEach(function(T){ res=res.concat(T.raw); }); return new Uint8Array(res); }catch(e){ window.__brassErr=String(e&&e.stack||e); return u8; } };
 
-/* ★ 2026-12-01 형 (애니 오케 완곡을 듣고) "라이저가 좀 퀄이 떨어지고 피아노가 너무 작게 바운스된다. 브라스는 아직 넘 크고", "스트링이 더 극적이면 좋겠어":
-   밴드 animeost 마지막에 (1) 라이저 Forever Riser → Cymbal Swell(음원_레퍼런스 효과음 표 리버스 크래시 스웰 칸, SO 밴드 23 효과음 Cymbal Swell),
-   (2) 피아노 세기 v → 40 + 0.72 v (110 위 자름), 둘째 피아노 v → 30 + 0.7 v (90 위 자름), 피아노 Gain +3 dB,
-   (3) 금관(Brass Section 둘): 바이올린 선율보다 9 dB, 피아노보다 6 dB 아래로 Gain 표지와 첫 CC7, 세기 96 위 자름,
-   (4) 바이올린 선율(연주곡 기본 켬, SMODE)을 OE Strings Arco | Strings (soaring melody) 로 이름 붙이고(설명서 SO 밴드 24 현 아르코 한 번 누름), 선율 8va 글로켄슈필은 뺌(애니 오케는 현 팀파니 탐탐만 오케), 구절마다 CC1 아치(구간 세기 따라 60~120),
-       트레몰로 현 두 트랙은 음마다 CC1 이 40 → 120 으로 부풂, 절정 현 아르코는 화음 맨 윗음을 한 옥타브 위로 겹침(79 이하).
-   끄기 window.__ANIME_MIX_OFF. 크기 계산은 __brassBal 과 같음 */
-window.__animeMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.app!=='band' || CX.genre!=='animeost' || window.__ANIME_MIX_OFF) return u8;
+/* ★ 2026-12-01 형 (애니 오케 완곡을 듣고) "라이저가 좀 퀄이 떨어지고 피아노가 너무 작게 바운스된다. 브라스는 아직 넘 크고", "스트링이 더 극적이면 좋겠어",
+   이어서 "아마 이런게 오케나 클래식 계열 전체가 그럴것 같네": 잰 결과 오케 장르 전부(밴드 epic animeost disney saguk, 플레이 cine 일곱 epicaeol classic)가
+   피아노 세기 평균 27~58, 트레몰로 현 CC1 84 고정, 신스 라이저(Forever Riser, Endless Riser), 금관이 선율보다 1~3 dB 아래뿐이었음. 그래서 오케 장르(ORCH 와 같은 범위, 웰니스 편성 빼고) 마지막에
+   (1) 신스 라이저 → 보잉 심벌(Orchestral Essentials 2 Bowed Cymbals D2 50, 누르고 6.24초에 꼭지. 라이저 음 끝 = 꼭지). 곡에 보잉 심벌 트랙이 있으면 거기에 더함(3초 안에 이미 있으면 안 더함).
+   (2) 피아노: 세기 평균 66 아래면 큰 피아노 v → 40 + 0.72 v (110 위 자름), 둘째 피아노(2nd, Piano 2, 오스티나토) v → 30 + 0.7 v (90 위 자름). 큰 피아노가 선율보다 5 dB 넘게 작으면 Gain 을 올림(4 dB 까지, 선율 없으면 +3).
+   (3) 금관: 선율(없으면 보컬 가이드)보다 animeost 9 dB, 몰아치는 장르(epic cineWar cineDrive epicaeol) 5 dB, 나머지 7 dB 아래. animeost 는 피아노보다 6 dB 아래도. 세기 animeost 96, 나머지 100 위 자름.
+   (4) 현: 트레몰로 현은 음마다 CC1 40 → 120 부풂. 절정 현 아르코는 화음 맨 윗음 한 옥타브 위 겹침(79 이하). 긴 현 합주 트랙의 CC1 폭이 50 안 되면 평균을 가운데 두고 50 폭으로 넓힘(40~124).
+   animeost 만: 바이올린 선율(연주곡 기본 켬, SMODE)을 OE Strings Arco | Strings (soaring melody) 로 이름 붙이고 구절마다 CC1 아치, 선율 8va 글로켄슈필 뺌.
+   끄기 window.__ORCH_MIX_OFF (애니만 window.__ANIME_MIX_OFF). 크기 계산은 __brassBal 과 같음 */
+window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=window.__ORCH_G&&window.__ORCH_G[CX.app]; const genre=String(CX.genre||'');
+  if(!G || !G.test(genre) || CX.well || String(CX.ens||'').trim() || window.__ORCH_MIX_OFF) return u8; const ANI=(CX.app==='band' && genre==='animeost'); if(ANI && window.__ANIME_MIX_OFF) return u8;
+  const HERO=/^(epic|cineWar|cineDrive|epicaeol)$/.test(genre);
   const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8; const rd32=function(p){ return ((b[p]<<24)|(b[p+1]<<16)|(b[p+2]<<8)|b[p+3])>>>0; };
   const ppq=((b[12]<<8)|b[13])||480; const hl=rd32(4); let p=8+hl; const head=Array.prototype.slice.call(b,0,p); const dec=new TextDecoder(), enc=new TextEncoder();
   const CH=[]; while(p+8<=b.length){ const len=rd32(p+4); CH.push({s:p, e:p+8+len, trk:(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B)}); p+=8+len; }
@@ -32585,53 +32662,81 @@ window.__animeMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.app!
       const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:abs,o:o++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
     return {ev:ev, eot:Math.max(eot,abs)}; };
   const T=CH.map(function(c,i){ if(!c.trk) return {raw:c}; const P=parse(c); const nE=P.ev.find(function(e){ return e.meta===3; }); return {ev:P.ev, eot:P.eot, nm:nE?dec.decode(new Uint8Array(nE.d)):'', i:i, mod:false}; });
-  const live=T.filter(function(t){ return t.ev; }).slice(1);
+  const tracks=T.filter(function(t){ return t.ev; }); const live=tracks.slice(1);
+  /* 템포 지도 */
+  const TM=[]; tracks.forEach(function(t){ t.ev.forEach(function(e){ if(e.meta===0x51 && e.d.length>=3) TM.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2]}); }); }); TM.sort(function(x,y){ return x.a-y.a; }); if(!TM.length || TM[0].a>0) TM.unshift({a:0, us:500000});
+  const secAt=function(tk){ let s=0; for(let k=0;k<TM.length;k++){ const a=TM[k].a, z=(k+1<TM.length)?Math.min(TM[k+1].a,tk):tk; if(z<=a) break; s+=(z-a)*TM[k].us/1e6/ppq; } return s; };
+  const tickAt=function(sec){ let s=0; for(let k=0;k<TM.length;k++){ const d=TM[k].us/1e6/ppq; const nx=(k+1<TM.length)?TM[k+1].a:Infinity; const span=(nx-TM[k].a)*d; if(sec<=s+span) return Math.round(TM[k].a+(sec-s)/d); s+=span; } return 0; };
+  const usedCh={}; live.forEach(function(t){ t.ev.forEach(function(e){ if(e.st) usedCh[e.st&15]=1; }); });
   const chOf=function(t){ const e=t.ev.find(function(e){ return e.st && (e.st&0xF0)>=0x80 && (e.st&0xF0)<=0xE0; }); return e?(e.st&15):0; };
   const notesOn=function(t){ return t.ev.filter(function(e){ return e.st && (e.st&0xF0)===0x90 && e.d[1]>0; }); };
   const notesOf=function(t){ const open={}, N=[]; t.ev.forEach(function(e){ if(!e.st) return; const hi=e.st&0xF0; const k=(e.st&15)*128+e.d[0]; if(hi===0x90&&e.d[1]>0) (open[k]=open[k]||[]).push(e); else if((hi===0x80||hi===0x90)&&open[k]&&open[k].length){ const on=open[k].shift(); N.push({a:on.a,z:e.a,m:on.d[0],v:on.d[1],on:on}); } }); return N; };
   const gainOf=function(t){ const m=/\[Gain ([+-]?[0-9.]+)dB\]/.exec(t.nm); return m?+m[1]:0; };
+  const role=function(t){ return String(t.nm).split('|').slice(-1)[0]; };
   const setName=function(t,nm){ t.ev=t.ev.filter(function(e){ return e.meta!==3; }); t.ev.push({a:0,o:-9,meta:3,d:Array.from(enc.encode(nm))}); t.nm=nm; t.mod=true; };
   const setGain=function(t,g){ g=Math.round(g*2)/2; const nm=/\[Gain [^\]]*\]/.test(t.nm)?t.nm.replace(/\[Gain [^\]]*\]/,'[Gain '+g+'dB]'):(t.nm+' [Gain '+g+'dB]'); setName(t,nm);
     const c7=Math.max(1,Math.min(127,Math.round(90*Math.pow(10,g/40)))); const e7=t.ev.find(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===7; }); if(e7) e7.d[1]=c7; else t.ev.push({a:0,o:-8,st:0xB0|chOf(t),d:[7,c7]}); };
   const eff=function(t){ let c7=90,c11=127,acc=0,n=0,vs=0; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(!e.st) return; const hi=e.st&0xF0; if(hi===0xB0&&e.d[0]===7) c7=e.d[1]; if(hi===0xB0&&e.d[0]===11) c11=e.d[1];
       if(hi===0x90&&e.d[1]>0&&e.d[0]>=28){ acc+=40*Math.log10(Math.max(1,c7)/90)+40*Math.log10(Math.max(1,c11)/127); vs+=e.d[1]; n++; } }); return n?acc/n+10*Math.log10(vs/n/127):-1e9; };
-  const R={};
-  /* (1) 라이저 */
-  live.forEach(function(t){ if(/Forever Riser/.test(t.nm)){ setName(t, t.nm.replace('Forever Riser','Cymbal Swell')); R.riser=1; } });
-  /* (2) 피아노 */
-  const pno=live.find(function(t){ return /Grand Piano \(Cinematic\)/.test(t.nm) && !/2nd Piano/.test(t.nm); }); const pn2=live.find(function(t){ return /2nd Piano/.test(t.nm); });
-  if(pno){ notesOn(pno).forEach(function(e){ e.d[1]=Math.max(1,Math.min(110,Math.round(40+0.72*e.d[1]))); }); setGain(pno, gainOf(pno)+3); R.piano=gainOf(pno); }
-  if(pn2){ notesOn(pn2).forEach(function(e){ e.d[1]=Math.max(1,Math.min(90,Math.round(30+0.7*e.d[1]))); }); pn2.mod=true; }
-  /* (4) 바이올린 선율 */
-  const mel=live.find(function(t){ return /Melody - Violins/.test(t.nm); });
-  if(mel){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
+  const meanV=function(t){ const N=notesOn(t); return N.length?N.reduce(function(s,e){ return s+e.d[1]; },0)/N.length:0; };
+  const R={g:genre};
+  /* (1) 신스 라이저 → 보잉 심벌 */
+  const BOWLIB='Kontakt > Orchestral Essentials 2/5 Percussion/4 Bowed Cymbals';
+  const synR=live.filter(function(t){ return /Forever Riser|Endless Riser|Swirling Riser|Synthesizer\/Sound Effects\/Cymbal Swell/.test(t.nm) || (/^(FX )?Riser\b|FX Riser/.test(role(t).trim()) && !/Bowed|Cymbals/.test(t.nm)); });
+  if(synR.length){ const tgt=[]; synR.forEach(function(t){ notesOf(t).forEach(function(n){ tgt.push(n.z); }); t.del=true; }); tgt.sort(function(x,y){ return x-y; });
+    let bow=live.find(function(t){ return !t.del && /Bowed Cymbal/.test(t.nm); }); let ch;
+    if(bow) ch=chOf(bow); else { ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !usedCh[c]){ ch=c; break; } } if(ch<0) ch=chOf(synR[0]);
+      bow={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode(BOWLIB+' | Bowed Cymbal swell [Gain -10dB]'))},{a:0,o:-8,st:0xB0|ch,d:[7,Math.round(90*Math.pow(10,-10/40))]},{a:0,o:-7,st:0xB0|ch,d:[10,64]}], eot:0, nm:BOWLIB+' | Bowed Cymbal swell [Gain -10dB]', mod:true, added:true}; }
+    const have=notesOf(bow).map(function(n){ return secAt(n.a); }); let k=0, last=-1e9, o=4e6;
+    tgt.forEach(function(z){ const zs=secAt(z); if(zs-last<8) return; const ss=zs-6.24; if(ss<0.2) return; if(have.some(function(h){ return Math.abs(h-ss)<3; })) { last=zs; return; }
+      const a=tickAt(ss); bow.ev.push({a:a,o:o++,st:0x90|ch,d:[50,96]}); bow.ev.push({a:z+ppq,o:o++,st:0x80|ch,d:[50,0]}); bow.eot=Math.max(bow.eot,z+ppq); last=zs; k++; });
+    bow.mod=true; if(bow.added && k){ T.push(bow); } R.riser=[synR.length,k]; }
+  /* 선율 기준 */
+  let mel=live.find(function(t){ return !t.del && /Melody - Violins/.test(t.nm) && !/8va/.test(t.nm); });
+  /* animeost: 바이올린 선율 */
+  if(ANI && mel){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
     setName(mel, (tag?tag+' ':'')+'Kontakt > Orchestral Essentials/1 Strings Arco | Strings (soaring melody) [Gain '+g+'dB]'); setGain(mel, g);
     const ch=chOf(mel); mel.ev=mel.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && (e.d[0]===1||e.d[0]===11)); }); mel.ev.push({a:0,o:-7,st:0xB0|ch,d:[11,127]});
     const N=notesOf(mel).sort(function(x,y){ return x.a-y.a; }); let ph=[]; const flush=function(){ if(!ph.length) return; const mv=ph.reduce(function(s,n){ return s+n.v; },0)/ph.length; const top=Math.max(70,Math.min(120,Math.round(40+0.75*mv+12)));
         const a0=ph[0].a, z0=ph[ph.length-1].z, L=Math.max(1,z0-a0); const st=Math.max(4,Math.round(ppq/4));
         for(let t=a0;t<=z0;t+=st){ const u=(t-a0)/L; const v=(u<0.6)?(top-28)+28*(u/0.6):top-18*((u-0.6)/0.4); mel.ev.push({a:t,o:-6+u,st:0xB0|ch,d:[1,Math.max(30,Math.min(127,Math.round(v)))]}); } ph=[]; };
-    let last=-1e9; N.forEach(function(n){ if(n.a-last>ppq && ph.length) flush(); ph.push(n); last=Math.max(last,n.z); }); flush(); mel.mod=true; R.mel=1; }
-  /* 트레몰로 부풂 */
-  live.forEach(function(t){ if(!/Strings \(tremolo swell\)|Strings - Tremolo/.test(t.nm)) return; const ch=chOf(t); t.ev=t.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1); });
+    let lastZ=-1e9; N.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush(); mel.mod=true; R.mel=1; }
+  /* 밴드 다른 오케 장르(epic disney saguk): 바이올린 선율 트랙에 패치 길이 없으면(설명서에 한 번 누름이 안 됨) 같은 OE Strings Arco 이름만 붙임(CC 그대로) */
+  if(!ANI && mel && CX.app==='band' && mel.nm.indexOf(' | ')<0){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
+    setName(mel, (tag?tag+' ':'')+'Kontakt > Orchestral Essentials/1 Strings Arco | Strings (soaring melody) [Gain '+g+'dB]'); setGain(mel, g); R.melName=1; }
+  if(!mel){ let best=null, be=-1e9; live.forEach(function(t){ if(t.del) return; const r=role(t); if(!/\bMelody\b|Violin I\b|\bLead\b|Solo Line|Vocal Guide/.test(r) || /Counter|8va|8vb|Glock/.test(r)) return; if(notesOn(t).length<8) return; const e=eff(t); if(e>be){ be=e; best=t; } }); mel=best; }
+  const melE=mel?eff(mel):null;
+  /* (2) 피아노 */
+  const isPno=function(t){ return /Piano/.test(role(t)) && !/Piano Mystique/.test(t.nm); }; const isPno2=function(t){ return /2nd Piano|Piano 2|ostinato|Ostinato|Arp Them/.test(role(t)); };
+  const pnos=live.filter(function(t){ return !t.del && isPno(t) && notesOn(t).length>=8; }); let pno=null;
+  pnos.forEach(function(t){ const two=isPno2(t); const mv=meanV(t); if(mv>=66) { if(!two && !pno) pno=t; return; }
+    notesOn(t).forEach(function(e){ e.d[1]=two?Math.max(1,Math.min(90,Math.round(30+0.7*e.d[1]))):Math.max(1,Math.min(110,Math.round(40+0.72*e.d[1]))); }); t.mod=true; if(!two && !pno) pno=t; (R.pvel=R.pvel||[]).push(Math.round(mv)); });
+  if(pno){ const pe=eff(pno); const up=(melE!=null && melE>-200)?Math.max(0,Math.min(4,(melE-5)-pe)):3; if(up>=0.5){ const g0=gainOf(pno); setGain(pno, g0+up); R.pgain=[g0,gainOf(pno)]; } }
+  /* (4) 현 */
+  live.forEach(function(t){ if(t.del || !/Strings \(tremolo swell\)|Strings - Tremolo|Tremolo/.test(role(t)) || !/String|Violin|Cello/.test(t.nm)) return; const ch=chOf(t); t.ev=t.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1); });
     const N=notesOf(t); const seen={}; N.forEach(function(n){ const k=n.a+':'+n.z; if(seen[k]) return; seen[k]=1; const L=Math.max(1,n.z-n.a), st=Math.max(4,Math.round(L/24)); for(let x=0;x<=24;x++){ const a=Math.min(n.z,n.a+x*st); t.ev.push({a:a,o:-5+x/100,st:0xB0|ch,d:[1,Math.round(40+80*Math.pow(x/24,1.6))]}); } });
     t.mod=true; R.trem=(R.trem||0)+1; });
-  /* 절정 현: 화음 맨 윗음 옥타브 위 */
-  live.forEach(function(t){ if(!/Strings \(climax\)/.test(t.nm)) return; const ch=chOf(t); const N=notesOf(t); const by={}; N.forEach(function(n){ (by[n.a]=by[n.a]||[]).push(n); });
+  live.forEach(function(t){ if(t.del || !/Strings \(climax\)/.test(t.nm)) return; const ch=chOf(t); const N=notesOf(t); const by={}; N.forEach(function(n){ (by[n.a]=by[n.a]||[]).push(n); });
     let o=3e6, k=0; Object.keys(by).forEach(function(a){ const g=by[a]; const top=g.reduce(function(m,n){ return n.m>m.m?n:m; }); const m2=top.m+12; if(m2>79) return; if(g.some(function(n){ return n.m===m2; })) return;
       t.ev.push({a:top.a,o:o++,st:0x90|ch,d:[m2,Math.max(1,top.v-6)]}); t.ev.push({a:top.z,o:o++,st:0x80|ch,d:[m2,0]}); k++; }); if(k){ t.mod=true; R.climax8va=k; } });
+  live.forEach(function(t){ if(t.del || t===mel) return; const r=role(t); if(!/String|Strings|Celli|Cello|Contrabass/.test(r) || /staccato|pizz|short|Staccato|Pizz|Spicc|tremolo|Tremolo|climax|8th|Swell|Brass/.test(r)) return;
+    const C=t.ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }); if(C.length<8) return; let lo=127, hi=0, s=0; C.forEach(function(e){ lo=Math.min(lo,e.d[1]); hi=Math.max(hi,e.d[1]); s+=e.d[1]; }); if(hi-lo>=50) return;
+    const m=s/C.length, k=50/Math.max(8,hi-lo); C.forEach(function(e){ e.d[1]=Math.max(40,Math.min(124,Math.round(m+(e.d[1]-m)*k))); }); t.mod=true; (R.strW=R.strW||[]).push([lo,hi]); });
   /* (3) 금관 */
-  const ref=mel?eff(mel):(pno?eff(pno):null);
-  if(ref!=null && ref>-200 && (mel||pno)){ live.forEach(function(t){ if(!/Brass Section/.test(t.nm)) return; notesOn(t).forEach(function(e){ if(e.d[1]>96) e.d[1]=96; }); const lim=Math.min(mel?eff(mel)-9:1e9, pno?eff(pno)-6:1e9); const over=eff(t)-lim; const g0=gainOf(t); if(over>0.5) setGain(t, g0-over); else t.mod=true; (R.brass=R.brass||[]).push([g0, gainOf(t)]); }); }
-  live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
-  window.__ANIME_MIX_REPORT=R;
+  if(melE!=null && melE>-200){ const X=ANI?9:(HERO?5:7); const cap=ANI?96:100; const pE=(ANI&&pno)?eff(pno):null;
+    live.forEach(function(t){ if(t.del) return; const r=role(t); if(!/Brass|Horn|Trombone|Tuba|Trumpet/i.test(r) || /Strings|Swell/.test(r) || t===mel) return; if(!notesOn(t).length) return;
+      notesOn(t).forEach(function(e){ if(e.d[1]>cap) e.d[1]=cap; }); t.mod=true; const lim=Math.min(melE-X, pE!=null?pE-6:1e9); const over=eff(t)-lim; const g0=gainOf(t); if(over>0.5) setGain(t, g0-over); (R.brass=R.brass||[]).push([g0, gainOf(t)]); }); }
+  if(ANI) live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
+  window.__ORCH_MIX_REPORT=R; if(ANI) window.__ANIME_MIX_REPORT=R;
   const vlqW=function(v,o){ const tt=[v&0x7f]; v>>=7; while(v>0){ tt.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<tt.length;k++) o.push(tt[k]); };
-  const out=head.slice(); const nt=T.filter(function(t){ return !t.del && !t.raw; }).length; out[10]=(nt>>8)&255; out[11]=nt&255;
+  const out=head.slice(); const nt=T.filter(function(t){ return !t.del && !t.raw; }).length+T.filter(function(t){ return t.raw; }).length*0; out[10]=(nt>>8)&255; out[11]=nt&255;
   T.forEach(function(t){ if(t.del) return; if(t.raw || !t.mod){ const c=t.raw||CH[t.i]; for(let q=c.s;q<c.e;q++) out.push(b[q]); return; }
     const rk=function(e){ if(e.meta!=null) return 0; if(e.st&&(e.st&0xF0)===0xB0) return 1; if(e.st&&((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0))) return 1.5; return 2; };
-    const E=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0; let end=t.eot;
+    const E=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0; const end=Math.max(t.eot||0, E.length?E[E.length-1].a:0);
     E.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
     vlqW(Math.max(0,end-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
-  return new Uint8Array(out); }catch(e){ window.__animeMixErr=String(e&&e.stack||e); return u8; } };
+  return new Uint8Array(out); }catch(e){ window.__orchMixErr=String(e&&e.stack||e); if(window.__STAGE_CTX&&window.__STAGE_CTX.genre==='animeost') window.__animeMixErr=window.__orchMixErr; return u8; } };
+window.__animeMix=window.__orchMix;
 /*SANITY-END*/
 /*CCCLEAN-BEGIN*/
 /* ★ 2026-11-02 형: "서스테인이든 익스프레션이든 제대로 된 구간에 안 먹히고 이상하게 찍히는 게 있네. 전체 전수 검증. 스트링이 툭 끊기면 안 됨"
@@ -37182,7 +37287,7 @@ window.__stageGuide=function(opt){ try{ opt=opt||{};
     if(app==='melody'){ const f=D.getElementById('instFam'); S.melFam=function(){ return f?f.value:''; };
       if(f) f.addEventListener('change', function(){ S.user.melody.all=null; show(); }); }
     /* ★ 2026-12-01 형 "스트링이 더 극적이면 좋겠어": 밴드 애니 오케(animeost) 연주곡은 바이올린 주선율 칸을 켬(노래곡이면 끔). 장르나 곡 성격을 바꿀 때만, 그 뒤 손으로 바꾼 것은 그대로 */
-    if(app==='band'){ const animeMel=function(){ try{ if(genreNow()!=='animeost') return; const want=S.get('band','animeost')==='inst'; const c=D.querySelector('.ichip[data-k="melody"]'); if(c && c.classList.contains('on')!==want) c.click(); }catch(e){} };
+    if(app==='band'){ const animeMel=function(){ try{ const gn=genreNow(); if(gn!=='animeost' && gn!=='epic') return; const want=S.get('band',gn)==='inst'; const c=D.querySelector('.ichip[data-k="melody"]'); if(c && c.classList.contains('on')!==want) c.click(); }catch(e){} };
       const stE=D.getElementById('style'); if(stE) stE.addEventListener('change', function(){ setTimeout(animeMel,0); }); sel.addEventListener('change', function(){ setTimeout(animeMel,0); }); }
     show(); setInterval(function(){ try{ const g=genreNow(); if(g!==lastG) show(); else { const ht=hintText(g, S.get(app,g)); if(ht!==lastH){ hint.textContent=ht; lastH=ht; } } }catch(e){} }, 600);
   };
@@ -64135,7 +64240,7 @@ window.__labelFix=function(u8){ try{ const b=u8; if(!b||b.length<14||b[0]!==0x4D
   window.__BASS_NEW=M; window.__bassNew=function(s){ s=String(s==null?'':s); if(window.__BASS_SWAP_OFF || s.indexOf('Bass/')<0) return s; M.forEach(function(r){ r[0].lastIndex=0; s=s.replace(r[0], r[1]); }); return s; };
   /* 앱 안 처리(음역, 주법, 셈여림, 고르기)는 옛 이름 그대로 보고 하도록, 이름은 __midiSafety 가 끝난 뒤 맨 마지막에만 바꿈 */
   window.__bassNewMidi=function(u8){ if(window.__BASS_SWAP_OFF || !u8 || !u8.length || !window.__dsRenameMidi) return u8; const o=window.__dsRename; try{ window.__dsRename=window.__bassNew; return window.__dsRenameMidi(u8); }catch(e){ return u8; } finally{ window.__dsRename=o; } };
-  const wrap=function(f){ if(typeof f!=='function' || f.__bass) return f; const g=function(){ let r=f.apply(this, arguments); try{ if(!(r && r.length && r[0]===0x4D)) return r; try{ if(!window.__FINAL_DROP_OFF && window.__finDrop) r=window.__finDrop(r); }catch(e){} r=window.__bassNewMidi(r); try{ if(!window.__BRASS_BAL_OFF && window.__brassBal) r=window.__brassBal(r); }catch(e){} try{ if(window.__animeMix) r=window.__animeMix(r); }catch(e){} try{ if(window.__finInfo) window.__LAST_FIN={t:Date.now(), tr:window.__finInfo(r)}; }catch(e){} try{ window.__LAST_FIN_U8=r; }catch(e){} return r; }catch(e){ return r; } }; g.__bass=true; return g; };
+  const wrap=function(f){ if(typeof f!=='function' || f.__bass) return f; const g=function(){ let r=f.apply(this, arguments); try{ if(!(r && r.length && r[0]===0x4D)) return r; try{ if(!window.__FINAL_DROP_OFF && window.__finDrop) r=window.__finDrop(r); }catch(e){} r=window.__bassNewMidi(r); try{ if(!window.__BRASS_BAL_OFF && window.__brassBal) r=window.__brassBal(r); }catch(e){} try{ if(window.__orchMix) r=window.__orchMix(r); }catch(e){} try{ if(window.__finInfo) window.__LAST_FIN={t:Date.now(), tr:window.__finInfo(r)}; }catch(e){} try{ window.__LAST_FIN_U8=r; }catch(e){} return r; }catch(e){ return r; } }; g.__bass=true; return g; };
   let cur=window.__midiSafety; if(cur) window.__midiSafety=wrap(cur); else { try{ Object.defineProperty(window,'__midiSafety',{configurable:true, enumerable:true, get:function(){ return cur; }, set:function(v){ cur=wrap(v); }}); }catch(e){} } })();
 
 /* ★ 2026-11-29 형 "싹 다 고쳐 제대로 견고하게": 맨 마지막 MIDI 로 (1) 뒤 단계(부딪힘 고침, 독주 자리 비움 등)에서 음이 다 빠진 트랙을 뺌(자리표시 GUIDE ADD Conductor 는 둠), (2) 트랙마다 이름, 채널, 음 수, CC10 을 적어 두고(__LAST_FIN), 셋업 시트 카드를 그 MIDI 에 맞춤(__sheetCardFix): 뒤 단계가 더한 트랙(편 사이 이음 패드, 받침, 스웰, 타악 한 방 등)은 카드를 더하고, 음이 없는 채널의 카드는 뺌 */
@@ -64160,6 +64265,9 @@ window.__sheetCardFix=function(txt){ try{ let s=String(txt==null?'':txt); if(win
   const endOf=function(i){ let j=i+1; while(j<L.length && !/^\s*━+|^\s*■|^\s*══/.test(L[j])) j++; return j; };
   /* 음 없는 채널의 카드 빼기(같은 채널 다른 카드가 음이 있으면 그 카드는 둠) */
   const drop=heads.filter(function(h){ return !(chN[h.ch]>0); }); for(let k=drop.length-1;k>=0;k--){ const a=drop[k].i, z=endOf(a); let a0=a; if(a0>0 && L[a0-1].trim()==='') a0--; L.splice(a0, z-a0); }
+  /* ★ 2026-12-01 오케 장르 신스 라이저를 보잉 심벌로 바꾼 곡: MIDI 에 Riser 트랙이 없으면 설명서의 Riser 카드도 뺌(보잉 심벌 카드는 아래에서 붙음) */
+  if(!TR.some(function(t){ return /Riser/.test(String(t.name||'')); })){ for(let k=L.length-1;k>=0;k--){ const m=HD.exec(L[k]); if(!m || !/Riser/.test(m[1])) continue; const z=endOf(k); let a0=k; if(a0>0 && L[a0-1].trim()==='') a0--; L.splice(a0, z-a0); }
+    for(let k=L.length-1;k>=0;k--){ if(/^\s{4,}FX Riser[^━|]*\s{2,}\S/.test(L[k])) L.splice(k,1); } }
   const L2=L; const cardCh={}; L2.forEach(function(x){ const m=HD.exec(x); if(m) cardCh[+m[2]]=1; });
   const DESC=[[/Seam Pad/i,'편과 편 사이 빈 자리를 여리게 잇는 패드'],[/Bed (Pad|Piano)|받침/i,'선율과 반주가 비는 마디를 받쳐 주는 받침'],[/Vocal Guide/i,'노래 자리 안내 선율. 실제 노래 녹음으로 바꿈'],[/고조/,'절정 구간에서 선율을 겹쳐 부는 고조'],[/lead-in|crescendo/i,'다음 구간으로 끌어올리는 오름'],[/swell/i,'구간 넘어가기 앞 부풀어 오르는 소리'],[/build/i,'절정 앞 쌓아 올리기'],[/orch bed/i,'오케 바닥 받침'],[/pizz/i,'피치카토 받침'],[/Gran Cassa|Tam-?tam|Gong|Timpani|Cymbals?|Tubular/i,'절정과 구간 첫 박을 짚는 타악']];
   const add=[]; TR.forEach(function(t){ if(!(t.n>0)) return; const cs=Object.keys(t.ch).map(Number); if(!cs.length || cs.some(function(c){ return cardCh[c]; })) return;
@@ -64201,14 +64309,18 @@ window.__brassBal=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=wi
   window.__BRASS_REPORT={mel:Math.round(mel*10)/10, rep:rep}; if(!rep.length) return u8;
   let res=head; TR.forEach(function(T){ res=res.concat(T.raw); }); return new Uint8Array(res); }catch(e){ window.__brassErr=String(e&&e.stack||e); return u8; } };
 
-/* ★ 2026-12-01 형 (애니 오케 완곡을 듣고) "라이저가 좀 퀄이 떨어지고 피아노가 너무 작게 바운스된다. 브라스는 아직 넘 크고", "스트링이 더 극적이면 좋겠어":
-   밴드 animeost 마지막에 (1) 라이저 Forever Riser → Cymbal Swell(음원_레퍼런스 효과음 표 리버스 크래시 스웰 칸, SO 밴드 23 효과음 Cymbal Swell),
-   (2) 피아노 세기 v → 40 + 0.72 v (110 위 자름), 둘째 피아노 v → 30 + 0.7 v (90 위 자름), 피아노 Gain +3 dB,
-   (3) 금관(Brass Section 둘): 바이올린 선율보다 9 dB, 피아노보다 6 dB 아래로 Gain 표지와 첫 CC7, 세기 96 위 자름,
-   (4) 바이올린 선율(연주곡 기본 켬, SMODE)을 OE Strings Arco | Strings (soaring melody) 로 이름 붙이고(설명서 SO 밴드 24 현 아르코 한 번 누름), 선율 8va 글로켄슈필은 뺌(애니 오케는 현 팀파니 탐탐만 오케), 구절마다 CC1 아치(구간 세기 따라 60~120),
-       트레몰로 현 두 트랙은 음마다 CC1 이 40 → 120 으로 부풂, 절정 현 아르코는 화음 맨 윗음을 한 옥타브 위로 겹침(79 이하).
-   끄기 window.__ANIME_MIX_OFF. 크기 계산은 __brassBal 과 같음 */
-window.__animeMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.app!=='band' || CX.genre!=='animeost' || window.__ANIME_MIX_OFF) return u8;
+/* ★ 2026-12-01 형 (애니 오케 완곡을 듣고) "라이저가 좀 퀄이 떨어지고 피아노가 너무 작게 바운스된다. 브라스는 아직 넘 크고", "스트링이 더 극적이면 좋겠어",
+   이어서 "아마 이런게 오케나 클래식 계열 전체가 그럴것 같네": 잰 결과 오케 장르 전부(밴드 epic animeost disney saguk, 플레이 cine 일곱 epicaeol classic)가
+   피아노 세기 평균 27~58, 트레몰로 현 CC1 84 고정, 신스 라이저(Forever Riser, Endless Riser), 금관이 선율보다 1~3 dB 아래뿐이었음. 그래서 오케 장르(ORCH 와 같은 범위, 웰니스 편성 빼고) 마지막에
+   (1) 신스 라이저 → 보잉 심벌(Orchestral Essentials 2 Bowed Cymbals D2 50, 누르고 6.24초에 꼭지. 라이저 음 끝 = 꼭지). 곡에 보잉 심벌 트랙이 있으면 거기에 더함(3초 안에 이미 있으면 안 더함).
+   (2) 피아노: 세기 평균 66 아래면 큰 피아노 v → 40 + 0.72 v (110 위 자름), 둘째 피아노(2nd, Piano 2, 오스티나토) v → 30 + 0.7 v (90 위 자름). 큰 피아노가 선율보다 5 dB 넘게 작으면 Gain 을 올림(4 dB 까지, 선율 없으면 +3).
+   (3) 금관: 선율(없으면 보컬 가이드)보다 animeost 9 dB, 몰아치는 장르(epic cineWar cineDrive epicaeol) 5 dB, 나머지 7 dB 아래. animeost 는 피아노보다 6 dB 아래도. 세기 animeost 96, 나머지 100 위 자름.
+   (4) 현: 트레몰로 현은 음마다 CC1 40 → 120 부풂. 절정 현 아르코는 화음 맨 윗음 한 옥타브 위 겹침(79 이하). 긴 현 합주 트랙의 CC1 폭이 50 안 되면 평균을 가운데 두고 50 폭으로 넓힘(40~124).
+   animeost 만: 바이올린 선율(연주곡 기본 켬, SMODE)을 OE Strings Arco | Strings (soaring melody) 로 이름 붙이고 구절마다 CC1 아치, 선율 8va 글로켄슈필 뺌.
+   끄기 window.__ORCH_MIX_OFF (애니만 window.__ANIME_MIX_OFF). 크기 계산은 __brassBal 과 같음 */
+window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=window.__ORCH_G&&window.__ORCH_G[CX.app]; const genre=String(CX.genre||'');
+  if(!G || !G.test(genre) || CX.well || String(CX.ens||'').trim() || window.__ORCH_MIX_OFF) return u8; const ANI=(CX.app==='band' && genre==='animeost'); if(ANI && window.__ANIME_MIX_OFF) return u8;
+  const HERO=/^(epic|cineWar|cineDrive|epicaeol)$/.test(genre);
   const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8; const rd32=function(p){ return ((b[p]<<24)|(b[p+1]<<16)|(b[p+2]<<8)|b[p+3])>>>0; };
   const ppq=((b[12]<<8)|b[13])||480; const hl=rd32(4); let p=8+hl; const head=Array.prototype.slice.call(b,0,p); const dec=new TextDecoder(), enc=new TextEncoder();
   const CH=[]; while(p+8<=b.length){ const len=rd32(p+4); CH.push({s:p, e:p+8+len, trk:(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B)}); p+=8+len; }
@@ -64219,53 +64331,81 @@ window.__animeMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.app!
       const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:abs,o:o++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
     return {ev:ev, eot:Math.max(eot,abs)}; };
   const T=CH.map(function(c,i){ if(!c.trk) return {raw:c}; const P=parse(c); const nE=P.ev.find(function(e){ return e.meta===3; }); return {ev:P.ev, eot:P.eot, nm:nE?dec.decode(new Uint8Array(nE.d)):'', i:i, mod:false}; });
-  const live=T.filter(function(t){ return t.ev; }).slice(1);
+  const tracks=T.filter(function(t){ return t.ev; }); const live=tracks.slice(1);
+  /* 템포 지도 */
+  const TM=[]; tracks.forEach(function(t){ t.ev.forEach(function(e){ if(e.meta===0x51 && e.d.length>=3) TM.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2]}); }); }); TM.sort(function(x,y){ return x.a-y.a; }); if(!TM.length || TM[0].a>0) TM.unshift({a:0, us:500000});
+  const secAt=function(tk){ let s=0; for(let k=0;k<TM.length;k++){ const a=TM[k].a, z=(k+1<TM.length)?Math.min(TM[k+1].a,tk):tk; if(z<=a) break; s+=(z-a)*TM[k].us/1e6/ppq; } return s; };
+  const tickAt=function(sec){ let s=0; for(let k=0;k<TM.length;k++){ const d=TM[k].us/1e6/ppq; const nx=(k+1<TM.length)?TM[k+1].a:Infinity; const span=(nx-TM[k].a)*d; if(sec<=s+span) return Math.round(TM[k].a+(sec-s)/d); s+=span; } return 0; };
+  const usedCh={}; live.forEach(function(t){ t.ev.forEach(function(e){ if(e.st) usedCh[e.st&15]=1; }); });
   const chOf=function(t){ const e=t.ev.find(function(e){ return e.st && (e.st&0xF0)>=0x80 && (e.st&0xF0)<=0xE0; }); return e?(e.st&15):0; };
   const notesOn=function(t){ return t.ev.filter(function(e){ return e.st && (e.st&0xF0)===0x90 && e.d[1]>0; }); };
   const notesOf=function(t){ const open={}, N=[]; t.ev.forEach(function(e){ if(!e.st) return; const hi=e.st&0xF0; const k=(e.st&15)*128+e.d[0]; if(hi===0x90&&e.d[1]>0) (open[k]=open[k]||[]).push(e); else if((hi===0x80||hi===0x90)&&open[k]&&open[k].length){ const on=open[k].shift(); N.push({a:on.a,z:e.a,m:on.d[0],v:on.d[1],on:on}); } }); return N; };
   const gainOf=function(t){ const m=/\[Gain ([+-]?[0-9.]+)dB\]/.exec(t.nm); return m?+m[1]:0; };
+  const role=function(t){ return String(t.nm).split('|').slice(-1)[0]; };
   const setName=function(t,nm){ t.ev=t.ev.filter(function(e){ return e.meta!==3; }); t.ev.push({a:0,o:-9,meta:3,d:Array.from(enc.encode(nm))}); t.nm=nm; t.mod=true; };
   const setGain=function(t,g){ g=Math.round(g*2)/2; const nm=/\[Gain [^\]]*\]/.test(t.nm)?t.nm.replace(/\[Gain [^\]]*\]/,'[Gain '+g+'dB]'):(t.nm+' [Gain '+g+'dB]'); setName(t,nm);
     const c7=Math.max(1,Math.min(127,Math.round(90*Math.pow(10,g/40)))); const e7=t.ev.find(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===7; }); if(e7) e7.d[1]=c7; else t.ev.push({a:0,o:-8,st:0xB0|chOf(t),d:[7,c7]}); };
   const eff=function(t){ let c7=90,c11=127,acc=0,n=0,vs=0; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(!e.st) return; const hi=e.st&0xF0; if(hi===0xB0&&e.d[0]===7) c7=e.d[1]; if(hi===0xB0&&e.d[0]===11) c11=e.d[1];
       if(hi===0x90&&e.d[1]>0&&e.d[0]>=28){ acc+=40*Math.log10(Math.max(1,c7)/90)+40*Math.log10(Math.max(1,c11)/127); vs+=e.d[1]; n++; } }); return n?acc/n+10*Math.log10(vs/n/127):-1e9; };
-  const R={};
-  /* (1) 라이저 */
-  live.forEach(function(t){ if(/Forever Riser/.test(t.nm)){ setName(t, t.nm.replace('Forever Riser','Cymbal Swell')); R.riser=1; } });
-  /* (2) 피아노 */
-  const pno=live.find(function(t){ return /Grand Piano \(Cinematic\)/.test(t.nm) && !/2nd Piano/.test(t.nm); }); const pn2=live.find(function(t){ return /2nd Piano/.test(t.nm); });
-  if(pno){ notesOn(pno).forEach(function(e){ e.d[1]=Math.max(1,Math.min(110,Math.round(40+0.72*e.d[1]))); }); setGain(pno, gainOf(pno)+3); R.piano=gainOf(pno); }
-  if(pn2){ notesOn(pn2).forEach(function(e){ e.d[1]=Math.max(1,Math.min(90,Math.round(30+0.7*e.d[1]))); }); pn2.mod=true; }
-  /* (4) 바이올린 선율 */
-  const mel=live.find(function(t){ return /Melody - Violins/.test(t.nm); });
-  if(mel){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
+  const meanV=function(t){ const N=notesOn(t); return N.length?N.reduce(function(s,e){ return s+e.d[1]; },0)/N.length:0; };
+  const R={g:genre};
+  /* (1) 신스 라이저 → 보잉 심벌 */
+  const BOWLIB='Kontakt > Orchestral Essentials 2/5 Percussion/4 Bowed Cymbals';
+  const synR=live.filter(function(t){ return /Forever Riser|Endless Riser|Swirling Riser|Synthesizer\/Sound Effects\/Cymbal Swell/.test(t.nm) || (/^(FX )?Riser\b|FX Riser/.test(role(t).trim()) && !/Bowed|Cymbals/.test(t.nm)); });
+  if(synR.length){ const tgt=[]; synR.forEach(function(t){ notesOf(t).forEach(function(n){ tgt.push(n.z); }); t.del=true; }); tgt.sort(function(x,y){ return x-y; });
+    let bow=live.find(function(t){ return !t.del && /Bowed Cymbal/.test(t.nm); }); let ch;
+    if(bow) ch=chOf(bow); else { ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !usedCh[c]){ ch=c; break; } } if(ch<0) ch=chOf(synR[0]);
+      bow={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode(BOWLIB+' | Bowed Cymbal swell [Gain -10dB]'))},{a:0,o:-8,st:0xB0|ch,d:[7,Math.round(90*Math.pow(10,-10/40))]},{a:0,o:-7,st:0xB0|ch,d:[10,64]}], eot:0, nm:BOWLIB+' | Bowed Cymbal swell [Gain -10dB]', mod:true, added:true}; }
+    const have=notesOf(bow).map(function(n){ return secAt(n.a); }); let k=0, last=-1e9, o=4e6;
+    tgt.forEach(function(z){ const zs=secAt(z); if(zs-last<8) return; const ss=zs-6.24; if(ss<0.2) return; if(have.some(function(h){ return Math.abs(h-ss)<3; })) { last=zs; return; }
+      const a=tickAt(ss); bow.ev.push({a:a,o:o++,st:0x90|ch,d:[50,96]}); bow.ev.push({a:z+ppq,o:o++,st:0x80|ch,d:[50,0]}); bow.eot=Math.max(bow.eot,z+ppq); last=zs; k++; });
+    bow.mod=true; if(bow.added && k){ T.push(bow); } R.riser=[synR.length,k]; }
+  /* 선율 기준 */
+  let mel=live.find(function(t){ return !t.del && /Melody - Violins/.test(t.nm) && !/8va/.test(t.nm); });
+  /* animeost: 바이올린 선율 */
+  if(ANI && mel){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
     setName(mel, (tag?tag+' ':'')+'Kontakt > Orchestral Essentials/1 Strings Arco | Strings (soaring melody) [Gain '+g+'dB]'); setGain(mel, g);
     const ch=chOf(mel); mel.ev=mel.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && (e.d[0]===1||e.d[0]===11)); }); mel.ev.push({a:0,o:-7,st:0xB0|ch,d:[11,127]});
     const N=notesOf(mel).sort(function(x,y){ return x.a-y.a; }); let ph=[]; const flush=function(){ if(!ph.length) return; const mv=ph.reduce(function(s,n){ return s+n.v; },0)/ph.length; const top=Math.max(70,Math.min(120,Math.round(40+0.75*mv+12)));
         const a0=ph[0].a, z0=ph[ph.length-1].z, L=Math.max(1,z0-a0); const st=Math.max(4,Math.round(ppq/4));
         for(let t=a0;t<=z0;t+=st){ const u=(t-a0)/L; const v=(u<0.6)?(top-28)+28*(u/0.6):top-18*((u-0.6)/0.4); mel.ev.push({a:t,o:-6+u,st:0xB0|ch,d:[1,Math.max(30,Math.min(127,Math.round(v)))]}); } ph=[]; };
-    let last=-1e9; N.forEach(function(n){ if(n.a-last>ppq && ph.length) flush(); ph.push(n); last=Math.max(last,n.z); }); flush(); mel.mod=true; R.mel=1; }
-  /* 트레몰로 부풂 */
-  live.forEach(function(t){ if(!/Strings \(tremolo swell\)|Strings - Tremolo/.test(t.nm)) return; const ch=chOf(t); t.ev=t.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1); });
+    let lastZ=-1e9; N.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush(); mel.mod=true; R.mel=1; }
+  /* 밴드 다른 오케 장르(epic disney saguk): 바이올린 선율 트랙에 패치 길이 없으면(설명서에 한 번 누름이 안 됨) 같은 OE Strings Arco 이름만 붙임(CC 그대로) */
+  if(!ANI && mel && CX.app==='band' && mel.nm.indexOf(' | ')<0){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
+    setName(mel, (tag?tag+' ':'')+'Kontakt > Orchestral Essentials/1 Strings Arco | Strings (soaring melody) [Gain '+g+'dB]'); setGain(mel, g); R.melName=1; }
+  if(!mel){ let best=null, be=-1e9; live.forEach(function(t){ if(t.del) return; const r=role(t); if(!/\bMelody\b|Violin I\b|\bLead\b|Solo Line|Vocal Guide/.test(r) || /Counter|8va|8vb|Glock/.test(r)) return; if(notesOn(t).length<8) return; const e=eff(t); if(e>be){ be=e; best=t; } }); mel=best; }
+  const melE=mel?eff(mel):null;
+  /* (2) 피아노 */
+  const isPno=function(t){ return /Piano/.test(role(t)) && !/Piano Mystique/.test(t.nm); }; const isPno2=function(t){ return /2nd Piano|Piano 2|ostinato|Ostinato|Arp Them/.test(role(t)); };
+  const pnos=live.filter(function(t){ return !t.del && isPno(t) && notesOn(t).length>=8; }); let pno=null;
+  pnos.forEach(function(t){ const two=isPno2(t); const mv=meanV(t); if(mv>=66) { if(!two && !pno) pno=t; return; }
+    notesOn(t).forEach(function(e){ e.d[1]=two?Math.max(1,Math.min(90,Math.round(30+0.7*e.d[1]))):Math.max(1,Math.min(110,Math.round(40+0.72*e.d[1]))); }); t.mod=true; if(!two && !pno) pno=t; (R.pvel=R.pvel||[]).push(Math.round(mv)); });
+  if(pno){ const pe=eff(pno); const up=(melE!=null && melE>-200)?Math.max(0,Math.min(4,(melE-5)-pe)):3; if(up>=0.5){ const g0=gainOf(pno); setGain(pno, g0+up); R.pgain=[g0,gainOf(pno)]; } }
+  /* (4) 현 */
+  live.forEach(function(t){ if(t.del || !/Strings \(tremolo swell\)|Strings - Tremolo|Tremolo/.test(role(t)) || !/String|Violin|Cello/.test(t.nm)) return; const ch=chOf(t); t.ev=t.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1); });
     const N=notesOf(t); const seen={}; N.forEach(function(n){ const k=n.a+':'+n.z; if(seen[k]) return; seen[k]=1; const L=Math.max(1,n.z-n.a), st=Math.max(4,Math.round(L/24)); for(let x=0;x<=24;x++){ const a=Math.min(n.z,n.a+x*st); t.ev.push({a:a,o:-5+x/100,st:0xB0|ch,d:[1,Math.round(40+80*Math.pow(x/24,1.6))]}); } });
     t.mod=true; R.trem=(R.trem||0)+1; });
-  /* 절정 현: 화음 맨 윗음 옥타브 위 */
-  live.forEach(function(t){ if(!/Strings \(climax\)/.test(t.nm)) return; const ch=chOf(t); const N=notesOf(t); const by={}; N.forEach(function(n){ (by[n.a]=by[n.a]||[]).push(n); });
+  live.forEach(function(t){ if(t.del || !/Strings \(climax\)/.test(t.nm)) return; const ch=chOf(t); const N=notesOf(t); const by={}; N.forEach(function(n){ (by[n.a]=by[n.a]||[]).push(n); });
     let o=3e6, k=0; Object.keys(by).forEach(function(a){ const g=by[a]; const top=g.reduce(function(m,n){ return n.m>m.m?n:m; }); const m2=top.m+12; if(m2>79) return; if(g.some(function(n){ return n.m===m2; })) return;
       t.ev.push({a:top.a,o:o++,st:0x90|ch,d:[m2,Math.max(1,top.v-6)]}); t.ev.push({a:top.z,o:o++,st:0x80|ch,d:[m2,0]}); k++; }); if(k){ t.mod=true; R.climax8va=k; } });
+  live.forEach(function(t){ if(t.del || t===mel) return; const r=role(t); if(!/String|Strings|Celli|Cello|Contrabass/.test(r) || /staccato|pizz|short|Staccato|Pizz|Spicc|tremolo|Tremolo|climax|8th|Swell|Brass/.test(r)) return;
+    const C=t.ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }); if(C.length<8) return; let lo=127, hi=0, s=0; C.forEach(function(e){ lo=Math.min(lo,e.d[1]); hi=Math.max(hi,e.d[1]); s+=e.d[1]; }); if(hi-lo>=50) return;
+    const m=s/C.length, k=50/Math.max(8,hi-lo); C.forEach(function(e){ e.d[1]=Math.max(40,Math.min(124,Math.round(m+(e.d[1]-m)*k))); }); t.mod=true; (R.strW=R.strW||[]).push([lo,hi]); });
   /* (3) 금관 */
-  const ref=mel?eff(mel):(pno?eff(pno):null);
-  if(ref!=null && ref>-200 && (mel||pno)){ live.forEach(function(t){ if(!/Brass Section/.test(t.nm)) return; notesOn(t).forEach(function(e){ if(e.d[1]>96) e.d[1]=96; }); const lim=Math.min(mel?eff(mel)-9:1e9, pno?eff(pno)-6:1e9); const over=eff(t)-lim; const g0=gainOf(t); if(over>0.5) setGain(t, g0-over); else t.mod=true; (R.brass=R.brass||[]).push([g0, gainOf(t)]); }); }
-  live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
-  window.__ANIME_MIX_REPORT=R;
+  if(melE!=null && melE>-200){ const X=ANI?9:(HERO?5:7); const cap=ANI?96:100; const pE=(ANI&&pno)?eff(pno):null;
+    live.forEach(function(t){ if(t.del) return; const r=role(t); if(!/Brass|Horn|Trombone|Tuba|Trumpet/i.test(r) || /Strings|Swell/.test(r) || t===mel) return; if(!notesOn(t).length) return;
+      notesOn(t).forEach(function(e){ if(e.d[1]>cap) e.d[1]=cap; }); t.mod=true; const lim=Math.min(melE-X, pE!=null?pE-6:1e9); const over=eff(t)-lim; const g0=gainOf(t); if(over>0.5) setGain(t, g0-over); (R.brass=R.brass||[]).push([g0, gainOf(t)]); }); }
+  if(ANI) live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
+  window.__ORCH_MIX_REPORT=R; if(ANI) window.__ANIME_MIX_REPORT=R;
   const vlqW=function(v,o){ const tt=[v&0x7f]; v>>=7; while(v>0){ tt.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<tt.length;k++) o.push(tt[k]); };
-  const out=head.slice(); const nt=T.filter(function(t){ return !t.del && !t.raw; }).length; out[10]=(nt>>8)&255; out[11]=nt&255;
+  const out=head.slice(); const nt=T.filter(function(t){ return !t.del && !t.raw; }).length+T.filter(function(t){ return t.raw; }).length*0; out[10]=(nt>>8)&255; out[11]=nt&255;
   T.forEach(function(t){ if(t.del) return; if(t.raw || !t.mod){ const c=t.raw||CH[t.i]; for(let q=c.s;q<c.e;q++) out.push(b[q]); return; }
     const rk=function(e){ if(e.meta!=null) return 0; if(e.st&&(e.st&0xF0)===0xB0) return 1; if(e.st&&((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0))) return 1.5; return 2; };
-    const E=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0; let end=t.eot;
+    const E=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0; const end=Math.max(t.eot||0, E.length?E[E.length-1].a:0);
     E.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
     vlqW(Math.max(0,end-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
-  return new Uint8Array(out); }catch(e){ window.__animeMixErr=String(e&&e.stack||e); return u8; } };
+  return new Uint8Array(out); }catch(e){ window.__orchMixErr=String(e&&e.stack||e); if(window.__STAGE_CTX&&window.__STAGE_CTX.genre==='animeost') window.__animeMixErr=window.__orchMixErr; return u8; } };
+window.__animeMix=window.__orchMix;
 /*SANITY-END*/
 /*CCCLEAN-BEGIN*/
 /* ★ 2026-11-02 형: "서스테인이든 익스프레션이든 제대로 된 구간에 안 먹히고 이상하게 찍히는 게 있네. 전체 전수 검증. 스트링이 툭 끊기면 안 됨"
@@ -68816,7 +68956,7 @@ window.__stageGuide=function(opt){ try{ opt=opt||{};
     if(app==='melody'){ const f=D.getElementById('instFam'); S.melFam=function(){ return f?f.value:''; };
       if(f) f.addEventListener('change', function(){ S.user.melody.all=null; show(); }); }
     /* ★ 2026-12-01 형 "스트링이 더 극적이면 좋겠어": 밴드 애니 오케(animeost) 연주곡은 바이올린 주선율 칸을 켬(노래곡이면 끔). 장르나 곡 성격을 바꿀 때만, 그 뒤 손으로 바꾼 것은 그대로 */
-    if(app==='band'){ const animeMel=function(){ try{ if(genreNow()!=='animeost') return; const want=S.get('band','animeost')==='inst'; const c=D.querySelector('.ichip[data-k="melody"]'); if(c && c.classList.contains('on')!==want) c.click(); }catch(e){} };
+    if(app==='band'){ const animeMel=function(){ try{ const gn=genreNow(); if(gn!=='animeost' && gn!=='epic') return; const want=S.get('band',gn)==='inst'; const c=D.querySelector('.ichip[data-k="melody"]'); if(c && c.classList.contains('on')!==want) c.click(); }catch(e){} };
       const stE=D.getElementById('style'); if(stE) stE.addEventListener('change', function(){ setTimeout(animeMel,0); }); sel.addEventListener('change', function(){ setTimeout(animeMel,0); }); }
     show(); setInterval(function(){ try{ const g=genreNow(); if(g!==lastG) show(); else { const ht=hintText(g, S.get(app,g)); if(ht!==lastH){ hint.textContent=ht; lastH=ht; } } }catch(e){} }, 600);
   };
@@ -98862,7 +99002,7 @@ window.__labelFix=function(u8){ try{ const b=u8; if(!b||b.length<14||b[0]!==0x4D
   window.__BASS_NEW=M; window.__bassNew=function(s){ s=String(s==null?'':s); if(window.__BASS_SWAP_OFF || s.indexOf('Bass/')<0) return s; M.forEach(function(r){ r[0].lastIndex=0; s=s.replace(r[0], r[1]); }); return s; };
   /* 앱 안 처리(음역, 주법, 셈여림, 고르기)는 옛 이름 그대로 보고 하도록, 이름은 __midiSafety 가 끝난 뒤 맨 마지막에만 바꿈 */
   window.__bassNewMidi=function(u8){ if(window.__BASS_SWAP_OFF || !u8 || !u8.length || !window.__dsRenameMidi) return u8; const o=window.__dsRename; try{ window.__dsRename=window.__bassNew; return window.__dsRenameMidi(u8); }catch(e){ return u8; } finally{ window.__dsRename=o; } };
-  const wrap=function(f){ if(typeof f!=='function' || f.__bass) return f; const g=function(){ let r=f.apply(this, arguments); try{ if(!(r && r.length && r[0]===0x4D)) return r; try{ if(!window.__FINAL_DROP_OFF && window.__finDrop) r=window.__finDrop(r); }catch(e){} r=window.__bassNewMidi(r); try{ if(!window.__BRASS_BAL_OFF && window.__brassBal) r=window.__brassBal(r); }catch(e){} try{ if(window.__animeMix) r=window.__animeMix(r); }catch(e){} try{ if(window.__finInfo) window.__LAST_FIN={t:Date.now(), tr:window.__finInfo(r)}; }catch(e){} try{ window.__LAST_FIN_U8=r; }catch(e){} return r; }catch(e){ return r; } }; g.__bass=true; return g; };
+  const wrap=function(f){ if(typeof f!=='function' || f.__bass) return f; const g=function(){ let r=f.apply(this, arguments); try{ if(!(r && r.length && r[0]===0x4D)) return r; try{ if(!window.__FINAL_DROP_OFF && window.__finDrop) r=window.__finDrop(r); }catch(e){} r=window.__bassNewMidi(r); try{ if(!window.__BRASS_BAL_OFF && window.__brassBal) r=window.__brassBal(r); }catch(e){} try{ if(window.__orchMix) r=window.__orchMix(r); }catch(e){} try{ if(window.__finInfo) window.__LAST_FIN={t:Date.now(), tr:window.__finInfo(r)}; }catch(e){} try{ window.__LAST_FIN_U8=r; }catch(e){} return r; }catch(e){ return r; } }; g.__bass=true; return g; };
   let cur=window.__midiSafety; if(cur) window.__midiSafety=wrap(cur); else { try{ Object.defineProperty(window,'__midiSafety',{configurable:true, enumerable:true, get:function(){ return cur; }, set:function(v){ cur=wrap(v); }}); }catch(e){} } })();
 
 /* ★ 2026-11-29 형 "싹 다 고쳐 제대로 견고하게": 맨 마지막 MIDI 로 (1) 뒤 단계(부딪힘 고침, 독주 자리 비움 등)에서 음이 다 빠진 트랙을 뺌(자리표시 GUIDE ADD Conductor 는 둠), (2) 트랙마다 이름, 채널, 음 수, CC10 을 적어 두고(__LAST_FIN), 셋업 시트 카드를 그 MIDI 에 맞춤(__sheetCardFix): 뒤 단계가 더한 트랙(편 사이 이음 패드, 받침, 스웰, 타악 한 방 등)은 카드를 더하고, 음이 없는 채널의 카드는 뺌 */
@@ -98887,6 +99027,9 @@ window.__sheetCardFix=function(txt){ try{ let s=String(txt==null?'':txt); if(win
   const endOf=function(i){ let j=i+1; while(j<L.length && !/^\s*━+|^\s*■|^\s*══/.test(L[j])) j++; return j; };
   /* 음 없는 채널의 카드 빼기(같은 채널 다른 카드가 음이 있으면 그 카드는 둠) */
   const drop=heads.filter(function(h){ return !(chN[h.ch]>0); }); for(let k=drop.length-1;k>=0;k--){ const a=drop[k].i, z=endOf(a); let a0=a; if(a0>0 && L[a0-1].trim()==='') a0--; L.splice(a0, z-a0); }
+  /* ★ 2026-12-01 오케 장르 신스 라이저를 보잉 심벌로 바꾼 곡: MIDI 에 Riser 트랙이 없으면 설명서의 Riser 카드도 뺌(보잉 심벌 카드는 아래에서 붙음) */
+  if(!TR.some(function(t){ return /Riser/.test(String(t.name||'')); })){ for(let k=L.length-1;k>=0;k--){ const m=HD.exec(L[k]); if(!m || !/Riser/.test(m[1])) continue; const z=endOf(k); let a0=k; if(a0>0 && L[a0-1].trim()==='') a0--; L.splice(a0, z-a0); }
+    for(let k=L.length-1;k>=0;k--){ if(/^\s{4,}FX Riser[^━|]*\s{2,}\S/.test(L[k])) L.splice(k,1); } }
   const L2=L; const cardCh={}; L2.forEach(function(x){ const m=HD.exec(x); if(m) cardCh[+m[2]]=1; });
   const DESC=[[/Seam Pad/i,'편과 편 사이 빈 자리를 여리게 잇는 패드'],[/Bed (Pad|Piano)|받침/i,'선율과 반주가 비는 마디를 받쳐 주는 받침'],[/Vocal Guide/i,'노래 자리 안내 선율. 실제 노래 녹음으로 바꿈'],[/고조/,'절정 구간에서 선율을 겹쳐 부는 고조'],[/lead-in|crescendo/i,'다음 구간으로 끌어올리는 오름'],[/swell/i,'구간 넘어가기 앞 부풀어 오르는 소리'],[/build/i,'절정 앞 쌓아 올리기'],[/orch bed/i,'오케 바닥 받침'],[/pizz/i,'피치카토 받침'],[/Gran Cassa|Tam-?tam|Gong|Timpani|Cymbals?|Tubular/i,'절정과 구간 첫 박을 짚는 타악']];
   const add=[]; TR.forEach(function(t){ if(!(t.n>0)) return; const cs=Object.keys(t.ch).map(Number); if(!cs.length || cs.some(function(c){ return cardCh[c]; })) return;
@@ -98928,14 +99071,18 @@ window.__brassBal=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=wi
   window.__BRASS_REPORT={mel:Math.round(mel*10)/10, rep:rep}; if(!rep.length) return u8;
   let res=head; TR.forEach(function(T){ res=res.concat(T.raw); }); return new Uint8Array(res); }catch(e){ window.__brassErr=String(e&&e.stack||e); return u8; } };
 
-/* ★ 2026-12-01 형 (애니 오케 완곡을 듣고) "라이저가 좀 퀄이 떨어지고 피아노가 너무 작게 바운스된다. 브라스는 아직 넘 크고", "스트링이 더 극적이면 좋겠어":
-   밴드 animeost 마지막에 (1) 라이저 Forever Riser → Cymbal Swell(음원_레퍼런스 효과음 표 리버스 크래시 스웰 칸, SO 밴드 23 효과음 Cymbal Swell),
-   (2) 피아노 세기 v → 40 + 0.72 v (110 위 자름), 둘째 피아노 v → 30 + 0.7 v (90 위 자름), 피아노 Gain +3 dB,
-   (3) 금관(Brass Section 둘): 바이올린 선율보다 9 dB, 피아노보다 6 dB 아래로 Gain 표지와 첫 CC7, 세기 96 위 자름,
-   (4) 바이올린 선율(연주곡 기본 켬, SMODE)을 OE Strings Arco | Strings (soaring melody) 로 이름 붙이고(설명서 SO 밴드 24 현 아르코 한 번 누름), 선율 8va 글로켄슈필은 뺌(애니 오케는 현 팀파니 탐탐만 오케), 구절마다 CC1 아치(구간 세기 따라 60~120),
-       트레몰로 현 두 트랙은 음마다 CC1 이 40 → 120 으로 부풂, 절정 현 아르코는 화음 맨 윗음을 한 옥타브 위로 겹침(79 이하).
-   끄기 window.__ANIME_MIX_OFF. 크기 계산은 __brassBal 과 같음 */
-window.__animeMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.app!=='band' || CX.genre!=='animeost' || window.__ANIME_MIX_OFF) return u8;
+/* ★ 2026-12-01 형 (애니 오케 완곡을 듣고) "라이저가 좀 퀄이 떨어지고 피아노가 너무 작게 바운스된다. 브라스는 아직 넘 크고", "스트링이 더 극적이면 좋겠어",
+   이어서 "아마 이런게 오케나 클래식 계열 전체가 그럴것 같네": 잰 결과 오케 장르 전부(밴드 epic animeost disney saguk, 플레이 cine 일곱 epicaeol classic)가
+   피아노 세기 평균 27~58, 트레몰로 현 CC1 84 고정, 신스 라이저(Forever Riser, Endless Riser), 금관이 선율보다 1~3 dB 아래뿐이었음. 그래서 오케 장르(ORCH 와 같은 범위, 웰니스 편성 빼고) 마지막에
+   (1) 신스 라이저 → 보잉 심벌(Orchestral Essentials 2 Bowed Cymbals D2 50, 누르고 6.24초에 꼭지. 라이저 음 끝 = 꼭지). 곡에 보잉 심벌 트랙이 있으면 거기에 더함(3초 안에 이미 있으면 안 더함).
+   (2) 피아노: 세기 평균 66 아래면 큰 피아노 v → 40 + 0.72 v (110 위 자름), 둘째 피아노(2nd, Piano 2, 오스티나토) v → 30 + 0.7 v (90 위 자름). 큰 피아노가 선율보다 5 dB 넘게 작으면 Gain 을 올림(4 dB 까지, 선율 없으면 +3).
+   (3) 금관: 선율(없으면 보컬 가이드)보다 animeost 9 dB, 몰아치는 장르(epic cineWar cineDrive epicaeol) 5 dB, 나머지 7 dB 아래. animeost 는 피아노보다 6 dB 아래도. 세기 animeost 96, 나머지 100 위 자름.
+   (4) 현: 트레몰로 현은 음마다 CC1 40 → 120 부풂. 절정 현 아르코는 화음 맨 윗음 한 옥타브 위 겹침(79 이하). 긴 현 합주 트랙의 CC1 폭이 50 안 되면 평균을 가운데 두고 50 폭으로 넓힘(40~124).
+   animeost 만: 바이올린 선율(연주곡 기본 켬, SMODE)을 OE Strings Arco | Strings (soaring melody) 로 이름 붙이고 구절마다 CC1 아치, 선율 8va 글로켄슈필 뺌.
+   끄기 window.__ORCH_MIX_OFF (애니만 window.__ANIME_MIX_OFF). 크기 계산은 __brassBal 과 같음 */
+window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=window.__ORCH_G&&window.__ORCH_G[CX.app]; const genre=String(CX.genre||'');
+  if(!G || !G.test(genre) || CX.well || String(CX.ens||'').trim() || window.__ORCH_MIX_OFF) return u8; const ANI=(CX.app==='band' && genre==='animeost'); if(ANI && window.__ANIME_MIX_OFF) return u8;
+  const HERO=/^(epic|cineWar|cineDrive|epicaeol)$/.test(genre);
   const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8; const rd32=function(p){ return ((b[p]<<24)|(b[p+1]<<16)|(b[p+2]<<8)|b[p+3])>>>0; };
   const ppq=((b[12]<<8)|b[13])||480; const hl=rd32(4); let p=8+hl; const head=Array.prototype.slice.call(b,0,p); const dec=new TextDecoder(), enc=new TextEncoder();
   const CH=[]; while(p+8<=b.length){ const len=rd32(p+4); CH.push({s:p, e:p+8+len, trk:(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B)}); p+=8+len; }
@@ -98946,53 +99093,81 @@ window.__animeMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.app!
       const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:abs,o:o++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
     return {ev:ev, eot:Math.max(eot,abs)}; };
   const T=CH.map(function(c,i){ if(!c.trk) return {raw:c}; const P=parse(c); const nE=P.ev.find(function(e){ return e.meta===3; }); return {ev:P.ev, eot:P.eot, nm:nE?dec.decode(new Uint8Array(nE.d)):'', i:i, mod:false}; });
-  const live=T.filter(function(t){ return t.ev; }).slice(1);
+  const tracks=T.filter(function(t){ return t.ev; }); const live=tracks.slice(1);
+  /* 템포 지도 */
+  const TM=[]; tracks.forEach(function(t){ t.ev.forEach(function(e){ if(e.meta===0x51 && e.d.length>=3) TM.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2]}); }); }); TM.sort(function(x,y){ return x.a-y.a; }); if(!TM.length || TM[0].a>0) TM.unshift({a:0, us:500000});
+  const secAt=function(tk){ let s=0; for(let k=0;k<TM.length;k++){ const a=TM[k].a, z=(k+1<TM.length)?Math.min(TM[k+1].a,tk):tk; if(z<=a) break; s+=(z-a)*TM[k].us/1e6/ppq; } return s; };
+  const tickAt=function(sec){ let s=0; for(let k=0;k<TM.length;k++){ const d=TM[k].us/1e6/ppq; const nx=(k+1<TM.length)?TM[k+1].a:Infinity; const span=(nx-TM[k].a)*d; if(sec<=s+span) return Math.round(TM[k].a+(sec-s)/d); s+=span; } return 0; };
+  const usedCh={}; live.forEach(function(t){ t.ev.forEach(function(e){ if(e.st) usedCh[e.st&15]=1; }); });
   const chOf=function(t){ const e=t.ev.find(function(e){ return e.st && (e.st&0xF0)>=0x80 && (e.st&0xF0)<=0xE0; }); return e?(e.st&15):0; };
   const notesOn=function(t){ return t.ev.filter(function(e){ return e.st && (e.st&0xF0)===0x90 && e.d[1]>0; }); };
   const notesOf=function(t){ const open={}, N=[]; t.ev.forEach(function(e){ if(!e.st) return; const hi=e.st&0xF0; const k=(e.st&15)*128+e.d[0]; if(hi===0x90&&e.d[1]>0) (open[k]=open[k]||[]).push(e); else if((hi===0x80||hi===0x90)&&open[k]&&open[k].length){ const on=open[k].shift(); N.push({a:on.a,z:e.a,m:on.d[0],v:on.d[1],on:on}); } }); return N; };
   const gainOf=function(t){ const m=/\[Gain ([+-]?[0-9.]+)dB\]/.exec(t.nm); return m?+m[1]:0; };
+  const role=function(t){ return String(t.nm).split('|').slice(-1)[0]; };
   const setName=function(t,nm){ t.ev=t.ev.filter(function(e){ return e.meta!==3; }); t.ev.push({a:0,o:-9,meta:3,d:Array.from(enc.encode(nm))}); t.nm=nm; t.mod=true; };
   const setGain=function(t,g){ g=Math.round(g*2)/2; const nm=/\[Gain [^\]]*\]/.test(t.nm)?t.nm.replace(/\[Gain [^\]]*\]/,'[Gain '+g+'dB]'):(t.nm+' [Gain '+g+'dB]'); setName(t,nm);
     const c7=Math.max(1,Math.min(127,Math.round(90*Math.pow(10,g/40)))); const e7=t.ev.find(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===7; }); if(e7) e7.d[1]=c7; else t.ev.push({a:0,o:-8,st:0xB0|chOf(t),d:[7,c7]}); };
   const eff=function(t){ let c7=90,c11=127,acc=0,n=0,vs=0; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(!e.st) return; const hi=e.st&0xF0; if(hi===0xB0&&e.d[0]===7) c7=e.d[1]; if(hi===0xB0&&e.d[0]===11) c11=e.d[1];
       if(hi===0x90&&e.d[1]>0&&e.d[0]>=28){ acc+=40*Math.log10(Math.max(1,c7)/90)+40*Math.log10(Math.max(1,c11)/127); vs+=e.d[1]; n++; } }); return n?acc/n+10*Math.log10(vs/n/127):-1e9; };
-  const R={};
-  /* (1) 라이저 */
-  live.forEach(function(t){ if(/Forever Riser/.test(t.nm)){ setName(t, t.nm.replace('Forever Riser','Cymbal Swell')); R.riser=1; } });
-  /* (2) 피아노 */
-  const pno=live.find(function(t){ return /Grand Piano \(Cinematic\)/.test(t.nm) && !/2nd Piano/.test(t.nm); }); const pn2=live.find(function(t){ return /2nd Piano/.test(t.nm); });
-  if(pno){ notesOn(pno).forEach(function(e){ e.d[1]=Math.max(1,Math.min(110,Math.round(40+0.72*e.d[1]))); }); setGain(pno, gainOf(pno)+3); R.piano=gainOf(pno); }
-  if(pn2){ notesOn(pn2).forEach(function(e){ e.d[1]=Math.max(1,Math.min(90,Math.round(30+0.7*e.d[1]))); }); pn2.mod=true; }
-  /* (4) 바이올린 선율 */
-  const mel=live.find(function(t){ return /Melody - Violins/.test(t.nm); });
-  if(mel){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
+  const meanV=function(t){ const N=notesOn(t); return N.length?N.reduce(function(s,e){ return s+e.d[1]; },0)/N.length:0; };
+  const R={g:genre};
+  /* (1) 신스 라이저 → 보잉 심벌 */
+  const BOWLIB='Kontakt > Orchestral Essentials 2/5 Percussion/4 Bowed Cymbals';
+  const synR=live.filter(function(t){ return /Forever Riser|Endless Riser|Swirling Riser|Synthesizer\/Sound Effects\/Cymbal Swell/.test(t.nm) || (/^(FX )?Riser\b|FX Riser/.test(role(t).trim()) && !/Bowed|Cymbals/.test(t.nm)); });
+  if(synR.length){ const tgt=[]; synR.forEach(function(t){ notesOf(t).forEach(function(n){ tgt.push(n.z); }); t.del=true; }); tgt.sort(function(x,y){ return x-y; });
+    let bow=live.find(function(t){ return !t.del && /Bowed Cymbal/.test(t.nm); }); let ch;
+    if(bow) ch=chOf(bow); else { ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !usedCh[c]){ ch=c; break; } } if(ch<0) ch=chOf(synR[0]);
+      bow={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode(BOWLIB+' | Bowed Cymbal swell [Gain -10dB]'))},{a:0,o:-8,st:0xB0|ch,d:[7,Math.round(90*Math.pow(10,-10/40))]},{a:0,o:-7,st:0xB0|ch,d:[10,64]}], eot:0, nm:BOWLIB+' | Bowed Cymbal swell [Gain -10dB]', mod:true, added:true}; }
+    const have=notesOf(bow).map(function(n){ return secAt(n.a); }); let k=0, last=-1e9, o=4e6;
+    tgt.forEach(function(z){ const zs=secAt(z); if(zs-last<8) return; const ss=zs-6.24; if(ss<0.2) return; if(have.some(function(h){ return Math.abs(h-ss)<3; })) { last=zs; return; }
+      const a=tickAt(ss); bow.ev.push({a:a,o:o++,st:0x90|ch,d:[50,96]}); bow.ev.push({a:z+ppq,o:o++,st:0x80|ch,d:[50,0]}); bow.eot=Math.max(bow.eot,z+ppq); last=zs; k++; });
+    bow.mod=true; if(bow.added && k){ T.push(bow); } R.riser=[synR.length,k]; }
+  /* 선율 기준 */
+  let mel=live.find(function(t){ return !t.del && /Melody - Violins/.test(t.nm) && !/8va/.test(t.nm); });
+  /* animeost: 바이올린 선율 */
+  if(ANI && mel){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
     setName(mel, (tag?tag+' ':'')+'Kontakt > Orchestral Essentials/1 Strings Arco | Strings (soaring melody) [Gain '+g+'dB]'); setGain(mel, g);
     const ch=chOf(mel); mel.ev=mel.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && (e.d[0]===1||e.d[0]===11)); }); mel.ev.push({a:0,o:-7,st:0xB0|ch,d:[11,127]});
     const N=notesOf(mel).sort(function(x,y){ return x.a-y.a; }); let ph=[]; const flush=function(){ if(!ph.length) return; const mv=ph.reduce(function(s,n){ return s+n.v; },0)/ph.length; const top=Math.max(70,Math.min(120,Math.round(40+0.75*mv+12)));
         const a0=ph[0].a, z0=ph[ph.length-1].z, L=Math.max(1,z0-a0); const st=Math.max(4,Math.round(ppq/4));
         for(let t=a0;t<=z0;t+=st){ const u=(t-a0)/L; const v=(u<0.6)?(top-28)+28*(u/0.6):top-18*((u-0.6)/0.4); mel.ev.push({a:t,o:-6+u,st:0xB0|ch,d:[1,Math.max(30,Math.min(127,Math.round(v)))]}); } ph=[]; };
-    let last=-1e9; N.forEach(function(n){ if(n.a-last>ppq && ph.length) flush(); ph.push(n); last=Math.max(last,n.z); }); flush(); mel.mod=true; R.mel=1; }
-  /* 트레몰로 부풂 */
-  live.forEach(function(t){ if(!/Strings \(tremolo swell\)|Strings - Tremolo/.test(t.nm)) return; const ch=chOf(t); t.ev=t.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1); });
+    let lastZ=-1e9; N.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush(); mel.mod=true; R.mel=1; }
+  /* 밴드 다른 오케 장르(epic disney saguk): 바이올린 선율 트랙에 패치 길이 없으면(설명서에 한 번 누름이 안 됨) 같은 OE Strings Arco 이름만 붙임(CC 그대로) */
+  if(!ANI && mel && CX.app==='band' && mel.nm.indexOf(' | ')<0){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
+    setName(mel, (tag?tag+' ':'')+'Kontakt > Orchestral Essentials/1 Strings Arco | Strings (soaring melody) [Gain '+g+'dB]'); setGain(mel, g); R.melName=1; }
+  if(!mel){ let best=null, be=-1e9; live.forEach(function(t){ if(t.del) return; const r=role(t); if(!/\bMelody\b|Violin I\b|\bLead\b|Solo Line|Vocal Guide/.test(r) || /Counter|8va|8vb|Glock/.test(r)) return; if(notesOn(t).length<8) return; const e=eff(t); if(e>be){ be=e; best=t; } }); mel=best; }
+  const melE=mel?eff(mel):null;
+  /* (2) 피아노 */
+  const isPno=function(t){ return /Piano/.test(role(t)) && !/Piano Mystique/.test(t.nm); }; const isPno2=function(t){ return /2nd Piano|Piano 2|ostinato|Ostinato|Arp Them/.test(role(t)); };
+  const pnos=live.filter(function(t){ return !t.del && isPno(t) && notesOn(t).length>=8; }); let pno=null;
+  pnos.forEach(function(t){ const two=isPno2(t); const mv=meanV(t); if(mv>=66) { if(!two && !pno) pno=t; return; }
+    notesOn(t).forEach(function(e){ e.d[1]=two?Math.max(1,Math.min(90,Math.round(30+0.7*e.d[1]))):Math.max(1,Math.min(110,Math.round(40+0.72*e.d[1]))); }); t.mod=true; if(!two && !pno) pno=t; (R.pvel=R.pvel||[]).push(Math.round(mv)); });
+  if(pno){ const pe=eff(pno); const up=(melE!=null && melE>-200)?Math.max(0,Math.min(4,(melE-5)-pe)):3; if(up>=0.5){ const g0=gainOf(pno); setGain(pno, g0+up); R.pgain=[g0,gainOf(pno)]; } }
+  /* (4) 현 */
+  live.forEach(function(t){ if(t.del || !/Strings \(tremolo swell\)|Strings - Tremolo|Tremolo/.test(role(t)) || !/String|Violin|Cello/.test(t.nm)) return; const ch=chOf(t); t.ev=t.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1); });
     const N=notesOf(t); const seen={}; N.forEach(function(n){ const k=n.a+':'+n.z; if(seen[k]) return; seen[k]=1; const L=Math.max(1,n.z-n.a), st=Math.max(4,Math.round(L/24)); for(let x=0;x<=24;x++){ const a=Math.min(n.z,n.a+x*st); t.ev.push({a:a,o:-5+x/100,st:0xB0|ch,d:[1,Math.round(40+80*Math.pow(x/24,1.6))]}); } });
     t.mod=true; R.trem=(R.trem||0)+1; });
-  /* 절정 현: 화음 맨 윗음 옥타브 위 */
-  live.forEach(function(t){ if(!/Strings \(climax\)/.test(t.nm)) return; const ch=chOf(t); const N=notesOf(t); const by={}; N.forEach(function(n){ (by[n.a]=by[n.a]||[]).push(n); });
+  live.forEach(function(t){ if(t.del || !/Strings \(climax\)/.test(t.nm)) return; const ch=chOf(t); const N=notesOf(t); const by={}; N.forEach(function(n){ (by[n.a]=by[n.a]||[]).push(n); });
     let o=3e6, k=0; Object.keys(by).forEach(function(a){ const g=by[a]; const top=g.reduce(function(m,n){ return n.m>m.m?n:m; }); const m2=top.m+12; if(m2>79) return; if(g.some(function(n){ return n.m===m2; })) return;
       t.ev.push({a:top.a,o:o++,st:0x90|ch,d:[m2,Math.max(1,top.v-6)]}); t.ev.push({a:top.z,o:o++,st:0x80|ch,d:[m2,0]}); k++; }); if(k){ t.mod=true; R.climax8va=k; } });
+  live.forEach(function(t){ if(t.del || t===mel) return; const r=role(t); if(!/String|Strings|Celli|Cello|Contrabass/.test(r) || /staccato|pizz|short|Staccato|Pizz|Spicc|tremolo|Tremolo|climax|8th|Swell|Brass/.test(r)) return;
+    const C=t.ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }); if(C.length<8) return; let lo=127, hi=0, s=0; C.forEach(function(e){ lo=Math.min(lo,e.d[1]); hi=Math.max(hi,e.d[1]); s+=e.d[1]; }); if(hi-lo>=50) return;
+    const m=s/C.length, k=50/Math.max(8,hi-lo); C.forEach(function(e){ e.d[1]=Math.max(40,Math.min(124,Math.round(m+(e.d[1]-m)*k))); }); t.mod=true; (R.strW=R.strW||[]).push([lo,hi]); });
   /* (3) 금관 */
-  const ref=mel?eff(mel):(pno?eff(pno):null);
-  if(ref!=null && ref>-200 && (mel||pno)){ live.forEach(function(t){ if(!/Brass Section/.test(t.nm)) return; notesOn(t).forEach(function(e){ if(e.d[1]>96) e.d[1]=96; }); const lim=Math.min(mel?eff(mel)-9:1e9, pno?eff(pno)-6:1e9); const over=eff(t)-lim; const g0=gainOf(t); if(over>0.5) setGain(t, g0-over); else t.mod=true; (R.brass=R.brass||[]).push([g0, gainOf(t)]); }); }
-  live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
-  window.__ANIME_MIX_REPORT=R;
+  if(melE!=null && melE>-200){ const X=ANI?9:(HERO?5:7); const cap=ANI?96:100; const pE=(ANI&&pno)?eff(pno):null;
+    live.forEach(function(t){ if(t.del) return; const r=role(t); if(!/Brass|Horn|Trombone|Tuba|Trumpet/i.test(r) || /Strings|Swell/.test(r) || t===mel) return; if(!notesOn(t).length) return;
+      notesOn(t).forEach(function(e){ if(e.d[1]>cap) e.d[1]=cap; }); t.mod=true; const lim=Math.min(melE-X, pE!=null?pE-6:1e9); const over=eff(t)-lim; const g0=gainOf(t); if(over>0.5) setGain(t, g0-over); (R.brass=R.brass||[]).push([g0, gainOf(t)]); }); }
+  if(ANI) live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
+  window.__ORCH_MIX_REPORT=R; if(ANI) window.__ANIME_MIX_REPORT=R;
   const vlqW=function(v,o){ const tt=[v&0x7f]; v>>=7; while(v>0){ tt.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<tt.length;k++) o.push(tt[k]); };
-  const out=head.slice(); const nt=T.filter(function(t){ return !t.del && !t.raw; }).length; out[10]=(nt>>8)&255; out[11]=nt&255;
+  const out=head.slice(); const nt=T.filter(function(t){ return !t.del && !t.raw; }).length+T.filter(function(t){ return t.raw; }).length*0; out[10]=(nt>>8)&255; out[11]=nt&255;
   T.forEach(function(t){ if(t.del) return; if(t.raw || !t.mod){ const c=t.raw||CH[t.i]; for(let q=c.s;q<c.e;q++) out.push(b[q]); return; }
     const rk=function(e){ if(e.meta!=null) return 0; if(e.st&&(e.st&0xF0)===0xB0) return 1; if(e.st&&((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0))) return 1.5; return 2; };
-    const E=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0; let end=t.eot;
+    const E=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0; const end=Math.max(t.eot||0, E.length?E[E.length-1].a:0);
     E.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
     vlqW(Math.max(0,end-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
-  return new Uint8Array(out); }catch(e){ window.__animeMixErr=String(e&&e.stack||e); return u8; } };
+  return new Uint8Array(out); }catch(e){ window.__orchMixErr=String(e&&e.stack||e); if(window.__STAGE_CTX&&window.__STAGE_CTX.genre==='animeost') window.__animeMixErr=window.__orchMixErr; return u8; } };
+window.__animeMix=window.__orchMix;
 /*SANITY-END*/
 /*CCCLEAN-BEGIN*/
 /* ★ 2026-11-02 형: "서스테인이든 익스프레션이든 제대로 된 구간에 안 먹히고 이상하게 찍히는 게 있네. 전체 전수 검증. 스트링이 툭 끊기면 안 됨"
@@ -103543,7 +103718,7 @@ window.__stageGuide=function(opt){ try{ opt=opt||{};
     if(app==='melody'){ const f=D.getElementById('instFam'); S.melFam=function(){ return f?f.value:''; };
       if(f) f.addEventListener('change', function(){ S.user.melody.all=null; show(); }); }
     /* ★ 2026-12-01 형 "스트링이 더 극적이면 좋겠어": 밴드 애니 오케(animeost) 연주곡은 바이올린 주선율 칸을 켬(노래곡이면 끔). 장르나 곡 성격을 바꿀 때만, 그 뒤 손으로 바꾼 것은 그대로 */
-    if(app==='band'){ const animeMel=function(){ try{ if(genreNow()!=='animeost') return; const want=S.get('band','animeost')==='inst'; const c=D.querySelector('.ichip[data-k="melody"]'); if(c && c.classList.contains('on')!==want) c.click(); }catch(e){} };
+    if(app==='band'){ const animeMel=function(){ try{ const gn=genreNow(); if(gn!=='animeost' && gn!=='epic') return; const want=S.get('band',gn)==='inst'; const c=D.querySelector('.ichip[data-k="melody"]'); if(c && c.classList.contains('on')!==want) c.click(); }catch(e){} };
       const stE=D.getElementById('style'); if(stE) stE.addEventListener('change', function(){ setTimeout(animeMel,0); }); sel.addEventListener('change', function(){ setTimeout(animeMel,0); }); }
     show(); setInterval(function(){ try{ const g=genreNow(); if(g!==lastG) show(); else { const ht=hintText(g, S.get(app,g)); if(ht!==lastH){ hint.textContent=ht; lastH=ht; } } }catch(e){} }, 600);
   };
@@ -113323,7 +113498,7 @@ window.__labelFix=function(u8){ try{ const b=u8; if(!b||b.length<14||b[0]!==0x4D
   window.__BASS_NEW=M; window.__bassNew=function(s){ s=String(s==null?'':s); if(window.__BASS_SWAP_OFF || s.indexOf('Bass/')<0) return s; M.forEach(function(r){ r[0].lastIndex=0; s=s.replace(r[0], r[1]); }); return s; };
   /* 앱 안 처리(음역, 주법, 셈여림, 고르기)는 옛 이름 그대로 보고 하도록, 이름은 __midiSafety 가 끝난 뒤 맨 마지막에만 바꿈 */
   window.__bassNewMidi=function(u8){ if(window.__BASS_SWAP_OFF || !u8 || !u8.length || !window.__dsRenameMidi) return u8; const o=window.__dsRename; try{ window.__dsRename=window.__bassNew; return window.__dsRenameMidi(u8); }catch(e){ return u8; } finally{ window.__dsRename=o; } };
-  const wrap=function(f){ if(typeof f!=='function' || f.__bass) return f; const g=function(){ let r=f.apply(this, arguments); try{ if(!(r && r.length && r[0]===0x4D)) return r; try{ if(!window.__FINAL_DROP_OFF && window.__finDrop) r=window.__finDrop(r); }catch(e){} r=window.__bassNewMidi(r); try{ if(!window.__BRASS_BAL_OFF && window.__brassBal) r=window.__brassBal(r); }catch(e){} try{ if(window.__animeMix) r=window.__animeMix(r); }catch(e){} try{ if(window.__finInfo) window.__LAST_FIN={t:Date.now(), tr:window.__finInfo(r)}; }catch(e){} try{ window.__LAST_FIN_U8=r; }catch(e){} return r; }catch(e){ return r; } }; g.__bass=true; return g; };
+  const wrap=function(f){ if(typeof f!=='function' || f.__bass) return f; const g=function(){ let r=f.apply(this, arguments); try{ if(!(r && r.length && r[0]===0x4D)) return r; try{ if(!window.__FINAL_DROP_OFF && window.__finDrop) r=window.__finDrop(r); }catch(e){} r=window.__bassNewMidi(r); try{ if(!window.__BRASS_BAL_OFF && window.__brassBal) r=window.__brassBal(r); }catch(e){} try{ if(window.__orchMix) r=window.__orchMix(r); }catch(e){} try{ if(window.__finInfo) window.__LAST_FIN={t:Date.now(), tr:window.__finInfo(r)}; }catch(e){} try{ window.__LAST_FIN_U8=r; }catch(e){} return r; }catch(e){ return r; } }; g.__bass=true; return g; };
   let cur=window.__midiSafety; if(cur) window.__midiSafety=wrap(cur); else { try{ Object.defineProperty(window,'__midiSafety',{configurable:true, enumerable:true, get:function(){ return cur; }, set:function(v){ cur=wrap(v); }}); }catch(e){} } })();
 
 /* ★ 2026-11-29 형 "싹 다 고쳐 제대로 견고하게": 맨 마지막 MIDI 로 (1) 뒤 단계(부딪힘 고침, 독주 자리 비움 등)에서 음이 다 빠진 트랙을 뺌(자리표시 GUIDE ADD Conductor 는 둠), (2) 트랙마다 이름, 채널, 음 수, CC10 을 적어 두고(__LAST_FIN), 셋업 시트 카드를 그 MIDI 에 맞춤(__sheetCardFix): 뒤 단계가 더한 트랙(편 사이 이음 패드, 받침, 스웰, 타악 한 방 등)은 카드를 더하고, 음이 없는 채널의 카드는 뺌 */
@@ -113348,6 +113523,9 @@ window.__sheetCardFix=function(txt){ try{ let s=String(txt==null?'':txt); if(win
   const endOf=function(i){ let j=i+1; while(j<L.length && !/^\s*━+|^\s*■|^\s*══/.test(L[j])) j++; return j; };
   /* 음 없는 채널의 카드 빼기(같은 채널 다른 카드가 음이 있으면 그 카드는 둠) */
   const drop=heads.filter(function(h){ return !(chN[h.ch]>0); }); for(let k=drop.length-1;k>=0;k--){ const a=drop[k].i, z=endOf(a); let a0=a; if(a0>0 && L[a0-1].trim()==='') a0--; L.splice(a0, z-a0); }
+  /* ★ 2026-12-01 오케 장르 신스 라이저를 보잉 심벌로 바꾼 곡: MIDI 에 Riser 트랙이 없으면 설명서의 Riser 카드도 뺌(보잉 심벌 카드는 아래에서 붙음) */
+  if(!TR.some(function(t){ return /Riser/.test(String(t.name||'')); })){ for(let k=L.length-1;k>=0;k--){ const m=HD.exec(L[k]); if(!m || !/Riser/.test(m[1])) continue; const z=endOf(k); let a0=k; if(a0>0 && L[a0-1].trim()==='') a0--; L.splice(a0, z-a0); }
+    for(let k=L.length-1;k>=0;k--){ if(/^\s{4,}FX Riser[^━|]*\s{2,}\S/.test(L[k])) L.splice(k,1); } }
   const L2=L; const cardCh={}; L2.forEach(function(x){ const m=HD.exec(x); if(m) cardCh[+m[2]]=1; });
   const DESC=[[/Seam Pad/i,'편과 편 사이 빈 자리를 여리게 잇는 패드'],[/Bed (Pad|Piano)|받침/i,'선율과 반주가 비는 마디를 받쳐 주는 받침'],[/Vocal Guide/i,'노래 자리 안내 선율. 실제 노래 녹음으로 바꿈'],[/고조/,'절정 구간에서 선율을 겹쳐 부는 고조'],[/lead-in|crescendo/i,'다음 구간으로 끌어올리는 오름'],[/swell/i,'구간 넘어가기 앞 부풀어 오르는 소리'],[/build/i,'절정 앞 쌓아 올리기'],[/orch bed/i,'오케 바닥 받침'],[/pizz/i,'피치카토 받침'],[/Gran Cassa|Tam-?tam|Gong|Timpani|Cymbals?|Tubular/i,'절정과 구간 첫 박을 짚는 타악']];
   const add=[]; TR.forEach(function(t){ if(!(t.n>0)) return; const cs=Object.keys(t.ch).map(Number); if(!cs.length || cs.some(function(c){ return cardCh[c]; })) return;
@@ -113389,14 +113567,18 @@ window.__brassBal=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=wi
   window.__BRASS_REPORT={mel:Math.round(mel*10)/10, rep:rep}; if(!rep.length) return u8;
   let res=head; TR.forEach(function(T){ res=res.concat(T.raw); }); return new Uint8Array(res); }catch(e){ window.__brassErr=String(e&&e.stack||e); return u8; } };
 
-/* ★ 2026-12-01 형 (애니 오케 완곡을 듣고) "라이저가 좀 퀄이 떨어지고 피아노가 너무 작게 바운스된다. 브라스는 아직 넘 크고", "스트링이 더 극적이면 좋겠어":
-   밴드 animeost 마지막에 (1) 라이저 Forever Riser → Cymbal Swell(음원_레퍼런스 효과음 표 리버스 크래시 스웰 칸, SO 밴드 23 효과음 Cymbal Swell),
-   (2) 피아노 세기 v → 40 + 0.72 v (110 위 자름), 둘째 피아노 v → 30 + 0.7 v (90 위 자름), 피아노 Gain +3 dB,
-   (3) 금관(Brass Section 둘): 바이올린 선율보다 9 dB, 피아노보다 6 dB 아래로 Gain 표지와 첫 CC7, 세기 96 위 자름,
-   (4) 바이올린 선율(연주곡 기본 켬, SMODE)을 OE Strings Arco | Strings (soaring melody) 로 이름 붙이고(설명서 SO 밴드 24 현 아르코 한 번 누름), 선율 8va 글로켄슈필은 뺌(애니 오케는 현 팀파니 탐탐만 오케), 구절마다 CC1 아치(구간 세기 따라 60~120),
-       트레몰로 현 두 트랙은 음마다 CC1 이 40 → 120 으로 부풂, 절정 현 아르코는 화음 맨 윗음을 한 옥타브 위로 겹침(79 이하).
-   끄기 window.__ANIME_MIX_OFF. 크기 계산은 __brassBal 과 같음 */
-window.__animeMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.app!=='band' || CX.genre!=='animeost' || window.__ANIME_MIX_OFF) return u8;
+/* ★ 2026-12-01 형 (애니 오케 완곡을 듣고) "라이저가 좀 퀄이 떨어지고 피아노가 너무 작게 바운스된다. 브라스는 아직 넘 크고", "스트링이 더 극적이면 좋겠어",
+   이어서 "아마 이런게 오케나 클래식 계열 전체가 그럴것 같네": 잰 결과 오케 장르 전부(밴드 epic animeost disney saguk, 플레이 cine 일곱 epicaeol classic)가
+   피아노 세기 평균 27~58, 트레몰로 현 CC1 84 고정, 신스 라이저(Forever Riser, Endless Riser), 금관이 선율보다 1~3 dB 아래뿐이었음. 그래서 오케 장르(ORCH 와 같은 범위, 웰니스 편성 빼고) 마지막에
+   (1) 신스 라이저 → 보잉 심벌(Orchestral Essentials 2 Bowed Cymbals D2 50, 누르고 6.24초에 꼭지. 라이저 음 끝 = 꼭지). 곡에 보잉 심벌 트랙이 있으면 거기에 더함(3초 안에 이미 있으면 안 더함).
+   (2) 피아노: 세기 평균 66 아래면 큰 피아노 v → 40 + 0.72 v (110 위 자름), 둘째 피아노(2nd, Piano 2, 오스티나토) v → 30 + 0.7 v (90 위 자름). 큰 피아노가 선율보다 5 dB 넘게 작으면 Gain 을 올림(4 dB 까지, 선율 없으면 +3).
+   (3) 금관: 선율(없으면 보컬 가이드)보다 animeost 9 dB, 몰아치는 장르(epic cineWar cineDrive epicaeol) 5 dB, 나머지 7 dB 아래. animeost 는 피아노보다 6 dB 아래도. 세기 animeost 96, 나머지 100 위 자름.
+   (4) 현: 트레몰로 현은 음마다 CC1 40 → 120 부풂. 절정 현 아르코는 화음 맨 윗음 한 옥타브 위 겹침(79 이하). 긴 현 합주 트랙의 CC1 폭이 50 안 되면 평균을 가운데 두고 50 폭으로 넓힘(40~124).
+   animeost 만: 바이올린 선율(연주곡 기본 켬, SMODE)을 OE Strings Arco | Strings (soaring melody) 로 이름 붙이고 구절마다 CC1 아치, 선율 8va 글로켄슈필 뺌.
+   끄기 window.__ORCH_MIX_OFF (애니만 window.__ANIME_MIX_OFF). 크기 계산은 __brassBal 과 같음 */
+window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=window.__ORCH_G&&window.__ORCH_G[CX.app]; const genre=String(CX.genre||'');
+  if(!G || !G.test(genre) || CX.well || String(CX.ens||'').trim() || window.__ORCH_MIX_OFF) return u8; const ANI=(CX.app==='band' && genre==='animeost'); if(ANI && window.__ANIME_MIX_OFF) return u8;
+  const HERO=/^(epic|cineWar|cineDrive|epicaeol)$/.test(genre);
   const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8; const rd32=function(p){ return ((b[p]<<24)|(b[p+1]<<16)|(b[p+2]<<8)|b[p+3])>>>0; };
   const ppq=((b[12]<<8)|b[13])||480; const hl=rd32(4); let p=8+hl; const head=Array.prototype.slice.call(b,0,p); const dec=new TextDecoder(), enc=new TextEncoder();
   const CH=[]; while(p+8<=b.length){ const len=rd32(p+4); CH.push({s:p, e:p+8+len, trk:(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B)}); p+=8+len; }
@@ -113407,53 +113589,81 @@ window.__animeMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.app!
       const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:abs,o:o++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
     return {ev:ev, eot:Math.max(eot,abs)}; };
   const T=CH.map(function(c,i){ if(!c.trk) return {raw:c}; const P=parse(c); const nE=P.ev.find(function(e){ return e.meta===3; }); return {ev:P.ev, eot:P.eot, nm:nE?dec.decode(new Uint8Array(nE.d)):'', i:i, mod:false}; });
-  const live=T.filter(function(t){ return t.ev; }).slice(1);
+  const tracks=T.filter(function(t){ return t.ev; }); const live=tracks.slice(1);
+  /* 템포 지도 */
+  const TM=[]; tracks.forEach(function(t){ t.ev.forEach(function(e){ if(e.meta===0x51 && e.d.length>=3) TM.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2]}); }); }); TM.sort(function(x,y){ return x.a-y.a; }); if(!TM.length || TM[0].a>0) TM.unshift({a:0, us:500000});
+  const secAt=function(tk){ let s=0; for(let k=0;k<TM.length;k++){ const a=TM[k].a, z=(k+1<TM.length)?Math.min(TM[k+1].a,tk):tk; if(z<=a) break; s+=(z-a)*TM[k].us/1e6/ppq; } return s; };
+  const tickAt=function(sec){ let s=0; for(let k=0;k<TM.length;k++){ const d=TM[k].us/1e6/ppq; const nx=(k+1<TM.length)?TM[k+1].a:Infinity; const span=(nx-TM[k].a)*d; if(sec<=s+span) return Math.round(TM[k].a+(sec-s)/d); s+=span; } return 0; };
+  const usedCh={}; live.forEach(function(t){ t.ev.forEach(function(e){ if(e.st) usedCh[e.st&15]=1; }); });
   const chOf=function(t){ const e=t.ev.find(function(e){ return e.st && (e.st&0xF0)>=0x80 && (e.st&0xF0)<=0xE0; }); return e?(e.st&15):0; };
   const notesOn=function(t){ return t.ev.filter(function(e){ return e.st && (e.st&0xF0)===0x90 && e.d[1]>0; }); };
   const notesOf=function(t){ const open={}, N=[]; t.ev.forEach(function(e){ if(!e.st) return; const hi=e.st&0xF0; const k=(e.st&15)*128+e.d[0]; if(hi===0x90&&e.d[1]>0) (open[k]=open[k]||[]).push(e); else if((hi===0x80||hi===0x90)&&open[k]&&open[k].length){ const on=open[k].shift(); N.push({a:on.a,z:e.a,m:on.d[0],v:on.d[1],on:on}); } }); return N; };
   const gainOf=function(t){ const m=/\[Gain ([+-]?[0-9.]+)dB\]/.exec(t.nm); return m?+m[1]:0; };
+  const role=function(t){ return String(t.nm).split('|').slice(-1)[0]; };
   const setName=function(t,nm){ t.ev=t.ev.filter(function(e){ return e.meta!==3; }); t.ev.push({a:0,o:-9,meta:3,d:Array.from(enc.encode(nm))}); t.nm=nm; t.mod=true; };
   const setGain=function(t,g){ g=Math.round(g*2)/2; const nm=/\[Gain [^\]]*\]/.test(t.nm)?t.nm.replace(/\[Gain [^\]]*\]/,'[Gain '+g+'dB]'):(t.nm+' [Gain '+g+'dB]'); setName(t,nm);
     const c7=Math.max(1,Math.min(127,Math.round(90*Math.pow(10,g/40)))); const e7=t.ev.find(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===7; }); if(e7) e7.d[1]=c7; else t.ev.push({a:0,o:-8,st:0xB0|chOf(t),d:[7,c7]}); };
   const eff=function(t){ let c7=90,c11=127,acc=0,n=0,vs=0; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(!e.st) return; const hi=e.st&0xF0; if(hi===0xB0&&e.d[0]===7) c7=e.d[1]; if(hi===0xB0&&e.d[0]===11) c11=e.d[1];
       if(hi===0x90&&e.d[1]>0&&e.d[0]>=28){ acc+=40*Math.log10(Math.max(1,c7)/90)+40*Math.log10(Math.max(1,c11)/127); vs+=e.d[1]; n++; } }); return n?acc/n+10*Math.log10(vs/n/127):-1e9; };
-  const R={};
-  /* (1) 라이저 */
-  live.forEach(function(t){ if(/Forever Riser/.test(t.nm)){ setName(t, t.nm.replace('Forever Riser','Cymbal Swell')); R.riser=1; } });
-  /* (2) 피아노 */
-  const pno=live.find(function(t){ return /Grand Piano \(Cinematic\)/.test(t.nm) && !/2nd Piano/.test(t.nm); }); const pn2=live.find(function(t){ return /2nd Piano/.test(t.nm); });
-  if(pno){ notesOn(pno).forEach(function(e){ e.d[1]=Math.max(1,Math.min(110,Math.round(40+0.72*e.d[1]))); }); setGain(pno, gainOf(pno)+3); R.piano=gainOf(pno); }
-  if(pn2){ notesOn(pn2).forEach(function(e){ e.d[1]=Math.max(1,Math.min(90,Math.round(30+0.7*e.d[1]))); }); pn2.mod=true; }
-  /* (4) 바이올린 선율 */
-  const mel=live.find(function(t){ return /Melody - Violins/.test(t.nm); });
-  if(mel){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
+  const meanV=function(t){ const N=notesOn(t); return N.length?N.reduce(function(s,e){ return s+e.d[1]; },0)/N.length:0; };
+  const R={g:genre};
+  /* (1) 신스 라이저 → 보잉 심벌 */
+  const BOWLIB='Kontakt > Orchestral Essentials 2/5 Percussion/4 Bowed Cymbals';
+  const synR=live.filter(function(t){ return /Forever Riser|Endless Riser|Swirling Riser|Synthesizer\/Sound Effects\/Cymbal Swell/.test(t.nm) || (/^(FX )?Riser\b|FX Riser/.test(role(t).trim()) && !/Bowed|Cymbals/.test(t.nm)); });
+  if(synR.length){ const tgt=[]; synR.forEach(function(t){ notesOf(t).forEach(function(n){ tgt.push(n.z); }); t.del=true; }); tgt.sort(function(x,y){ return x-y; });
+    let bow=live.find(function(t){ return !t.del && /Bowed Cymbal/.test(t.nm); }); let ch;
+    if(bow) ch=chOf(bow); else { ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !usedCh[c]){ ch=c; break; } } if(ch<0) ch=chOf(synR[0]);
+      bow={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode(BOWLIB+' | Bowed Cymbal swell [Gain -10dB]'))},{a:0,o:-8,st:0xB0|ch,d:[7,Math.round(90*Math.pow(10,-10/40))]},{a:0,o:-7,st:0xB0|ch,d:[10,64]}], eot:0, nm:BOWLIB+' | Bowed Cymbal swell [Gain -10dB]', mod:true, added:true}; }
+    const have=notesOf(bow).map(function(n){ return secAt(n.a); }); let k=0, last=-1e9, o=4e6;
+    tgt.forEach(function(z){ const zs=secAt(z); if(zs-last<8) return; const ss=zs-6.24; if(ss<0.2) return; if(have.some(function(h){ return Math.abs(h-ss)<3; })) { last=zs; return; }
+      const a=tickAt(ss); bow.ev.push({a:a,o:o++,st:0x90|ch,d:[50,96]}); bow.ev.push({a:z+ppq,o:o++,st:0x80|ch,d:[50,0]}); bow.eot=Math.max(bow.eot,z+ppq); last=zs; k++; });
+    bow.mod=true; if(bow.added && k){ T.push(bow); } R.riser=[synR.length,k]; }
+  /* 선율 기준 */
+  let mel=live.find(function(t){ return !t.del && /Melody - Violins/.test(t.nm) && !/8va/.test(t.nm); });
+  /* animeost: 바이올린 선율 */
+  if(ANI && mel){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
     setName(mel, (tag?tag+' ':'')+'Kontakt > Orchestral Essentials/1 Strings Arco | Strings (soaring melody) [Gain '+g+'dB]'); setGain(mel, g);
     const ch=chOf(mel); mel.ev=mel.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && (e.d[0]===1||e.d[0]===11)); }); mel.ev.push({a:0,o:-7,st:0xB0|ch,d:[11,127]});
     const N=notesOf(mel).sort(function(x,y){ return x.a-y.a; }); let ph=[]; const flush=function(){ if(!ph.length) return; const mv=ph.reduce(function(s,n){ return s+n.v; },0)/ph.length; const top=Math.max(70,Math.min(120,Math.round(40+0.75*mv+12)));
         const a0=ph[0].a, z0=ph[ph.length-1].z, L=Math.max(1,z0-a0); const st=Math.max(4,Math.round(ppq/4));
         for(let t=a0;t<=z0;t+=st){ const u=(t-a0)/L; const v=(u<0.6)?(top-28)+28*(u/0.6):top-18*((u-0.6)/0.4); mel.ev.push({a:t,o:-6+u,st:0xB0|ch,d:[1,Math.max(30,Math.min(127,Math.round(v)))]}); } ph=[]; };
-    let last=-1e9; N.forEach(function(n){ if(n.a-last>ppq && ph.length) flush(); ph.push(n); last=Math.max(last,n.z); }); flush(); mel.mod=true; R.mel=1; }
-  /* 트레몰로 부풂 */
-  live.forEach(function(t){ if(!/Strings \(tremolo swell\)|Strings - Tremolo/.test(t.nm)) return; const ch=chOf(t); t.ev=t.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1); });
+    let lastZ=-1e9; N.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush(); mel.mod=true; R.mel=1; }
+  /* 밴드 다른 오케 장르(epic disney saguk): 바이올린 선율 트랙에 패치 길이 없으면(설명서에 한 번 누름이 안 됨) 같은 OE Strings Arco 이름만 붙임(CC 그대로) */
+  if(!ANI && mel && CX.app==='band' && mel.nm.indexOf(' | ')<0){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
+    setName(mel, (tag?tag+' ':'')+'Kontakt > Orchestral Essentials/1 Strings Arco | Strings (soaring melody) [Gain '+g+'dB]'); setGain(mel, g); R.melName=1; }
+  if(!mel){ let best=null, be=-1e9; live.forEach(function(t){ if(t.del) return; const r=role(t); if(!/\bMelody\b|Violin I\b|\bLead\b|Solo Line|Vocal Guide/.test(r) || /Counter|8va|8vb|Glock/.test(r)) return; if(notesOn(t).length<8) return; const e=eff(t); if(e>be){ be=e; best=t; } }); mel=best; }
+  const melE=mel?eff(mel):null;
+  /* (2) 피아노 */
+  const isPno=function(t){ return /Piano/.test(role(t)) && !/Piano Mystique/.test(t.nm); }; const isPno2=function(t){ return /2nd Piano|Piano 2|ostinato|Ostinato|Arp Them/.test(role(t)); };
+  const pnos=live.filter(function(t){ return !t.del && isPno(t) && notesOn(t).length>=8; }); let pno=null;
+  pnos.forEach(function(t){ const two=isPno2(t); const mv=meanV(t); if(mv>=66) { if(!two && !pno) pno=t; return; }
+    notesOn(t).forEach(function(e){ e.d[1]=two?Math.max(1,Math.min(90,Math.round(30+0.7*e.d[1]))):Math.max(1,Math.min(110,Math.round(40+0.72*e.d[1]))); }); t.mod=true; if(!two && !pno) pno=t; (R.pvel=R.pvel||[]).push(Math.round(mv)); });
+  if(pno){ const pe=eff(pno); const up=(melE!=null && melE>-200)?Math.max(0,Math.min(4,(melE-5)-pe)):3; if(up>=0.5){ const g0=gainOf(pno); setGain(pno, g0+up); R.pgain=[g0,gainOf(pno)]; } }
+  /* (4) 현 */
+  live.forEach(function(t){ if(t.del || !/Strings \(tremolo swell\)|Strings - Tremolo|Tremolo/.test(role(t)) || !/String|Violin|Cello/.test(t.nm)) return; const ch=chOf(t); t.ev=t.ev.filter(function(e){ return !(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1); });
     const N=notesOf(t); const seen={}; N.forEach(function(n){ const k=n.a+':'+n.z; if(seen[k]) return; seen[k]=1; const L=Math.max(1,n.z-n.a), st=Math.max(4,Math.round(L/24)); for(let x=0;x<=24;x++){ const a=Math.min(n.z,n.a+x*st); t.ev.push({a:a,o:-5+x/100,st:0xB0|ch,d:[1,Math.round(40+80*Math.pow(x/24,1.6))]}); } });
     t.mod=true; R.trem=(R.trem||0)+1; });
-  /* 절정 현: 화음 맨 윗음 옥타브 위 */
-  live.forEach(function(t){ if(!/Strings \(climax\)/.test(t.nm)) return; const ch=chOf(t); const N=notesOf(t); const by={}; N.forEach(function(n){ (by[n.a]=by[n.a]||[]).push(n); });
+  live.forEach(function(t){ if(t.del || !/Strings \(climax\)/.test(t.nm)) return; const ch=chOf(t); const N=notesOf(t); const by={}; N.forEach(function(n){ (by[n.a]=by[n.a]||[]).push(n); });
     let o=3e6, k=0; Object.keys(by).forEach(function(a){ const g=by[a]; const top=g.reduce(function(m,n){ return n.m>m.m?n:m; }); const m2=top.m+12; if(m2>79) return; if(g.some(function(n){ return n.m===m2; })) return;
       t.ev.push({a:top.a,o:o++,st:0x90|ch,d:[m2,Math.max(1,top.v-6)]}); t.ev.push({a:top.z,o:o++,st:0x80|ch,d:[m2,0]}); k++; }); if(k){ t.mod=true; R.climax8va=k; } });
+  live.forEach(function(t){ if(t.del || t===mel) return; const r=role(t); if(!/String|Strings|Celli|Cello|Contrabass/.test(r) || /staccato|pizz|short|Staccato|Pizz|Spicc|tremolo|Tremolo|climax|8th|Swell|Brass/.test(r)) return;
+    const C=t.ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }); if(C.length<8) return; let lo=127, hi=0, s=0; C.forEach(function(e){ lo=Math.min(lo,e.d[1]); hi=Math.max(hi,e.d[1]); s+=e.d[1]; }); if(hi-lo>=50) return;
+    const m=s/C.length, k=50/Math.max(8,hi-lo); C.forEach(function(e){ e.d[1]=Math.max(40,Math.min(124,Math.round(m+(e.d[1]-m)*k))); }); t.mod=true; (R.strW=R.strW||[]).push([lo,hi]); });
   /* (3) 금관 */
-  const ref=mel?eff(mel):(pno?eff(pno):null);
-  if(ref!=null && ref>-200 && (mel||pno)){ live.forEach(function(t){ if(!/Brass Section/.test(t.nm)) return; notesOn(t).forEach(function(e){ if(e.d[1]>96) e.d[1]=96; }); const lim=Math.min(mel?eff(mel)-9:1e9, pno?eff(pno)-6:1e9); const over=eff(t)-lim; const g0=gainOf(t); if(over>0.5) setGain(t, g0-over); else t.mod=true; (R.brass=R.brass||[]).push([g0, gainOf(t)]); }); }
-  live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
-  window.__ANIME_MIX_REPORT=R;
+  if(melE!=null && melE>-200){ const X=ANI?9:(HERO?5:7); const cap=ANI?96:100; const pE=(ANI&&pno)?eff(pno):null;
+    live.forEach(function(t){ if(t.del) return; const r=role(t); if(!/Brass|Horn|Trombone|Tuba|Trumpet/i.test(r) || /Strings|Swell/.test(r) || t===mel) return; if(!notesOn(t).length) return;
+      notesOn(t).forEach(function(e){ if(e.d[1]>cap) e.d[1]=cap; }); t.mod=true; const lim=Math.min(melE-X, pE!=null?pE-6:1e9); const over=eff(t)-lim; const g0=gainOf(t); if(over>0.5) setGain(t, g0-over); (R.brass=R.brass||[]).push([g0, gainOf(t)]); }); }
+  if(ANI) live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
+  window.__ORCH_MIX_REPORT=R; if(ANI) window.__ANIME_MIX_REPORT=R;
   const vlqW=function(v,o){ const tt=[v&0x7f]; v>>=7; while(v>0){ tt.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<tt.length;k++) o.push(tt[k]); };
-  const out=head.slice(); const nt=T.filter(function(t){ return !t.del && !t.raw; }).length; out[10]=(nt>>8)&255; out[11]=nt&255;
+  const out=head.slice(); const nt=T.filter(function(t){ return !t.del && !t.raw; }).length+T.filter(function(t){ return t.raw; }).length*0; out[10]=(nt>>8)&255; out[11]=nt&255;
   T.forEach(function(t){ if(t.del) return; if(t.raw || !t.mod){ const c=t.raw||CH[t.i]; for(let q=c.s;q<c.e;q++) out.push(b[q]); return; }
     const rk=function(e){ if(e.meta!=null) return 0; if(e.st&&(e.st&0xF0)===0xB0) return 1; if(e.st&&((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0))) return 1.5; return 2; };
-    const E=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0; let end=t.eot;
+    const E=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0; const end=Math.max(t.eot||0, E.length?E[E.length-1].a:0);
     E.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
     vlqW(Math.max(0,end-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
-  return new Uint8Array(out); }catch(e){ window.__animeMixErr=String(e&&e.stack||e); return u8; } };
+  return new Uint8Array(out); }catch(e){ window.__orchMixErr=String(e&&e.stack||e); if(window.__STAGE_CTX&&window.__STAGE_CTX.genre==='animeost') window.__animeMixErr=window.__orchMixErr; return u8; } };
+window.__animeMix=window.__orchMix;
 /*SANITY-END*/
 /*MP3-BEGIN*/
 /* ★ 2026-10-30 형: "MP3 도 정보 주면 거기서부터 더하기. 빠르기는 베이스나 킥으로". 다시 만지기 4단계 소리 파일 읽기.
