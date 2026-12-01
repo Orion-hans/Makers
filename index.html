@@ -5383,7 +5383,8 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       let o=5e6; pre.forEach(function(n){ pnoT.ev.push({a:n.a,o:o++,st:0x90|pc,d:[n.m,Math.max(1,Math.min(110,Math.round(40+0.72*n.v)))]}); pnoT.ev.push({a:n.z,o:o++,st:0x80|pc,d:[n.m,0]}); moved++; }); pnoT.mod=true; }
     else if(pre.length){ Array.prototype.unshift.apply(post, pre); }
     const msT=function(ms,at){ return Math.max(0, at-tickAt(Math.max(0,secAt(at)-ms/1000))); };
-    const L=post.map(function(n){ return {a:n.a, z:n.z, m:n.m, v:n.v}; }); L.forEach(function(n){ while(n.m<55) n.m+=12; });
+    const L0=post.map(function(n){ return {a:n.a, z:n.z, m:n.m, v:n.v}; }).sort(function(x,y){ return (x.a-y.a)||(y.m-x.m); }); const L=[];   /* ★ 2026-12-02 형 "바이올린 첫음 어택이 쳤다가 떨어졌다 다시 올라오는 느낌": 같은 때 두 음(겹음)이면 레가토 손질이 아래 음을 1틱짜리로 만들어 홑음 악기가 두 번 치듯 들림. 같은 때(1/16박 안)는 가장 높은 음 하나만 */
+    L0.forEach(function(n){ const p=L[L.length-1]; if(p && n.a-p.a<=Math.round(ppq/16)){ if(n.m>p.m) L[L.length-1]=n; return; } L.push(n); }); L.forEach(function(n){ while(n.m<55) n.m+=12; });
     for(let i=0;i<L.length;i++){ const n=L[i], nx=L[i+1]; if(nx && nx.a-n.z<=ppq && nx.a>n.a){ n.z=(nx.m===n.m)?Math.max(n.a+10, nx.a-10):nx.a+24; }
       const cap=tickAt(secAt(n.a)+3.2); if(n.z>cap) n.z=cap; }
     mel.ev=mel.ev.filter(function(e){ if(!e.st) return true; const hi=e.st&0xF0; if(hi===0x80||hi===0x90) return false; if(hi===0xB0 && (e.d[0]===1||e.d[0]===11)) return false; return true; });
@@ -5392,7 +5393,11 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     let ph=[]; const flush=function(){ if(!ph.length) return; const mv=ph.reduce(function(s,n){ return s+n.v; },0)/ph.length; const top=Math.max(70,Math.min(120,Math.round(40+0.75*mv+12)));
         const a0=Math.max(0,ph[0].a-msT(40,ph[0].a)-2), z0=ph[ph.length-1].z, Ln=Math.max(1,z0-a0); const st=Math.max(4,Math.round(ppq/4));
         for(let t=a0;t<=z0;t+=st){ const u=(t-a0)/Ln; const v=(u<0.6)?(top-18)+18*(u/0.6):top-12*((u-0.6)/0.4); mel.ev.push({a:t,o:-6+u,st:0xB0|ch,d:[1,Math.max(30,Math.min(127,Math.round(v)))]}); } ph=[]; };
-    let lastZ=-1e9; L.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush(); mel.mod=true; R.mel={pre:moved, post:L.length, start:S};
+    let lastZ=-1e9; L.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush();
+    /* ★ 2026-12-02 같은 말: 구절 첫 CC1 이 첫 음 2틱 앞에만 있어 콘탁이 앞 값(처음엔 기본값)에서 미끄러져 내려옴. 처음(틱 0)에 첫 구절 값, 구절마다 시작 값을 쉼 동안 0.6박 앞에 미리 */
+    { const C=mel.ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }).sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }); let pre=0;
+      if(C.length){ mel.ev.push({a:0,o:-7.5,st:0xB0|ch,d:[1,C[0].d[1]]}); for(let k=1;k<C.length;k++){ if(C[k].a-C[k-1].a>ppq){ mel.ev.push({a:Math.max(C[k-1].a+1, C[k].a-Math.round(ppq*0.6)),o:-6.5,st:0xB0|ch,d:[1,C[k].d[1]]}); pre++; } } } R.melPre=pre; }
+    mel.mod=true; R.mel={pre:moved, post:L.length, start:S};
   }
   /* 밴드 다른 오케 장르(epic disney saguk): 바이올린 선율 트랙에 패치 길이 없으면(설명서에 한 번 누름이 안 됨) 같은 OE Strings Arco 이름만 붙임(CC 그대로) */
   if(!VIOG && mel && CX.app==='band' && mel.nm.indexOf(' | ')<0){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
@@ -6127,7 +6132,15 @@ window.__soloBreak=function(u8){ try{
     if(ch){ c.ev=c.ev.filter(function(e){ return !e.__k; }); c.dirty=true; } });
   const chn=(sol.ev.find(function(e){ return e.s!=null && (e.s&0xF0)===0x90; })||{s:0x90}).s&15;
   const note=function(t,m,v,d){ sol.ev.push({t:Math.round(t),o:o9++,s:0x90|chn,d:[m,Math.max(1,Math.min(127,Math.round(v)))]}); sol.ev.push({t:Math.round(t+d),o:o9++,s:0x80|chn,d:[m,0]}); };
-  one.forEach(function(x,q){ const nx=one[q+1]; const dd=Math.max(30,Math.min(x.d,(nx?nx.t:end)-x.t)-10); note(x.t,x.m+sh,74+18*q/Math.max(1,one.length-1),dd); }); sol.dirty=true;
+  /* ★ 2026-12-02 형 "터지기 전 브레이크 구간 멜로디가 이상해. 모티브가 되던지 함께 터지는 구간의 음을 향해 가는 느낌이던지 해야": 그 마디 가락은 그대로 두되
+     (1) 옥타브를 터지는 첫 음(그 트랙 다음 음) 바로 아래로 맞춤(애니 1202 판은 B4 에서 E6 로 17반음 뛰었음), (2) 마지막 음 뒤 남는 박은 조성 음계로 한 칸씩 그 음을 향해 반 박마다 채움 */
+  let lead=[]; { const nxt=pairs(sol).filter(function(x){ return x.on.t>=end-ppq/8 && x.on.d[0]>=36; }).sort(function(x,y){ return x.on.t-y.on.t; })[0];
+    if(nxt){ const tm=nxt.on.d[0], lastM=one[one.length-1].m; let best=null; for(let k=-36;k<=36;k+=12){ const lm=lastM+k; if(lm>=tm) continue; if(Math.max(one.reduce(function(a,x){ return Math.max(a,x.m); },0)+k, lm)>hi0+2) continue; const c=tm-lm; if(best==null||c<best.c) best={k:k,c:c}; } if(best && best.c<=9) sh=best.k;
+      const SC=(key&&key.mi)?[0,2,3,5,7,8,11]:[0,2,4,5,7,9,11], ton=key?key.ton:0, inSc=function(p){ return SC.indexOf(((p-ton)%12+12)%12)>=0; };
+      const lx=one[one.length-1], lEnd=lx.t+Math.min(lx.d, ppq), room=Math.floor((end-lEnd)/(ppq/2)); const dir=(tm>lastM+sh)?1:-1; const steps=[]; let p=lastM+sh+dir; while(dir>0?p<tm:p>tm){ if(inSc(p)) steps.push(p); p+=dir; }
+      lead=(room>0)?steps.slice(Math.max(0,steps.length-room)):[]; if(lead.length) lx.d=Math.min(lx.d, end-lx.t-lead.length*ppq/2); } }
+  one.forEach(function(x,q){ const nx=one[q+1]; const dd=Math.max(30,Math.min(x.d,(nx?nx.t:end)-x.t)-10); note(x.t,x.m+sh,74+18*q/Math.max(1,one.length-1),dd); });
+  lead.forEach(function(m,i){ const t=end-(lead.length-i)*ppq/2; note(t,m,92+4*i,ppq/2-10); }); sol.dirty=true;
   /* ★ 2026-11-24 검증: 피아노처럼 서스테인 페달을 밟은 채면 이끎 가락이 번짐. 그 마디는 페달을 떼고, 마디 끝에서 앞 상태로 되돌림 */
   { const P64=sol.ev.filter(function(e){ return e.s!=null && (e.s&0xF0)===0xB0 && e.d[0]===64; }).sort(function(a,z){ return (a.t-z.t)||(a.o-z.o); });
     if(P64.length){ const before=P64.filter(function(e){ return e.t<=sb; }).pop(); const after=P64.find(function(e){ return e.t>=end; });
@@ -6136,7 +6149,7 @@ window.__soloBreak=function(u8){ try{
   /* 선율 트랙 셈여림: 그 마디 동안 CC11 을 82 → 100 */
   sol.ev=sol.ev.filter(function(e){ return !(e.s!=null && (e.s&0xF0)===0xB0 && e.d[0]===11 && e.t>=sb && e.t<end); }); sol.ev.push({t:sb,o:o9++,s:0xB0|chn,d:[11,82]}); sol.ev.push({t:sb+half,o:o9++,s:0xB0|chn,d:[11,92]}); sol.ev.push({t:end-ppq/4,o:o9++,s:0xB0|chn,d:[11,100]});
   { const nb=enc('* Media: 홀로 브레이크 (한 마디 '+(sol.nm.split('|').slice(-1)[0]||'선율').trim()+' 만, 그다음 터짐)'); C0.ev.push({t:sb,o:o9++,raw:[0xFF,0x06].concat(vlq(nb.length)).concat(nb),meta:0x06,dat:nb}); C0.dirty=true; }
-  window.__SOLO_REPORT={bar:cb, track:sol.nm, notes:one.length, shift:sh};
+  window.__SOLO_REPORT={bar:cb, track:sol.nm, notes:one.length, shift:sh, lead:lead.length};
   const res=head.slice(); let nTr=0;
   chunks.forEach(function(c){ if(c.raw){ for(let q=0;q<c.raw.length;q++) res.push(c.raw[q]); return; } nTr++;
     if(!c.dirty){ for(let q=0;q<c.whole.length;q++) res.push(c.whole[q]); return; }
@@ -8901,7 +8914,7 @@ window.__breathTempo=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.l
   W.forEach(function(w){ const w0=(w.kind==='stop' && !w.drum)?Math.max(0,w.a-Math.round(ppq/2)):w.a; const orgZ=usAt(w.z);
     TM.forEach(function(m){ if(m.e && m.a>=w0 && m.a<w.z) kill.add(m.e); });
     const steps=[]; if(w.kind==='stop'){ const gs=secOf(w.a,w.z); const f=w.drum?Math.max(0.8,gs/(gs+0.2)):Math.max(0.5,Math.min(0.85,gs/(gs+0.45))); if(w0<w.a && !w.drum) steps.push([w0,0.93]);   /* 멈춤에 드럼 필이 치면 살짝만(0.8 배 넘게) 늘려 필이 처지지 않게 */ steps.push([w.a,f]); REP.push(['멈춤',+(w.a/ppq).toFixed(2),+(w.z/ppq).toFixed(2),+(gs).toFixed(2),+(gs/f).toFixed(2)]); }
-    else { const n=Math.max(2,Math.round((w.z-w.a)/ppq)); for(let k=0;k<n;k++) steps.push([w.a+Math.round((w.z-w.a)*k/n), 1-0.22*(k+1)/n]); REP.push(['홀로',+(w.a/ppq).toFixed(2),+(w.z/ppq).toFixed(2),+secOf(w.a,w.z).toFixed(2)]); }
+    else { const n=Math.max(4,Math.round((w.z-w.a)/(ppq/2))); for(let k=0;k<n;k++) steps.push([w.a+Math.round((w.z-w.a)*k/n), (k===n-1)?0.56:1-0.38*Math.pow((k+1)/n,1.3)]);   /* ★ 2026-12-02 형 "속도 늘렸다가 터지면서 다시 원래대로 가는 것 만들었는데 티가 안나": 박마다 0.78 배까지 → 반 박마다 굽어 내려가 0.66 배, 마지막 반 박 0.56 배(늘임표 느낌) */ REP.push(['홀로',+(w.a/ppq).toFixed(2),+(w.z/ppq).toFixed(2),+secOf(w.a,w.z).toFixed(2)]); }
     /* 창 안에 원래 빠르기 바뀜이 있으면 그 자리도 같은 배로 */
     const pts=steps.slice(); TM.forEach(function(m){ if(m.a>w0 && m.a<w.z && !steps.some(function(s){ return s[0]===m.a; })){ let f=1; steps.forEach(function(s){ if(s[0]<=m.a) f=s[1]; }); pts.push([m.a,f]); } }); pts.sort(function(x,y){ return x[0]-y[0]; });
     pts.forEach(function(s,i){ put(s[0], Math.min(0xFFFFFF,Math.round(usAt(s[0])/s[1])), i===0?('* Tempo: 숨 고르기 ('+(w.kind==='stop'?'멈춤':'홀로 브레이크')+' 자리만 느리게, 터지는 첫 박에서 원래 빠르기)'):null); });
@@ -16775,7 +16788,8 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       let o=5e6; pre.forEach(function(n){ pnoT.ev.push({a:n.a,o:o++,st:0x90|pc,d:[n.m,Math.max(1,Math.min(110,Math.round(40+0.72*n.v)))]}); pnoT.ev.push({a:n.z,o:o++,st:0x80|pc,d:[n.m,0]}); moved++; }); pnoT.mod=true; }
     else if(pre.length){ Array.prototype.unshift.apply(post, pre); }
     const msT=function(ms,at){ return Math.max(0, at-tickAt(Math.max(0,secAt(at)-ms/1000))); };
-    const L=post.map(function(n){ return {a:n.a, z:n.z, m:n.m, v:n.v}; }); L.forEach(function(n){ while(n.m<55) n.m+=12; });
+    const L0=post.map(function(n){ return {a:n.a, z:n.z, m:n.m, v:n.v}; }).sort(function(x,y){ return (x.a-y.a)||(y.m-x.m); }); const L=[];   /* ★ 2026-12-02 형 "바이올린 첫음 어택이 쳤다가 떨어졌다 다시 올라오는 느낌": 같은 때 두 음(겹음)이면 레가토 손질이 아래 음을 1틱짜리로 만들어 홑음 악기가 두 번 치듯 들림. 같은 때(1/16박 안)는 가장 높은 음 하나만 */
+    L0.forEach(function(n){ const p=L[L.length-1]; if(p && n.a-p.a<=Math.round(ppq/16)){ if(n.m>p.m) L[L.length-1]=n; return; } L.push(n); }); L.forEach(function(n){ while(n.m<55) n.m+=12; });
     for(let i=0;i<L.length;i++){ const n=L[i], nx=L[i+1]; if(nx && nx.a-n.z<=ppq && nx.a>n.a){ n.z=(nx.m===n.m)?Math.max(n.a+10, nx.a-10):nx.a+24; }
       const cap=tickAt(secAt(n.a)+3.2); if(n.z>cap) n.z=cap; }
     mel.ev=mel.ev.filter(function(e){ if(!e.st) return true; const hi=e.st&0xF0; if(hi===0x80||hi===0x90) return false; if(hi===0xB0 && (e.d[0]===1||e.d[0]===11)) return false; return true; });
@@ -16784,7 +16798,11 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     let ph=[]; const flush=function(){ if(!ph.length) return; const mv=ph.reduce(function(s,n){ return s+n.v; },0)/ph.length; const top=Math.max(70,Math.min(120,Math.round(40+0.75*mv+12)));
         const a0=Math.max(0,ph[0].a-msT(40,ph[0].a)-2), z0=ph[ph.length-1].z, Ln=Math.max(1,z0-a0); const st=Math.max(4,Math.round(ppq/4));
         for(let t=a0;t<=z0;t+=st){ const u=(t-a0)/Ln; const v=(u<0.6)?(top-18)+18*(u/0.6):top-12*((u-0.6)/0.4); mel.ev.push({a:t,o:-6+u,st:0xB0|ch,d:[1,Math.max(30,Math.min(127,Math.round(v)))]}); } ph=[]; };
-    let lastZ=-1e9; L.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush(); mel.mod=true; R.mel={pre:moved, post:L.length, start:S};
+    let lastZ=-1e9; L.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush();
+    /* ★ 2026-12-02 같은 말: 구절 첫 CC1 이 첫 음 2틱 앞에만 있어 콘탁이 앞 값(처음엔 기본값)에서 미끄러져 내려옴. 처음(틱 0)에 첫 구절 값, 구절마다 시작 값을 쉼 동안 0.6박 앞에 미리 */
+    { const C=mel.ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }).sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }); let pre=0;
+      if(C.length){ mel.ev.push({a:0,o:-7.5,st:0xB0|ch,d:[1,C[0].d[1]]}); for(let k=1;k<C.length;k++){ if(C[k].a-C[k-1].a>ppq){ mel.ev.push({a:Math.max(C[k-1].a+1, C[k].a-Math.round(ppq*0.6)),o:-6.5,st:0xB0|ch,d:[1,C[k].d[1]]}); pre++; } } } R.melPre=pre; }
+    mel.mod=true; R.mel={pre:moved, post:L.length, start:S};
   }
   /* 밴드 다른 오케 장르(epic disney saguk): 바이올린 선율 트랙에 패치 길이 없으면(설명서에 한 번 누름이 안 됨) 같은 OE Strings Arco 이름만 붙임(CC 그대로) */
   if(!VIOG && mel && CX.app==='band' && mel.nm.indexOf(' | ')<0){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
@@ -17519,7 +17537,15 @@ window.__soloBreak=function(u8){ try{
     if(ch){ c.ev=c.ev.filter(function(e){ return !e.__k; }); c.dirty=true; } });
   const chn=(sol.ev.find(function(e){ return e.s!=null && (e.s&0xF0)===0x90; })||{s:0x90}).s&15;
   const note=function(t,m,v,d){ sol.ev.push({t:Math.round(t),o:o9++,s:0x90|chn,d:[m,Math.max(1,Math.min(127,Math.round(v)))]}); sol.ev.push({t:Math.round(t+d),o:o9++,s:0x80|chn,d:[m,0]}); };
-  one.forEach(function(x,q){ const nx=one[q+1]; const dd=Math.max(30,Math.min(x.d,(nx?nx.t:end)-x.t)-10); note(x.t,x.m+sh,74+18*q/Math.max(1,one.length-1),dd); }); sol.dirty=true;
+  /* ★ 2026-12-02 형 "터지기 전 브레이크 구간 멜로디가 이상해. 모티브가 되던지 함께 터지는 구간의 음을 향해 가는 느낌이던지 해야": 그 마디 가락은 그대로 두되
+     (1) 옥타브를 터지는 첫 음(그 트랙 다음 음) 바로 아래로 맞춤(애니 1202 판은 B4 에서 E6 로 17반음 뛰었음), (2) 마지막 음 뒤 남는 박은 조성 음계로 한 칸씩 그 음을 향해 반 박마다 채움 */
+  let lead=[]; { const nxt=pairs(sol).filter(function(x){ return x.on.t>=end-ppq/8 && x.on.d[0]>=36; }).sort(function(x,y){ return x.on.t-y.on.t; })[0];
+    if(nxt){ const tm=nxt.on.d[0], lastM=one[one.length-1].m; let best=null; for(let k=-36;k<=36;k+=12){ const lm=lastM+k; if(lm>=tm) continue; if(Math.max(one.reduce(function(a,x){ return Math.max(a,x.m); },0)+k, lm)>hi0+2) continue; const c=tm-lm; if(best==null||c<best.c) best={k:k,c:c}; } if(best && best.c<=9) sh=best.k;
+      const SC=(key&&key.mi)?[0,2,3,5,7,8,11]:[0,2,4,5,7,9,11], ton=key?key.ton:0, inSc=function(p){ return SC.indexOf(((p-ton)%12+12)%12)>=0; };
+      const lx=one[one.length-1], lEnd=lx.t+Math.min(lx.d, ppq), room=Math.floor((end-lEnd)/(ppq/2)); const dir=(tm>lastM+sh)?1:-1; const steps=[]; let p=lastM+sh+dir; while(dir>0?p<tm:p>tm){ if(inSc(p)) steps.push(p); p+=dir; }
+      lead=(room>0)?steps.slice(Math.max(0,steps.length-room)):[]; if(lead.length) lx.d=Math.min(lx.d, end-lx.t-lead.length*ppq/2); } }
+  one.forEach(function(x,q){ const nx=one[q+1]; const dd=Math.max(30,Math.min(x.d,(nx?nx.t:end)-x.t)-10); note(x.t,x.m+sh,74+18*q/Math.max(1,one.length-1),dd); });
+  lead.forEach(function(m,i){ const t=end-(lead.length-i)*ppq/2; note(t,m,92+4*i,ppq/2-10); }); sol.dirty=true;
   /* ★ 2026-11-24 검증: 피아노처럼 서스테인 페달을 밟은 채면 이끎 가락이 번짐. 그 마디는 페달을 떼고, 마디 끝에서 앞 상태로 되돌림 */
   { const P64=sol.ev.filter(function(e){ return e.s!=null && (e.s&0xF0)===0xB0 && e.d[0]===64; }).sort(function(a,z){ return (a.t-z.t)||(a.o-z.o); });
     if(P64.length){ const before=P64.filter(function(e){ return e.t<=sb; }).pop(); const after=P64.find(function(e){ return e.t>=end; });
@@ -17528,7 +17554,7 @@ window.__soloBreak=function(u8){ try{
   /* 선율 트랙 셈여림: 그 마디 동안 CC11 을 82 → 100 */
   sol.ev=sol.ev.filter(function(e){ return !(e.s!=null && (e.s&0xF0)===0xB0 && e.d[0]===11 && e.t>=sb && e.t<end); }); sol.ev.push({t:sb,o:o9++,s:0xB0|chn,d:[11,82]}); sol.ev.push({t:sb+half,o:o9++,s:0xB0|chn,d:[11,92]}); sol.ev.push({t:end-ppq/4,o:o9++,s:0xB0|chn,d:[11,100]});
   { const nb=enc('* Media: 홀로 브레이크 (한 마디 '+(sol.nm.split('|').slice(-1)[0]||'선율').trim()+' 만, 그다음 터짐)'); C0.ev.push({t:sb,o:o9++,raw:[0xFF,0x06].concat(vlq(nb.length)).concat(nb),meta:0x06,dat:nb}); C0.dirty=true; }
-  window.__SOLO_REPORT={bar:cb, track:sol.nm, notes:one.length, shift:sh};
+  window.__SOLO_REPORT={bar:cb, track:sol.nm, notes:one.length, shift:sh, lead:lead.length};
   const res=head.slice(); let nTr=0;
   chunks.forEach(function(c){ if(c.raw){ for(let q=0;q<c.raw.length;q++) res.push(c.raw[q]); return; } nTr++;
     if(!c.dirty){ for(let q=0;q<c.whole.length;q++) res.push(c.whole[q]); return; }
@@ -20293,7 +20319,7 @@ window.__breathTempo=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.l
   W.forEach(function(w){ const w0=(w.kind==='stop' && !w.drum)?Math.max(0,w.a-Math.round(ppq/2)):w.a; const orgZ=usAt(w.z);
     TM.forEach(function(m){ if(m.e && m.a>=w0 && m.a<w.z) kill.add(m.e); });
     const steps=[]; if(w.kind==='stop'){ const gs=secOf(w.a,w.z); const f=w.drum?Math.max(0.8,gs/(gs+0.2)):Math.max(0.5,Math.min(0.85,gs/(gs+0.45))); if(w0<w.a && !w.drum) steps.push([w0,0.93]);   /* 멈춤에 드럼 필이 치면 살짝만(0.8 배 넘게) 늘려 필이 처지지 않게 */ steps.push([w.a,f]); REP.push(['멈춤',+(w.a/ppq).toFixed(2),+(w.z/ppq).toFixed(2),+(gs).toFixed(2),+(gs/f).toFixed(2)]); }
-    else { const n=Math.max(2,Math.round((w.z-w.a)/ppq)); for(let k=0;k<n;k++) steps.push([w.a+Math.round((w.z-w.a)*k/n), 1-0.22*(k+1)/n]); REP.push(['홀로',+(w.a/ppq).toFixed(2),+(w.z/ppq).toFixed(2),+secOf(w.a,w.z).toFixed(2)]); }
+    else { const n=Math.max(4,Math.round((w.z-w.a)/(ppq/2))); for(let k=0;k<n;k++) steps.push([w.a+Math.round((w.z-w.a)*k/n), (k===n-1)?0.56:1-0.38*Math.pow((k+1)/n,1.3)]);   /* ★ 2026-12-02 형 "속도 늘렸다가 터지면서 다시 원래대로 가는 것 만들었는데 티가 안나": 박마다 0.78 배까지 → 반 박마다 굽어 내려가 0.66 배, 마지막 반 박 0.56 배(늘임표 느낌) */ REP.push(['홀로',+(w.a/ppq).toFixed(2),+(w.z/ppq).toFixed(2),+secOf(w.a,w.z).toFixed(2)]); }
     /* 창 안에 원래 빠르기 바뀜이 있으면 그 자리도 같은 배로 */
     const pts=steps.slice(); TM.forEach(function(m){ if(m.a>w0 && m.a<w.z && !steps.some(function(s){ return s[0]===m.a; })){ let f=1; steps.forEach(function(s){ if(s[0]<=m.a) f=s[1]; }); pts.push([m.a,f]); } }); pts.sort(function(x,y){ return x[0]-y[0]; });
     pts.forEach(function(s,i){ put(s[0], Math.min(0xFFFFFF,Math.round(usAt(s[0])/s[1])), i===0?('* Tempo: 숨 고르기 ('+(w.kind==='stop'?'멈춤':'홀로 브레이크')+' 자리만 느리게, 터지는 첫 박에서 원래 빠르기)'):null); });
@@ -32795,7 +32821,8 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       let o=5e6; pre.forEach(function(n){ pnoT.ev.push({a:n.a,o:o++,st:0x90|pc,d:[n.m,Math.max(1,Math.min(110,Math.round(40+0.72*n.v)))]}); pnoT.ev.push({a:n.z,o:o++,st:0x80|pc,d:[n.m,0]}); moved++; }); pnoT.mod=true; }
     else if(pre.length){ Array.prototype.unshift.apply(post, pre); }
     const msT=function(ms,at){ return Math.max(0, at-tickAt(Math.max(0,secAt(at)-ms/1000))); };
-    const L=post.map(function(n){ return {a:n.a, z:n.z, m:n.m, v:n.v}; }); L.forEach(function(n){ while(n.m<55) n.m+=12; });
+    const L0=post.map(function(n){ return {a:n.a, z:n.z, m:n.m, v:n.v}; }).sort(function(x,y){ return (x.a-y.a)||(y.m-x.m); }); const L=[];   /* ★ 2026-12-02 형 "바이올린 첫음 어택이 쳤다가 떨어졌다 다시 올라오는 느낌": 같은 때 두 음(겹음)이면 레가토 손질이 아래 음을 1틱짜리로 만들어 홑음 악기가 두 번 치듯 들림. 같은 때(1/16박 안)는 가장 높은 음 하나만 */
+    L0.forEach(function(n){ const p=L[L.length-1]; if(p && n.a-p.a<=Math.round(ppq/16)){ if(n.m>p.m) L[L.length-1]=n; return; } L.push(n); }); L.forEach(function(n){ while(n.m<55) n.m+=12; });
     for(let i=0;i<L.length;i++){ const n=L[i], nx=L[i+1]; if(nx && nx.a-n.z<=ppq && nx.a>n.a){ n.z=(nx.m===n.m)?Math.max(n.a+10, nx.a-10):nx.a+24; }
       const cap=tickAt(secAt(n.a)+3.2); if(n.z>cap) n.z=cap; }
     mel.ev=mel.ev.filter(function(e){ if(!e.st) return true; const hi=e.st&0xF0; if(hi===0x80||hi===0x90) return false; if(hi===0xB0 && (e.d[0]===1||e.d[0]===11)) return false; return true; });
@@ -32804,7 +32831,11 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     let ph=[]; const flush=function(){ if(!ph.length) return; const mv=ph.reduce(function(s,n){ return s+n.v; },0)/ph.length; const top=Math.max(70,Math.min(120,Math.round(40+0.75*mv+12)));
         const a0=Math.max(0,ph[0].a-msT(40,ph[0].a)-2), z0=ph[ph.length-1].z, Ln=Math.max(1,z0-a0); const st=Math.max(4,Math.round(ppq/4));
         for(let t=a0;t<=z0;t+=st){ const u=(t-a0)/Ln; const v=(u<0.6)?(top-18)+18*(u/0.6):top-12*((u-0.6)/0.4); mel.ev.push({a:t,o:-6+u,st:0xB0|ch,d:[1,Math.max(30,Math.min(127,Math.round(v)))]}); } ph=[]; };
-    let lastZ=-1e9; L.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush(); mel.mod=true; R.mel={pre:moved, post:L.length, start:S};
+    let lastZ=-1e9; L.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush();
+    /* ★ 2026-12-02 같은 말: 구절 첫 CC1 이 첫 음 2틱 앞에만 있어 콘탁이 앞 값(처음엔 기본값)에서 미끄러져 내려옴. 처음(틱 0)에 첫 구절 값, 구절마다 시작 값을 쉼 동안 0.6박 앞에 미리 */
+    { const C=mel.ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }).sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }); let pre=0;
+      if(C.length){ mel.ev.push({a:0,o:-7.5,st:0xB0|ch,d:[1,C[0].d[1]]}); for(let k=1;k<C.length;k++){ if(C[k].a-C[k-1].a>ppq){ mel.ev.push({a:Math.max(C[k-1].a+1, C[k].a-Math.round(ppq*0.6)),o:-6.5,st:0xB0|ch,d:[1,C[k].d[1]]}); pre++; } } } R.melPre=pre; }
+    mel.mod=true; R.mel={pre:moved, post:L.length, start:S};
   }
   /* 밴드 다른 오케 장르(epic disney saguk): 바이올린 선율 트랙에 패치 길이 없으면(설명서에 한 번 누름이 안 됨) 같은 OE Strings Arco 이름만 붙임(CC 그대로) */
   if(!VIOG && mel && CX.app==='band' && mel.nm.indexOf(' | ')<0){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
@@ -33539,7 +33570,15 @@ window.__soloBreak=function(u8){ try{
     if(ch){ c.ev=c.ev.filter(function(e){ return !e.__k; }); c.dirty=true; } });
   const chn=(sol.ev.find(function(e){ return e.s!=null && (e.s&0xF0)===0x90; })||{s:0x90}).s&15;
   const note=function(t,m,v,d){ sol.ev.push({t:Math.round(t),o:o9++,s:0x90|chn,d:[m,Math.max(1,Math.min(127,Math.round(v)))]}); sol.ev.push({t:Math.round(t+d),o:o9++,s:0x80|chn,d:[m,0]}); };
-  one.forEach(function(x,q){ const nx=one[q+1]; const dd=Math.max(30,Math.min(x.d,(nx?nx.t:end)-x.t)-10); note(x.t,x.m+sh,74+18*q/Math.max(1,one.length-1),dd); }); sol.dirty=true;
+  /* ★ 2026-12-02 형 "터지기 전 브레이크 구간 멜로디가 이상해. 모티브가 되던지 함께 터지는 구간의 음을 향해 가는 느낌이던지 해야": 그 마디 가락은 그대로 두되
+     (1) 옥타브를 터지는 첫 음(그 트랙 다음 음) 바로 아래로 맞춤(애니 1202 판은 B4 에서 E6 로 17반음 뛰었음), (2) 마지막 음 뒤 남는 박은 조성 음계로 한 칸씩 그 음을 향해 반 박마다 채움 */
+  let lead=[]; { const nxt=pairs(sol).filter(function(x){ return x.on.t>=end-ppq/8 && x.on.d[0]>=36; }).sort(function(x,y){ return x.on.t-y.on.t; })[0];
+    if(nxt){ const tm=nxt.on.d[0], lastM=one[one.length-1].m; let best=null; for(let k=-36;k<=36;k+=12){ const lm=lastM+k; if(lm>=tm) continue; if(Math.max(one.reduce(function(a,x){ return Math.max(a,x.m); },0)+k, lm)>hi0+2) continue; const c=tm-lm; if(best==null||c<best.c) best={k:k,c:c}; } if(best && best.c<=9) sh=best.k;
+      const SC=(key&&key.mi)?[0,2,3,5,7,8,11]:[0,2,4,5,7,9,11], ton=key?key.ton:0, inSc=function(p){ return SC.indexOf(((p-ton)%12+12)%12)>=0; };
+      const lx=one[one.length-1], lEnd=lx.t+Math.min(lx.d, ppq), room=Math.floor((end-lEnd)/(ppq/2)); const dir=(tm>lastM+sh)?1:-1; const steps=[]; let p=lastM+sh+dir; while(dir>0?p<tm:p>tm){ if(inSc(p)) steps.push(p); p+=dir; }
+      lead=(room>0)?steps.slice(Math.max(0,steps.length-room)):[]; if(lead.length) lx.d=Math.min(lx.d, end-lx.t-lead.length*ppq/2); } }
+  one.forEach(function(x,q){ const nx=one[q+1]; const dd=Math.max(30,Math.min(x.d,(nx?nx.t:end)-x.t)-10); note(x.t,x.m+sh,74+18*q/Math.max(1,one.length-1),dd); });
+  lead.forEach(function(m,i){ const t=end-(lead.length-i)*ppq/2; note(t,m,92+4*i,ppq/2-10); }); sol.dirty=true;
   /* ★ 2026-11-24 검증: 피아노처럼 서스테인 페달을 밟은 채면 이끎 가락이 번짐. 그 마디는 페달을 떼고, 마디 끝에서 앞 상태로 되돌림 */
   { const P64=sol.ev.filter(function(e){ return e.s!=null && (e.s&0xF0)===0xB0 && e.d[0]===64; }).sort(function(a,z){ return (a.t-z.t)||(a.o-z.o); });
     if(P64.length){ const before=P64.filter(function(e){ return e.t<=sb; }).pop(); const after=P64.find(function(e){ return e.t>=end; });
@@ -33548,7 +33587,7 @@ window.__soloBreak=function(u8){ try{
   /* 선율 트랙 셈여림: 그 마디 동안 CC11 을 82 → 100 */
   sol.ev=sol.ev.filter(function(e){ return !(e.s!=null && (e.s&0xF0)===0xB0 && e.d[0]===11 && e.t>=sb && e.t<end); }); sol.ev.push({t:sb,o:o9++,s:0xB0|chn,d:[11,82]}); sol.ev.push({t:sb+half,o:o9++,s:0xB0|chn,d:[11,92]}); sol.ev.push({t:end-ppq/4,o:o9++,s:0xB0|chn,d:[11,100]});
   { const nb=enc('* Media: 홀로 브레이크 (한 마디 '+(sol.nm.split('|').slice(-1)[0]||'선율').trim()+' 만, 그다음 터짐)'); C0.ev.push({t:sb,o:o9++,raw:[0xFF,0x06].concat(vlq(nb.length)).concat(nb),meta:0x06,dat:nb}); C0.dirty=true; }
-  window.__SOLO_REPORT={bar:cb, track:sol.nm, notes:one.length, shift:sh};
+  window.__SOLO_REPORT={bar:cb, track:sol.nm, notes:one.length, shift:sh, lead:lead.length};
   const res=head.slice(); let nTr=0;
   chunks.forEach(function(c){ if(c.raw){ for(let q=0;q<c.raw.length;q++) res.push(c.raw[q]); return; } nTr++;
     if(!c.dirty){ for(let q=0;q<c.whole.length;q++) res.push(c.whole[q]); return; }
@@ -36313,7 +36352,7 @@ window.__breathTempo=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.l
   W.forEach(function(w){ const w0=(w.kind==='stop' && !w.drum)?Math.max(0,w.a-Math.round(ppq/2)):w.a; const orgZ=usAt(w.z);
     TM.forEach(function(m){ if(m.e && m.a>=w0 && m.a<w.z) kill.add(m.e); });
     const steps=[]; if(w.kind==='stop'){ const gs=secOf(w.a,w.z); const f=w.drum?Math.max(0.8,gs/(gs+0.2)):Math.max(0.5,Math.min(0.85,gs/(gs+0.45))); if(w0<w.a && !w.drum) steps.push([w0,0.93]);   /* 멈춤에 드럼 필이 치면 살짝만(0.8 배 넘게) 늘려 필이 처지지 않게 */ steps.push([w.a,f]); REP.push(['멈춤',+(w.a/ppq).toFixed(2),+(w.z/ppq).toFixed(2),+(gs).toFixed(2),+(gs/f).toFixed(2)]); }
-    else { const n=Math.max(2,Math.round((w.z-w.a)/ppq)); for(let k=0;k<n;k++) steps.push([w.a+Math.round((w.z-w.a)*k/n), 1-0.22*(k+1)/n]); REP.push(['홀로',+(w.a/ppq).toFixed(2),+(w.z/ppq).toFixed(2),+secOf(w.a,w.z).toFixed(2)]); }
+    else { const n=Math.max(4,Math.round((w.z-w.a)/(ppq/2))); for(let k=0;k<n;k++) steps.push([w.a+Math.round((w.z-w.a)*k/n), (k===n-1)?0.56:1-0.38*Math.pow((k+1)/n,1.3)]);   /* ★ 2026-12-02 형 "속도 늘렸다가 터지면서 다시 원래대로 가는 것 만들었는데 티가 안나": 박마다 0.78 배까지 → 반 박마다 굽어 내려가 0.66 배, 마지막 반 박 0.56 배(늘임표 느낌) */ REP.push(['홀로',+(w.a/ppq).toFixed(2),+(w.z/ppq).toFixed(2),+secOf(w.a,w.z).toFixed(2)]); }
     /* 창 안에 원래 빠르기 바뀜이 있으면 그 자리도 같은 배로 */
     const pts=steps.slice(); TM.forEach(function(m){ if(m.a>w0 && m.a<w.z && !steps.some(function(s){ return s[0]===m.a; })){ let f=1; steps.forEach(function(s){ if(s[0]<=m.a) f=s[1]; }); pts.push([m.a,f]); } }); pts.sort(function(x,y){ return x[0]-y[0]; });
     pts.forEach(function(s,i){ put(s[0], Math.min(0xFFFFFF,Math.round(usAt(s[0])/s[1])), i===0?('* Tempo: 숨 고르기 ('+(w.kind==='stop'?'멈춤':'홀로 브레이크')+' 자리만 느리게, 터지는 첫 박에서 원래 빠르기)'):null); });
@@ -64505,7 +64544,8 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       let o=5e6; pre.forEach(function(n){ pnoT.ev.push({a:n.a,o:o++,st:0x90|pc,d:[n.m,Math.max(1,Math.min(110,Math.round(40+0.72*n.v)))]}); pnoT.ev.push({a:n.z,o:o++,st:0x80|pc,d:[n.m,0]}); moved++; }); pnoT.mod=true; }
     else if(pre.length){ Array.prototype.unshift.apply(post, pre); }
     const msT=function(ms,at){ return Math.max(0, at-tickAt(Math.max(0,secAt(at)-ms/1000))); };
-    const L=post.map(function(n){ return {a:n.a, z:n.z, m:n.m, v:n.v}; }); L.forEach(function(n){ while(n.m<55) n.m+=12; });
+    const L0=post.map(function(n){ return {a:n.a, z:n.z, m:n.m, v:n.v}; }).sort(function(x,y){ return (x.a-y.a)||(y.m-x.m); }); const L=[];   /* ★ 2026-12-02 형 "바이올린 첫음 어택이 쳤다가 떨어졌다 다시 올라오는 느낌": 같은 때 두 음(겹음)이면 레가토 손질이 아래 음을 1틱짜리로 만들어 홑음 악기가 두 번 치듯 들림. 같은 때(1/16박 안)는 가장 높은 음 하나만 */
+    L0.forEach(function(n){ const p=L[L.length-1]; if(p && n.a-p.a<=Math.round(ppq/16)){ if(n.m>p.m) L[L.length-1]=n; return; } L.push(n); }); L.forEach(function(n){ while(n.m<55) n.m+=12; });
     for(let i=0;i<L.length;i++){ const n=L[i], nx=L[i+1]; if(nx && nx.a-n.z<=ppq && nx.a>n.a){ n.z=(nx.m===n.m)?Math.max(n.a+10, nx.a-10):nx.a+24; }
       const cap=tickAt(secAt(n.a)+3.2); if(n.z>cap) n.z=cap; }
     mel.ev=mel.ev.filter(function(e){ if(!e.st) return true; const hi=e.st&0xF0; if(hi===0x80||hi===0x90) return false; if(hi===0xB0 && (e.d[0]===1||e.d[0]===11)) return false; return true; });
@@ -64514,7 +64554,11 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     let ph=[]; const flush=function(){ if(!ph.length) return; const mv=ph.reduce(function(s,n){ return s+n.v; },0)/ph.length; const top=Math.max(70,Math.min(120,Math.round(40+0.75*mv+12)));
         const a0=Math.max(0,ph[0].a-msT(40,ph[0].a)-2), z0=ph[ph.length-1].z, Ln=Math.max(1,z0-a0); const st=Math.max(4,Math.round(ppq/4));
         for(let t=a0;t<=z0;t+=st){ const u=(t-a0)/Ln; const v=(u<0.6)?(top-18)+18*(u/0.6):top-12*((u-0.6)/0.4); mel.ev.push({a:t,o:-6+u,st:0xB0|ch,d:[1,Math.max(30,Math.min(127,Math.round(v)))]}); } ph=[]; };
-    let lastZ=-1e9; L.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush(); mel.mod=true; R.mel={pre:moved, post:L.length, start:S};
+    let lastZ=-1e9; L.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush();
+    /* ★ 2026-12-02 같은 말: 구절 첫 CC1 이 첫 음 2틱 앞에만 있어 콘탁이 앞 값(처음엔 기본값)에서 미끄러져 내려옴. 처음(틱 0)에 첫 구절 값, 구절마다 시작 값을 쉼 동안 0.6박 앞에 미리 */
+    { const C=mel.ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }).sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }); let pre=0;
+      if(C.length){ mel.ev.push({a:0,o:-7.5,st:0xB0|ch,d:[1,C[0].d[1]]}); for(let k=1;k<C.length;k++){ if(C[k].a-C[k-1].a>ppq){ mel.ev.push({a:Math.max(C[k-1].a+1, C[k].a-Math.round(ppq*0.6)),o:-6.5,st:0xB0|ch,d:[1,C[k].d[1]]}); pre++; } } } R.melPre=pre; }
+    mel.mod=true; R.mel={pre:moved, post:L.length, start:S};
   }
   /* 밴드 다른 오케 장르(epic disney saguk): 바이올린 선율 트랙에 패치 길이 없으면(설명서에 한 번 누름이 안 됨) 같은 OE Strings Arco 이름만 붙임(CC 그대로) */
   if(!VIOG && mel && CX.app==='band' && mel.nm.indexOf(' | ')<0){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
@@ -65249,7 +65293,15 @@ window.__soloBreak=function(u8){ try{
     if(ch){ c.ev=c.ev.filter(function(e){ return !e.__k; }); c.dirty=true; } });
   const chn=(sol.ev.find(function(e){ return e.s!=null && (e.s&0xF0)===0x90; })||{s:0x90}).s&15;
   const note=function(t,m,v,d){ sol.ev.push({t:Math.round(t),o:o9++,s:0x90|chn,d:[m,Math.max(1,Math.min(127,Math.round(v)))]}); sol.ev.push({t:Math.round(t+d),o:o9++,s:0x80|chn,d:[m,0]}); };
-  one.forEach(function(x,q){ const nx=one[q+1]; const dd=Math.max(30,Math.min(x.d,(nx?nx.t:end)-x.t)-10); note(x.t,x.m+sh,74+18*q/Math.max(1,one.length-1),dd); }); sol.dirty=true;
+  /* ★ 2026-12-02 형 "터지기 전 브레이크 구간 멜로디가 이상해. 모티브가 되던지 함께 터지는 구간의 음을 향해 가는 느낌이던지 해야": 그 마디 가락은 그대로 두되
+     (1) 옥타브를 터지는 첫 음(그 트랙 다음 음) 바로 아래로 맞춤(애니 1202 판은 B4 에서 E6 로 17반음 뛰었음), (2) 마지막 음 뒤 남는 박은 조성 음계로 한 칸씩 그 음을 향해 반 박마다 채움 */
+  let lead=[]; { const nxt=pairs(sol).filter(function(x){ return x.on.t>=end-ppq/8 && x.on.d[0]>=36; }).sort(function(x,y){ return x.on.t-y.on.t; })[0];
+    if(nxt){ const tm=nxt.on.d[0], lastM=one[one.length-1].m; let best=null; for(let k=-36;k<=36;k+=12){ const lm=lastM+k; if(lm>=tm) continue; if(Math.max(one.reduce(function(a,x){ return Math.max(a,x.m); },0)+k, lm)>hi0+2) continue; const c=tm-lm; if(best==null||c<best.c) best={k:k,c:c}; } if(best && best.c<=9) sh=best.k;
+      const SC=(key&&key.mi)?[0,2,3,5,7,8,11]:[0,2,4,5,7,9,11], ton=key?key.ton:0, inSc=function(p){ return SC.indexOf(((p-ton)%12+12)%12)>=0; };
+      const lx=one[one.length-1], lEnd=lx.t+Math.min(lx.d, ppq), room=Math.floor((end-lEnd)/(ppq/2)); const dir=(tm>lastM+sh)?1:-1; const steps=[]; let p=lastM+sh+dir; while(dir>0?p<tm:p>tm){ if(inSc(p)) steps.push(p); p+=dir; }
+      lead=(room>0)?steps.slice(Math.max(0,steps.length-room)):[]; if(lead.length) lx.d=Math.min(lx.d, end-lx.t-lead.length*ppq/2); } }
+  one.forEach(function(x,q){ const nx=one[q+1]; const dd=Math.max(30,Math.min(x.d,(nx?nx.t:end)-x.t)-10); note(x.t,x.m+sh,74+18*q/Math.max(1,one.length-1),dd); });
+  lead.forEach(function(m,i){ const t=end-(lead.length-i)*ppq/2; note(t,m,92+4*i,ppq/2-10); }); sol.dirty=true;
   /* ★ 2026-11-24 검증: 피아노처럼 서스테인 페달을 밟은 채면 이끎 가락이 번짐. 그 마디는 페달을 떼고, 마디 끝에서 앞 상태로 되돌림 */
   { const P64=sol.ev.filter(function(e){ return e.s!=null && (e.s&0xF0)===0xB0 && e.d[0]===64; }).sort(function(a,z){ return (a.t-z.t)||(a.o-z.o); });
     if(P64.length){ const before=P64.filter(function(e){ return e.t<=sb; }).pop(); const after=P64.find(function(e){ return e.t>=end; });
@@ -65258,7 +65310,7 @@ window.__soloBreak=function(u8){ try{
   /* 선율 트랙 셈여림: 그 마디 동안 CC11 을 82 → 100 */
   sol.ev=sol.ev.filter(function(e){ return !(e.s!=null && (e.s&0xF0)===0xB0 && e.d[0]===11 && e.t>=sb && e.t<end); }); sol.ev.push({t:sb,o:o9++,s:0xB0|chn,d:[11,82]}); sol.ev.push({t:sb+half,o:o9++,s:0xB0|chn,d:[11,92]}); sol.ev.push({t:end-ppq/4,o:o9++,s:0xB0|chn,d:[11,100]});
   { const nb=enc('* Media: 홀로 브레이크 (한 마디 '+(sol.nm.split('|').slice(-1)[0]||'선율').trim()+' 만, 그다음 터짐)'); C0.ev.push({t:sb,o:o9++,raw:[0xFF,0x06].concat(vlq(nb.length)).concat(nb),meta:0x06,dat:nb}); C0.dirty=true; }
-  window.__SOLO_REPORT={bar:cb, track:sol.nm, notes:one.length, shift:sh};
+  window.__SOLO_REPORT={bar:cb, track:sol.nm, notes:one.length, shift:sh, lead:lead.length};
   const res=head.slice(); let nTr=0;
   chunks.forEach(function(c){ if(c.raw){ for(let q=0;q<c.raw.length;q++) res.push(c.raw[q]); return; } nTr++;
     if(!c.dirty){ for(let q=0;q<c.whole.length;q++) res.push(c.whole[q]); return; }
@@ -68023,7 +68075,7 @@ window.__breathTempo=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.l
   W.forEach(function(w){ const w0=(w.kind==='stop' && !w.drum)?Math.max(0,w.a-Math.round(ppq/2)):w.a; const orgZ=usAt(w.z);
     TM.forEach(function(m){ if(m.e && m.a>=w0 && m.a<w.z) kill.add(m.e); });
     const steps=[]; if(w.kind==='stop'){ const gs=secOf(w.a,w.z); const f=w.drum?Math.max(0.8,gs/(gs+0.2)):Math.max(0.5,Math.min(0.85,gs/(gs+0.45))); if(w0<w.a && !w.drum) steps.push([w0,0.93]);   /* 멈춤에 드럼 필이 치면 살짝만(0.8 배 넘게) 늘려 필이 처지지 않게 */ steps.push([w.a,f]); REP.push(['멈춤',+(w.a/ppq).toFixed(2),+(w.z/ppq).toFixed(2),+(gs).toFixed(2),+(gs/f).toFixed(2)]); }
-    else { const n=Math.max(2,Math.round((w.z-w.a)/ppq)); for(let k=0;k<n;k++) steps.push([w.a+Math.round((w.z-w.a)*k/n), 1-0.22*(k+1)/n]); REP.push(['홀로',+(w.a/ppq).toFixed(2),+(w.z/ppq).toFixed(2),+secOf(w.a,w.z).toFixed(2)]); }
+    else { const n=Math.max(4,Math.round((w.z-w.a)/(ppq/2))); for(let k=0;k<n;k++) steps.push([w.a+Math.round((w.z-w.a)*k/n), (k===n-1)?0.56:1-0.38*Math.pow((k+1)/n,1.3)]);   /* ★ 2026-12-02 형 "속도 늘렸다가 터지면서 다시 원래대로 가는 것 만들었는데 티가 안나": 박마다 0.78 배까지 → 반 박마다 굽어 내려가 0.66 배, 마지막 반 박 0.56 배(늘임표 느낌) */ REP.push(['홀로',+(w.a/ppq).toFixed(2),+(w.z/ppq).toFixed(2),+secOf(w.a,w.z).toFixed(2)]); }
     /* 창 안에 원래 빠르기 바뀜이 있으면 그 자리도 같은 배로 */
     const pts=steps.slice(); TM.forEach(function(m){ if(m.a>w0 && m.a<w.z && !steps.some(function(s){ return s[0]===m.a; })){ let f=1; steps.forEach(function(s){ if(s[0]<=m.a) f=s[1]; }); pts.push([m.a,f]); } }); pts.sort(function(x,y){ return x[0]-y[0]; });
     pts.forEach(function(s,i){ put(s[0], Math.min(0xFFFFFF,Math.round(usAt(s[0])/s[1])), i===0?('* Tempo: 숨 고르기 ('+(w.kind==='stop'?'멈춤':'홀로 브레이크')+' 자리만 느리게, 터지는 첫 박에서 원래 빠르기)'):null); });
@@ -99305,7 +99357,8 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       let o=5e6; pre.forEach(function(n){ pnoT.ev.push({a:n.a,o:o++,st:0x90|pc,d:[n.m,Math.max(1,Math.min(110,Math.round(40+0.72*n.v)))]}); pnoT.ev.push({a:n.z,o:o++,st:0x80|pc,d:[n.m,0]}); moved++; }); pnoT.mod=true; }
     else if(pre.length){ Array.prototype.unshift.apply(post, pre); }
     const msT=function(ms,at){ return Math.max(0, at-tickAt(Math.max(0,secAt(at)-ms/1000))); };
-    const L=post.map(function(n){ return {a:n.a, z:n.z, m:n.m, v:n.v}; }); L.forEach(function(n){ while(n.m<55) n.m+=12; });
+    const L0=post.map(function(n){ return {a:n.a, z:n.z, m:n.m, v:n.v}; }).sort(function(x,y){ return (x.a-y.a)||(y.m-x.m); }); const L=[];   /* ★ 2026-12-02 형 "바이올린 첫음 어택이 쳤다가 떨어졌다 다시 올라오는 느낌": 같은 때 두 음(겹음)이면 레가토 손질이 아래 음을 1틱짜리로 만들어 홑음 악기가 두 번 치듯 들림. 같은 때(1/16박 안)는 가장 높은 음 하나만 */
+    L0.forEach(function(n){ const p=L[L.length-1]; if(p && n.a-p.a<=Math.round(ppq/16)){ if(n.m>p.m) L[L.length-1]=n; return; } L.push(n); }); L.forEach(function(n){ while(n.m<55) n.m+=12; });
     for(let i=0;i<L.length;i++){ const n=L[i], nx=L[i+1]; if(nx && nx.a-n.z<=ppq && nx.a>n.a){ n.z=(nx.m===n.m)?Math.max(n.a+10, nx.a-10):nx.a+24; }
       const cap=tickAt(secAt(n.a)+3.2); if(n.z>cap) n.z=cap; }
     mel.ev=mel.ev.filter(function(e){ if(!e.st) return true; const hi=e.st&0xF0; if(hi===0x80||hi===0x90) return false; if(hi===0xB0 && (e.d[0]===1||e.d[0]===11)) return false; return true; });
@@ -99314,7 +99367,11 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     let ph=[]; const flush=function(){ if(!ph.length) return; const mv=ph.reduce(function(s,n){ return s+n.v; },0)/ph.length; const top=Math.max(70,Math.min(120,Math.round(40+0.75*mv+12)));
         const a0=Math.max(0,ph[0].a-msT(40,ph[0].a)-2), z0=ph[ph.length-1].z, Ln=Math.max(1,z0-a0); const st=Math.max(4,Math.round(ppq/4));
         for(let t=a0;t<=z0;t+=st){ const u=(t-a0)/Ln; const v=(u<0.6)?(top-18)+18*(u/0.6):top-12*((u-0.6)/0.4); mel.ev.push({a:t,o:-6+u,st:0xB0|ch,d:[1,Math.max(30,Math.min(127,Math.round(v)))]}); } ph=[]; };
-    let lastZ=-1e9; L.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush(); mel.mod=true; R.mel={pre:moved, post:L.length, start:S};
+    let lastZ=-1e9; L.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush();
+    /* ★ 2026-12-02 같은 말: 구절 첫 CC1 이 첫 음 2틱 앞에만 있어 콘탁이 앞 값(처음엔 기본값)에서 미끄러져 내려옴. 처음(틱 0)에 첫 구절 값, 구절마다 시작 값을 쉼 동안 0.6박 앞에 미리 */
+    { const C=mel.ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }).sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }); let pre=0;
+      if(C.length){ mel.ev.push({a:0,o:-7.5,st:0xB0|ch,d:[1,C[0].d[1]]}); for(let k=1;k<C.length;k++){ if(C[k].a-C[k-1].a>ppq){ mel.ev.push({a:Math.max(C[k-1].a+1, C[k].a-Math.round(ppq*0.6)),o:-6.5,st:0xB0|ch,d:[1,C[k].d[1]]}); pre++; } } } R.melPre=pre; }
+    mel.mod=true; R.mel={pre:moved, post:L.length, start:S};
   }
   /* 밴드 다른 오케 장르(epic disney saguk): 바이올린 선율 트랙에 패치 길이 없으면(설명서에 한 번 누름이 안 됨) 같은 OE Strings Arco 이름만 붙임(CC 그대로) */
   if(!VIOG && mel && CX.app==='band' && mel.nm.indexOf(' | ')<0){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
@@ -100049,7 +100106,15 @@ window.__soloBreak=function(u8){ try{
     if(ch){ c.ev=c.ev.filter(function(e){ return !e.__k; }); c.dirty=true; } });
   const chn=(sol.ev.find(function(e){ return e.s!=null && (e.s&0xF0)===0x90; })||{s:0x90}).s&15;
   const note=function(t,m,v,d){ sol.ev.push({t:Math.round(t),o:o9++,s:0x90|chn,d:[m,Math.max(1,Math.min(127,Math.round(v)))]}); sol.ev.push({t:Math.round(t+d),o:o9++,s:0x80|chn,d:[m,0]}); };
-  one.forEach(function(x,q){ const nx=one[q+1]; const dd=Math.max(30,Math.min(x.d,(nx?nx.t:end)-x.t)-10); note(x.t,x.m+sh,74+18*q/Math.max(1,one.length-1),dd); }); sol.dirty=true;
+  /* ★ 2026-12-02 형 "터지기 전 브레이크 구간 멜로디가 이상해. 모티브가 되던지 함께 터지는 구간의 음을 향해 가는 느낌이던지 해야": 그 마디 가락은 그대로 두되
+     (1) 옥타브를 터지는 첫 음(그 트랙 다음 음) 바로 아래로 맞춤(애니 1202 판은 B4 에서 E6 로 17반음 뛰었음), (2) 마지막 음 뒤 남는 박은 조성 음계로 한 칸씩 그 음을 향해 반 박마다 채움 */
+  let lead=[]; { const nxt=pairs(sol).filter(function(x){ return x.on.t>=end-ppq/8 && x.on.d[0]>=36; }).sort(function(x,y){ return x.on.t-y.on.t; })[0];
+    if(nxt){ const tm=nxt.on.d[0], lastM=one[one.length-1].m; let best=null; for(let k=-36;k<=36;k+=12){ const lm=lastM+k; if(lm>=tm) continue; if(Math.max(one.reduce(function(a,x){ return Math.max(a,x.m); },0)+k, lm)>hi0+2) continue; const c=tm-lm; if(best==null||c<best.c) best={k:k,c:c}; } if(best && best.c<=9) sh=best.k;
+      const SC=(key&&key.mi)?[0,2,3,5,7,8,11]:[0,2,4,5,7,9,11], ton=key?key.ton:0, inSc=function(p){ return SC.indexOf(((p-ton)%12+12)%12)>=0; };
+      const lx=one[one.length-1], lEnd=lx.t+Math.min(lx.d, ppq), room=Math.floor((end-lEnd)/(ppq/2)); const dir=(tm>lastM+sh)?1:-1; const steps=[]; let p=lastM+sh+dir; while(dir>0?p<tm:p>tm){ if(inSc(p)) steps.push(p); p+=dir; }
+      lead=(room>0)?steps.slice(Math.max(0,steps.length-room)):[]; if(lead.length) lx.d=Math.min(lx.d, end-lx.t-lead.length*ppq/2); } }
+  one.forEach(function(x,q){ const nx=one[q+1]; const dd=Math.max(30,Math.min(x.d,(nx?nx.t:end)-x.t)-10); note(x.t,x.m+sh,74+18*q/Math.max(1,one.length-1),dd); });
+  lead.forEach(function(m,i){ const t=end-(lead.length-i)*ppq/2; note(t,m,92+4*i,ppq/2-10); }); sol.dirty=true;
   /* ★ 2026-11-24 검증: 피아노처럼 서스테인 페달을 밟은 채면 이끎 가락이 번짐. 그 마디는 페달을 떼고, 마디 끝에서 앞 상태로 되돌림 */
   { const P64=sol.ev.filter(function(e){ return e.s!=null && (e.s&0xF0)===0xB0 && e.d[0]===64; }).sort(function(a,z){ return (a.t-z.t)||(a.o-z.o); });
     if(P64.length){ const before=P64.filter(function(e){ return e.t<=sb; }).pop(); const after=P64.find(function(e){ return e.t>=end; });
@@ -100058,7 +100123,7 @@ window.__soloBreak=function(u8){ try{
   /* 선율 트랙 셈여림: 그 마디 동안 CC11 을 82 → 100 */
   sol.ev=sol.ev.filter(function(e){ return !(e.s!=null && (e.s&0xF0)===0xB0 && e.d[0]===11 && e.t>=sb && e.t<end); }); sol.ev.push({t:sb,o:o9++,s:0xB0|chn,d:[11,82]}); sol.ev.push({t:sb+half,o:o9++,s:0xB0|chn,d:[11,92]}); sol.ev.push({t:end-ppq/4,o:o9++,s:0xB0|chn,d:[11,100]});
   { const nb=enc('* Media: 홀로 브레이크 (한 마디 '+(sol.nm.split('|').slice(-1)[0]||'선율').trim()+' 만, 그다음 터짐)'); C0.ev.push({t:sb,o:o9++,raw:[0xFF,0x06].concat(vlq(nb.length)).concat(nb),meta:0x06,dat:nb}); C0.dirty=true; }
-  window.__SOLO_REPORT={bar:cb, track:sol.nm, notes:one.length, shift:sh};
+  window.__SOLO_REPORT={bar:cb, track:sol.nm, notes:one.length, shift:sh, lead:lead.length};
   const res=head.slice(); let nTr=0;
   chunks.forEach(function(c){ if(c.raw){ for(let q=0;q<c.raw.length;q++) res.push(c.raw[q]); return; } nTr++;
     if(!c.dirty){ for(let q=0;q<c.whole.length;q++) res.push(c.whole[q]); return; }
@@ -102823,7 +102888,7 @@ window.__breathTempo=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.l
   W.forEach(function(w){ const w0=(w.kind==='stop' && !w.drum)?Math.max(0,w.a-Math.round(ppq/2)):w.a; const orgZ=usAt(w.z);
     TM.forEach(function(m){ if(m.e && m.a>=w0 && m.a<w.z) kill.add(m.e); });
     const steps=[]; if(w.kind==='stop'){ const gs=secOf(w.a,w.z); const f=w.drum?Math.max(0.8,gs/(gs+0.2)):Math.max(0.5,Math.min(0.85,gs/(gs+0.45))); if(w0<w.a && !w.drum) steps.push([w0,0.93]);   /* 멈춤에 드럼 필이 치면 살짝만(0.8 배 넘게) 늘려 필이 처지지 않게 */ steps.push([w.a,f]); REP.push(['멈춤',+(w.a/ppq).toFixed(2),+(w.z/ppq).toFixed(2),+(gs).toFixed(2),+(gs/f).toFixed(2)]); }
-    else { const n=Math.max(2,Math.round((w.z-w.a)/ppq)); for(let k=0;k<n;k++) steps.push([w.a+Math.round((w.z-w.a)*k/n), 1-0.22*(k+1)/n]); REP.push(['홀로',+(w.a/ppq).toFixed(2),+(w.z/ppq).toFixed(2),+secOf(w.a,w.z).toFixed(2)]); }
+    else { const n=Math.max(4,Math.round((w.z-w.a)/(ppq/2))); for(let k=0;k<n;k++) steps.push([w.a+Math.round((w.z-w.a)*k/n), (k===n-1)?0.56:1-0.38*Math.pow((k+1)/n,1.3)]);   /* ★ 2026-12-02 형 "속도 늘렸다가 터지면서 다시 원래대로 가는 것 만들었는데 티가 안나": 박마다 0.78 배까지 → 반 박마다 굽어 내려가 0.66 배, 마지막 반 박 0.56 배(늘임표 느낌) */ REP.push(['홀로',+(w.a/ppq).toFixed(2),+(w.z/ppq).toFixed(2),+secOf(w.a,w.z).toFixed(2)]); }
     /* 창 안에 원래 빠르기 바뀜이 있으면 그 자리도 같은 배로 */
     const pts=steps.slice(); TM.forEach(function(m){ if(m.a>w0 && m.a<w.z && !steps.some(function(s){ return s[0]===m.a; })){ let f=1; steps.forEach(function(s){ if(s[0]<=m.a) f=s[1]; }); pts.push([m.a,f]); } }); pts.sort(function(x,y){ return x[0]-y[0]; });
     pts.forEach(function(s,i){ put(s[0], Math.min(0xFFFFFF,Math.round(usAt(s[0])/s[1])), i===0?('* Tempo: 숨 고르기 ('+(w.kind==='stop'?'멈춤':'홀로 브레이크')+' 자리만 느리게, 터지는 첫 박에서 원래 빠르기)'):null); });
@@ -113839,7 +113904,8 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       let o=5e6; pre.forEach(function(n){ pnoT.ev.push({a:n.a,o:o++,st:0x90|pc,d:[n.m,Math.max(1,Math.min(110,Math.round(40+0.72*n.v)))]}); pnoT.ev.push({a:n.z,o:o++,st:0x80|pc,d:[n.m,0]}); moved++; }); pnoT.mod=true; }
     else if(pre.length){ Array.prototype.unshift.apply(post, pre); }
     const msT=function(ms,at){ return Math.max(0, at-tickAt(Math.max(0,secAt(at)-ms/1000))); };
-    const L=post.map(function(n){ return {a:n.a, z:n.z, m:n.m, v:n.v}; }); L.forEach(function(n){ while(n.m<55) n.m+=12; });
+    const L0=post.map(function(n){ return {a:n.a, z:n.z, m:n.m, v:n.v}; }).sort(function(x,y){ return (x.a-y.a)||(y.m-x.m); }); const L=[];   /* ★ 2026-12-02 형 "바이올린 첫음 어택이 쳤다가 떨어졌다 다시 올라오는 느낌": 같은 때 두 음(겹음)이면 레가토 손질이 아래 음을 1틱짜리로 만들어 홑음 악기가 두 번 치듯 들림. 같은 때(1/16박 안)는 가장 높은 음 하나만 */
+    L0.forEach(function(n){ const p=L[L.length-1]; if(p && n.a-p.a<=Math.round(ppq/16)){ if(n.m>p.m) L[L.length-1]=n; return; } L.push(n); }); L.forEach(function(n){ while(n.m<55) n.m+=12; });
     for(let i=0;i<L.length;i++){ const n=L[i], nx=L[i+1]; if(nx && nx.a-n.z<=ppq && nx.a>n.a){ n.z=(nx.m===n.m)?Math.max(n.a+10, nx.a-10):nx.a+24; }
       const cap=tickAt(secAt(n.a)+3.2); if(n.z>cap) n.z=cap; }
     mel.ev=mel.ev.filter(function(e){ if(!e.st) return true; const hi=e.st&0xF0; if(hi===0x80||hi===0x90) return false; if(hi===0xB0 && (e.d[0]===1||e.d[0]===11)) return false; return true; });
@@ -113848,7 +113914,11 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     let ph=[]; const flush=function(){ if(!ph.length) return; const mv=ph.reduce(function(s,n){ return s+n.v; },0)/ph.length; const top=Math.max(70,Math.min(120,Math.round(40+0.75*mv+12)));
         const a0=Math.max(0,ph[0].a-msT(40,ph[0].a)-2), z0=ph[ph.length-1].z, Ln=Math.max(1,z0-a0); const st=Math.max(4,Math.round(ppq/4));
         for(let t=a0;t<=z0;t+=st){ const u=(t-a0)/Ln; const v=(u<0.6)?(top-18)+18*(u/0.6):top-12*((u-0.6)/0.4); mel.ev.push({a:t,o:-6+u,st:0xB0|ch,d:[1,Math.max(30,Math.min(127,Math.round(v)))]}); } ph=[]; };
-    let lastZ=-1e9; L.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush(); mel.mod=true; R.mel={pre:moved, post:L.length, start:S};
+    let lastZ=-1e9; L.forEach(function(n){ if(n.a-lastZ>ppq && ph.length) flush(); ph.push(n); lastZ=Math.max(lastZ,n.z); }); flush();
+    /* ★ 2026-12-02 같은 말: 구절 첫 CC1 이 첫 음 2틱 앞에만 있어 콘탁이 앞 값(처음엔 기본값)에서 미끄러져 내려옴. 처음(틱 0)에 첫 구절 값, 구절마다 시작 값을 쉼 동안 0.6박 앞에 미리 */
+    { const C=mel.ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }).sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }); let pre=0;
+      if(C.length){ mel.ev.push({a:0,o:-7.5,st:0xB0|ch,d:[1,C[0].d[1]]}); for(let k=1;k<C.length;k++){ if(C[k].a-C[k-1].a>ppq){ mel.ev.push({a:Math.max(C[k-1].a+1, C[k].a-Math.round(ppq*0.6)),o:-6.5,st:0xB0|ch,d:[1,C[k].d[1]]}); pre++; } } } R.melPre=pre; }
+    mel.mod=true; R.mel={pre:moved, post:L.length, start:S};
   }
   /* 밴드 다른 오케 장르(epic disney saguk): 바이올린 선율 트랙에 패치 길이 없으면(설명서에 한 번 누름이 안 됨) 같은 OE Strings Arco 이름만 붙임(CC 그대로) */
   if(!VIOG && mel && CX.app==='band' && mel.nm.indexOf(' | ')<0){ const tag=(/^\s*(\[[^\]]*\])/.exec(mel.nm)||[])[1]||''; const g=/\[Gain [^\]]*\]/.test(mel.nm)?gainOf(mel):-3;
