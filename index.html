@@ -5508,6 +5508,32 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       if(drop.length) kill(pno, function(n){ return drop.indexOf(n.on)>=0; }); R.pnoLow=[up, drop.length]; }
     /* 바이올린 선율 CC1 */
     if(mel && /Violin|바이올린/.test(mel.nm)){ let k=0; mel.ev.forEach(function(e){ if(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1){ e.d[1]=Math.max(20,Math.min(100,e.d[1]-12)); k++; } }); mel.mod=true; R.vlnCC=k; }
+    /* ★ 2026-12-02 10:02 형 "바이올린 선율이 좀 촌스럽네 따- 다단. 따- 다단": 잰 것(애니 1202): 후렴과 둘째 버스 선율에 짧은 음(반 박 안)이 앞뒤 음과 같은 높이로 되풀이(C6 | C6 C6, E6 | E6 E6 E6-, F5 | F5 F5 F5-)가 59군데. 진행(C Em7 F G)은 흔한 것이고 촌스러움은 같은 음 찍기.
+       짧은 같은 음(묶음 둘까지)을 앞 음에서 뒤 긴 음으로 가는 조성 음(지나가는 음, 이웃음 꺾기)으로 바꿈: 같은 높이면 위 이웃 뒤 아래 이웃, 한 칸이면 반대쪽 이웃, 세 칸 넘으면 계단 */
+    if(mel && /Violin|바이올린/.test(mel.nm)){ let KY2=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY2){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY2={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+      const ton=KY2?KY2.ton:0; const SC=((KY2&&KY2.mi)?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]);
+      const deg=function(m){ const r=((m-ton)%12+12)%12; const i=SC.indexOf(r); if(i<0) return null; return Math.floor((m-ton-r)/12)*7+i; }; const pit=function(d){ const o=Math.floor(d/7), i=((d%7)+7)%7; return ton+o*12+SC[i]; };
+      const VN=notesOf(mel).sort(function(x,y){ return x.a-y.a; }); const sh=function(i){ return i+1<VN.length && VN[i+1].a-VN[i].a<=Math.round(ppq*0.6); };
+      const mk=VN.map(function(n,i){ return i>0 && i<VN.length-1 && sh(i) && (n.m===VN[i-1].m || n.m===VN[i+1].m); }); let i=1, rp=0; const ch=chOf(mel);
+      while(i<VN.length-1){ if(!mk[i]){ i++; continue; } let j=i; while(j<VN.length-1 && mk[j]) j++; const g=j-i, A=VN[i-1], Tn=VN[j]; const da=deg(A.m), dt=deg(Tn.m);
+        if(da!=null && dt!=null && g<=2){ const k=dt-da, sg=(k>0)-(k<0); let path;
+          if(g===1) path=(k===0)?[dt+1]:(Math.abs(k)>=2?[dt-sg]:[k>0?dt+1:dt-1]);
+          else path=(k===0)?[da+1,da-1]:(k===1)?[da-1,da]:(k===-1)?[da+1,da]:(k===2)?[da-1,da+1]:(k===-2)?[da+1,da-1]:(Math.abs(k)===3)?[da+sg,da+2*sg]:[dt-2*sg,dt-sg];
+          for(let q=i;q<j;q++){ const p=pit(path[q-i]); if(p<55 || p>100) continue; const n=VN[q]; const off=mel.ev.find(function(e){ return e.st && (e.st&15)===ch && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=p; if(off) off.d[0]=p; n.m=p; rp++; } }
+        i=j; } if(rp){ mel.mod=true; R.vlnStep=rp; } }
+    /* ★ 2026-12-02 10:02 형 "터지기 전에 아주 살짝 더 호흡이 있고 터져야", "터지기 전 브레이크때 심벌롤이 확 올라가서 최고지점에서 뮤트 같은 느낌": 숨 고르기(템포가 0.8 아래로 내려간) 뒤 터지는 구간 첫 박 앞 1/16 을 0.41 배 빠르기로(102 BPM 에서 약 0.36초 숨),
+       그 1/16 에 걸린 음은 거기서 끊고, 서스펜디드 심벌 크레센도 롤 45(꼭지 2.1초, 음원_레퍼런스_추가_2026-11-26 3장)를 꼭지가 그 숨 첫 자리에 오게 누르고 거기서 막음 38 */
+    { const tE=[]; tracks[0].ev.forEach(function(e){ if(e.meta===0x51 && e.d.length>=3) tE.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2], e:e}); }); tE.sort(function(x,y){ return x.a-y.a; });
+      const base=tE.length?tE[0].us:500000; const drops=[];
+      SEC.forEach(function(s){ if(s.k!=='chorus') return; if(tE.some(function(t){ return t.a>=s.a-B && t.a<s.a && t.us>base/0.8; })) drops.push(s.a); });
+      if(drops.length){ let cym=live.find(function(t){ return !t.del && /Suspended Cymbals/.test(t.nm); }); let cch=9;
+        if(cym) cch=chOf(cym); else { cym={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode('Kontakt > True Strike 1/Suspended Cymbals s (Stage Mic) | Orchestral Cymbals (crash/suspended) [Gain -12dB]'))},{a:0,o:-8,st:0xB0|9,d:[7,Math.round(90*Math.pow(10,-12/40))]}], eot:0, nm:'Kontakt > True Strike 1/Suspended Cymbals s (Stage Mic) | Orchestral Cymbals (crash/suspended) [Gain -12dB]', mod:true, added:true}; T.push(cym); }
+        const PERC=/Drum Kit|Cymbal|Tam|Timpani|Impact|Riser|Bowed/; const dr=[];
+        drops.forEach(function(S){ const G=S-S16; const roll=tickAt(secAt(G)-2.1);
+          kill(cym, function(n){ return n.a>=S-2*B && n.a<S; }); add(cym,cch,roll,Math.max(1,G-roll),45,112); add(cym,cch,G,ppq,38,104);
+          live.forEach(function(t){ if(t.del || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a<G && n.z>G && n.a<S-Math.round(ppq/8)){ const c=n.on.st&15; const off=t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); if(off){ off.a=G; t.mod=true; } } }); });
+          const us=Math.round(base/0.41); tracks[0].ev.push({a:G,o:9e6,meta:0x51,d:[(us>>16)&255,(us>>8)&255,us&255]}); tracks[0].mod=true; dr.push(Math.round(S/B)+1); });
+        R.breathDrop=dr; } }
   }catch(e){ R.buildErr=String(e&&e.stack||e).slice(0,300); } }
   if(ANI) live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
   window.__ORCH_MIX_REPORT=R; if(ANI) window.__ANIME_MIX_REPORT=R;
@@ -16991,6 +17017,32 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       if(drop.length) kill(pno, function(n){ return drop.indexOf(n.on)>=0; }); R.pnoLow=[up, drop.length]; }
     /* 바이올린 선율 CC1 */
     if(mel && /Violin|바이올린/.test(mel.nm)){ let k=0; mel.ev.forEach(function(e){ if(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1){ e.d[1]=Math.max(20,Math.min(100,e.d[1]-12)); k++; } }); mel.mod=true; R.vlnCC=k; }
+    /* ★ 2026-12-02 10:02 형 "바이올린 선율이 좀 촌스럽네 따- 다단. 따- 다단": 잰 것(애니 1202): 후렴과 둘째 버스 선율에 짧은 음(반 박 안)이 앞뒤 음과 같은 높이로 되풀이(C6 | C6 C6, E6 | E6 E6 E6-, F5 | F5 F5 F5-)가 59군데. 진행(C Em7 F G)은 흔한 것이고 촌스러움은 같은 음 찍기.
+       짧은 같은 음(묶음 둘까지)을 앞 음에서 뒤 긴 음으로 가는 조성 음(지나가는 음, 이웃음 꺾기)으로 바꿈: 같은 높이면 위 이웃 뒤 아래 이웃, 한 칸이면 반대쪽 이웃, 세 칸 넘으면 계단 */
+    if(mel && /Violin|바이올린/.test(mel.nm)){ let KY2=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY2){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY2={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+      const ton=KY2?KY2.ton:0; const SC=((KY2&&KY2.mi)?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]);
+      const deg=function(m){ const r=((m-ton)%12+12)%12; const i=SC.indexOf(r); if(i<0) return null; return Math.floor((m-ton-r)/12)*7+i; }; const pit=function(d){ const o=Math.floor(d/7), i=((d%7)+7)%7; return ton+o*12+SC[i]; };
+      const VN=notesOf(mel).sort(function(x,y){ return x.a-y.a; }); const sh=function(i){ return i+1<VN.length && VN[i+1].a-VN[i].a<=Math.round(ppq*0.6); };
+      const mk=VN.map(function(n,i){ return i>0 && i<VN.length-1 && sh(i) && (n.m===VN[i-1].m || n.m===VN[i+1].m); }); let i=1, rp=0; const ch=chOf(mel);
+      while(i<VN.length-1){ if(!mk[i]){ i++; continue; } let j=i; while(j<VN.length-1 && mk[j]) j++; const g=j-i, A=VN[i-1], Tn=VN[j]; const da=deg(A.m), dt=deg(Tn.m);
+        if(da!=null && dt!=null && g<=2){ const k=dt-da, sg=(k>0)-(k<0); let path;
+          if(g===1) path=(k===0)?[dt+1]:(Math.abs(k)>=2?[dt-sg]:[k>0?dt+1:dt-1]);
+          else path=(k===0)?[da+1,da-1]:(k===1)?[da-1,da]:(k===-1)?[da+1,da]:(k===2)?[da-1,da+1]:(k===-2)?[da+1,da-1]:(Math.abs(k)===3)?[da+sg,da+2*sg]:[dt-2*sg,dt-sg];
+          for(let q=i;q<j;q++){ const p=pit(path[q-i]); if(p<55 || p>100) continue; const n=VN[q]; const off=mel.ev.find(function(e){ return e.st && (e.st&15)===ch && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=p; if(off) off.d[0]=p; n.m=p; rp++; } }
+        i=j; } if(rp){ mel.mod=true; R.vlnStep=rp; } }
+    /* ★ 2026-12-02 10:02 형 "터지기 전에 아주 살짝 더 호흡이 있고 터져야", "터지기 전 브레이크때 심벌롤이 확 올라가서 최고지점에서 뮤트 같은 느낌": 숨 고르기(템포가 0.8 아래로 내려간) 뒤 터지는 구간 첫 박 앞 1/16 을 0.41 배 빠르기로(102 BPM 에서 약 0.36초 숨),
+       그 1/16 에 걸린 음은 거기서 끊고, 서스펜디드 심벌 크레센도 롤 45(꼭지 2.1초, 음원_레퍼런스_추가_2026-11-26 3장)를 꼭지가 그 숨 첫 자리에 오게 누르고 거기서 막음 38 */
+    { const tE=[]; tracks[0].ev.forEach(function(e){ if(e.meta===0x51 && e.d.length>=3) tE.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2], e:e}); }); tE.sort(function(x,y){ return x.a-y.a; });
+      const base=tE.length?tE[0].us:500000; const drops=[];
+      SEC.forEach(function(s){ if(s.k!=='chorus') return; if(tE.some(function(t){ return t.a>=s.a-B && t.a<s.a && t.us>base/0.8; })) drops.push(s.a); });
+      if(drops.length){ let cym=live.find(function(t){ return !t.del && /Suspended Cymbals/.test(t.nm); }); let cch=9;
+        if(cym) cch=chOf(cym); else { cym={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode('Kontakt > True Strike 1/Suspended Cymbals s (Stage Mic) | Orchestral Cymbals (crash/suspended) [Gain -12dB]'))},{a:0,o:-8,st:0xB0|9,d:[7,Math.round(90*Math.pow(10,-12/40))]}], eot:0, nm:'Kontakt > True Strike 1/Suspended Cymbals s (Stage Mic) | Orchestral Cymbals (crash/suspended) [Gain -12dB]', mod:true, added:true}; T.push(cym); }
+        const PERC=/Drum Kit|Cymbal|Tam|Timpani|Impact|Riser|Bowed/; const dr=[];
+        drops.forEach(function(S){ const G=S-S16; const roll=tickAt(secAt(G)-2.1);
+          kill(cym, function(n){ return n.a>=S-2*B && n.a<S; }); add(cym,cch,roll,Math.max(1,G-roll),45,112); add(cym,cch,G,ppq,38,104);
+          live.forEach(function(t){ if(t.del || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a<G && n.z>G && n.a<S-Math.round(ppq/8)){ const c=n.on.st&15; const off=t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); if(off){ off.a=G; t.mod=true; } } }); });
+          const us=Math.round(base/0.41); tracks[0].ev.push({a:G,o:9e6,meta:0x51,d:[(us>>16)&255,(us>>8)&255,us&255]}); tracks[0].mod=true; dr.push(Math.round(S/B)+1); });
+        R.breathDrop=dr; } }
   }catch(e){ R.buildErr=String(e&&e.stack||e).slice(0,300); } }
   if(ANI) live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
   window.__ORCH_MIX_REPORT=R; if(ANI) window.__ANIME_MIX_REPORT=R;
@@ -33102,6 +33154,32 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       if(drop.length) kill(pno, function(n){ return drop.indexOf(n.on)>=0; }); R.pnoLow=[up, drop.length]; }
     /* 바이올린 선율 CC1 */
     if(mel && /Violin|바이올린/.test(mel.nm)){ let k=0; mel.ev.forEach(function(e){ if(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1){ e.d[1]=Math.max(20,Math.min(100,e.d[1]-12)); k++; } }); mel.mod=true; R.vlnCC=k; }
+    /* ★ 2026-12-02 10:02 형 "바이올린 선율이 좀 촌스럽네 따- 다단. 따- 다단": 잰 것(애니 1202): 후렴과 둘째 버스 선율에 짧은 음(반 박 안)이 앞뒤 음과 같은 높이로 되풀이(C6 | C6 C6, E6 | E6 E6 E6-, F5 | F5 F5 F5-)가 59군데. 진행(C Em7 F G)은 흔한 것이고 촌스러움은 같은 음 찍기.
+       짧은 같은 음(묶음 둘까지)을 앞 음에서 뒤 긴 음으로 가는 조성 음(지나가는 음, 이웃음 꺾기)으로 바꿈: 같은 높이면 위 이웃 뒤 아래 이웃, 한 칸이면 반대쪽 이웃, 세 칸 넘으면 계단 */
+    if(mel && /Violin|바이올린/.test(mel.nm)){ let KY2=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY2){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY2={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+      const ton=KY2?KY2.ton:0; const SC=((KY2&&KY2.mi)?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]);
+      const deg=function(m){ const r=((m-ton)%12+12)%12; const i=SC.indexOf(r); if(i<0) return null; return Math.floor((m-ton-r)/12)*7+i; }; const pit=function(d){ const o=Math.floor(d/7), i=((d%7)+7)%7; return ton+o*12+SC[i]; };
+      const VN=notesOf(mel).sort(function(x,y){ return x.a-y.a; }); const sh=function(i){ return i+1<VN.length && VN[i+1].a-VN[i].a<=Math.round(ppq*0.6); };
+      const mk=VN.map(function(n,i){ return i>0 && i<VN.length-1 && sh(i) && (n.m===VN[i-1].m || n.m===VN[i+1].m); }); let i=1, rp=0; const ch=chOf(mel);
+      while(i<VN.length-1){ if(!mk[i]){ i++; continue; } let j=i; while(j<VN.length-1 && mk[j]) j++; const g=j-i, A=VN[i-1], Tn=VN[j]; const da=deg(A.m), dt=deg(Tn.m);
+        if(da!=null && dt!=null && g<=2){ const k=dt-da, sg=(k>0)-(k<0); let path;
+          if(g===1) path=(k===0)?[dt+1]:(Math.abs(k)>=2?[dt-sg]:[k>0?dt+1:dt-1]);
+          else path=(k===0)?[da+1,da-1]:(k===1)?[da-1,da]:(k===-1)?[da+1,da]:(k===2)?[da-1,da+1]:(k===-2)?[da+1,da-1]:(Math.abs(k)===3)?[da+sg,da+2*sg]:[dt-2*sg,dt-sg];
+          for(let q=i;q<j;q++){ const p=pit(path[q-i]); if(p<55 || p>100) continue; const n=VN[q]; const off=mel.ev.find(function(e){ return e.st && (e.st&15)===ch && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=p; if(off) off.d[0]=p; n.m=p; rp++; } }
+        i=j; } if(rp){ mel.mod=true; R.vlnStep=rp; } }
+    /* ★ 2026-12-02 10:02 형 "터지기 전에 아주 살짝 더 호흡이 있고 터져야", "터지기 전 브레이크때 심벌롤이 확 올라가서 최고지점에서 뮤트 같은 느낌": 숨 고르기(템포가 0.8 아래로 내려간) 뒤 터지는 구간 첫 박 앞 1/16 을 0.41 배 빠르기로(102 BPM 에서 약 0.36초 숨),
+       그 1/16 에 걸린 음은 거기서 끊고, 서스펜디드 심벌 크레센도 롤 45(꼭지 2.1초, 음원_레퍼런스_추가_2026-11-26 3장)를 꼭지가 그 숨 첫 자리에 오게 누르고 거기서 막음 38 */
+    { const tE=[]; tracks[0].ev.forEach(function(e){ if(e.meta===0x51 && e.d.length>=3) tE.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2], e:e}); }); tE.sort(function(x,y){ return x.a-y.a; });
+      const base=tE.length?tE[0].us:500000; const drops=[];
+      SEC.forEach(function(s){ if(s.k!=='chorus') return; if(tE.some(function(t){ return t.a>=s.a-B && t.a<s.a && t.us>base/0.8; })) drops.push(s.a); });
+      if(drops.length){ let cym=live.find(function(t){ return !t.del && /Suspended Cymbals/.test(t.nm); }); let cch=9;
+        if(cym) cch=chOf(cym); else { cym={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode('Kontakt > True Strike 1/Suspended Cymbals s (Stage Mic) | Orchestral Cymbals (crash/suspended) [Gain -12dB]'))},{a:0,o:-8,st:0xB0|9,d:[7,Math.round(90*Math.pow(10,-12/40))]}], eot:0, nm:'Kontakt > True Strike 1/Suspended Cymbals s (Stage Mic) | Orchestral Cymbals (crash/suspended) [Gain -12dB]', mod:true, added:true}; T.push(cym); }
+        const PERC=/Drum Kit|Cymbal|Tam|Timpani|Impact|Riser|Bowed/; const dr=[];
+        drops.forEach(function(S){ const G=S-S16; const roll=tickAt(secAt(G)-2.1);
+          kill(cym, function(n){ return n.a>=S-2*B && n.a<S; }); add(cym,cch,roll,Math.max(1,G-roll),45,112); add(cym,cch,G,ppq,38,104);
+          live.forEach(function(t){ if(t.del || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a<G && n.z>G && n.a<S-Math.round(ppq/8)){ const c=n.on.st&15; const off=t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); if(off){ off.a=G; t.mod=true; } } }); });
+          const us=Math.round(base/0.41); tracks[0].ev.push({a:G,o:9e6,meta:0x51,d:[(us>>16)&255,(us>>8)&255,us&255]}); tracks[0].mod=true; dr.push(Math.round(S/B)+1); });
+        R.breathDrop=dr; } }
   }catch(e){ R.buildErr=String(e&&e.stack||e).slice(0,300); } }
   if(ANI) live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
   window.__ORCH_MIX_REPORT=R; if(ANI) window.__ANIME_MIX_REPORT=R;
@@ -64903,6 +64981,32 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       if(drop.length) kill(pno, function(n){ return drop.indexOf(n.on)>=0; }); R.pnoLow=[up, drop.length]; }
     /* 바이올린 선율 CC1 */
     if(mel && /Violin|바이올린/.test(mel.nm)){ let k=0; mel.ev.forEach(function(e){ if(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1){ e.d[1]=Math.max(20,Math.min(100,e.d[1]-12)); k++; } }); mel.mod=true; R.vlnCC=k; }
+    /* ★ 2026-12-02 10:02 형 "바이올린 선율이 좀 촌스럽네 따- 다단. 따- 다단": 잰 것(애니 1202): 후렴과 둘째 버스 선율에 짧은 음(반 박 안)이 앞뒤 음과 같은 높이로 되풀이(C6 | C6 C6, E6 | E6 E6 E6-, F5 | F5 F5 F5-)가 59군데. 진행(C Em7 F G)은 흔한 것이고 촌스러움은 같은 음 찍기.
+       짧은 같은 음(묶음 둘까지)을 앞 음에서 뒤 긴 음으로 가는 조성 음(지나가는 음, 이웃음 꺾기)으로 바꿈: 같은 높이면 위 이웃 뒤 아래 이웃, 한 칸이면 반대쪽 이웃, 세 칸 넘으면 계단 */
+    if(mel && /Violin|바이올린/.test(mel.nm)){ let KY2=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY2){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY2={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+      const ton=KY2?KY2.ton:0; const SC=((KY2&&KY2.mi)?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]);
+      const deg=function(m){ const r=((m-ton)%12+12)%12; const i=SC.indexOf(r); if(i<0) return null; return Math.floor((m-ton-r)/12)*7+i; }; const pit=function(d){ const o=Math.floor(d/7), i=((d%7)+7)%7; return ton+o*12+SC[i]; };
+      const VN=notesOf(mel).sort(function(x,y){ return x.a-y.a; }); const sh=function(i){ return i+1<VN.length && VN[i+1].a-VN[i].a<=Math.round(ppq*0.6); };
+      const mk=VN.map(function(n,i){ return i>0 && i<VN.length-1 && sh(i) && (n.m===VN[i-1].m || n.m===VN[i+1].m); }); let i=1, rp=0; const ch=chOf(mel);
+      while(i<VN.length-1){ if(!mk[i]){ i++; continue; } let j=i; while(j<VN.length-1 && mk[j]) j++; const g=j-i, A=VN[i-1], Tn=VN[j]; const da=deg(A.m), dt=deg(Tn.m);
+        if(da!=null && dt!=null && g<=2){ const k=dt-da, sg=(k>0)-(k<0); let path;
+          if(g===1) path=(k===0)?[dt+1]:(Math.abs(k)>=2?[dt-sg]:[k>0?dt+1:dt-1]);
+          else path=(k===0)?[da+1,da-1]:(k===1)?[da-1,da]:(k===-1)?[da+1,da]:(k===2)?[da-1,da+1]:(k===-2)?[da+1,da-1]:(Math.abs(k)===3)?[da+sg,da+2*sg]:[dt-2*sg,dt-sg];
+          for(let q=i;q<j;q++){ const p=pit(path[q-i]); if(p<55 || p>100) continue; const n=VN[q]; const off=mel.ev.find(function(e){ return e.st && (e.st&15)===ch && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=p; if(off) off.d[0]=p; n.m=p; rp++; } }
+        i=j; } if(rp){ mel.mod=true; R.vlnStep=rp; } }
+    /* ★ 2026-12-02 10:02 형 "터지기 전에 아주 살짝 더 호흡이 있고 터져야", "터지기 전 브레이크때 심벌롤이 확 올라가서 최고지점에서 뮤트 같은 느낌": 숨 고르기(템포가 0.8 아래로 내려간) 뒤 터지는 구간 첫 박 앞 1/16 을 0.41 배 빠르기로(102 BPM 에서 약 0.36초 숨),
+       그 1/16 에 걸린 음은 거기서 끊고, 서스펜디드 심벌 크레센도 롤 45(꼭지 2.1초, 음원_레퍼런스_추가_2026-11-26 3장)를 꼭지가 그 숨 첫 자리에 오게 누르고 거기서 막음 38 */
+    { const tE=[]; tracks[0].ev.forEach(function(e){ if(e.meta===0x51 && e.d.length>=3) tE.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2], e:e}); }); tE.sort(function(x,y){ return x.a-y.a; });
+      const base=tE.length?tE[0].us:500000; const drops=[];
+      SEC.forEach(function(s){ if(s.k!=='chorus') return; if(tE.some(function(t){ return t.a>=s.a-B && t.a<s.a && t.us>base/0.8; })) drops.push(s.a); });
+      if(drops.length){ let cym=live.find(function(t){ return !t.del && /Suspended Cymbals/.test(t.nm); }); let cch=9;
+        if(cym) cch=chOf(cym); else { cym={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode('Kontakt > True Strike 1/Suspended Cymbals s (Stage Mic) | Orchestral Cymbals (crash/suspended) [Gain -12dB]'))},{a:0,o:-8,st:0xB0|9,d:[7,Math.round(90*Math.pow(10,-12/40))]}], eot:0, nm:'Kontakt > True Strike 1/Suspended Cymbals s (Stage Mic) | Orchestral Cymbals (crash/suspended) [Gain -12dB]', mod:true, added:true}; T.push(cym); }
+        const PERC=/Drum Kit|Cymbal|Tam|Timpani|Impact|Riser|Bowed/; const dr=[];
+        drops.forEach(function(S){ const G=S-S16; const roll=tickAt(secAt(G)-2.1);
+          kill(cym, function(n){ return n.a>=S-2*B && n.a<S; }); add(cym,cch,roll,Math.max(1,G-roll),45,112); add(cym,cch,G,ppq,38,104);
+          live.forEach(function(t){ if(t.del || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a<G && n.z>G && n.a<S-Math.round(ppq/8)){ const c=n.on.st&15; const off=t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); if(off){ off.a=G; t.mod=true; } } }); });
+          const us=Math.round(base/0.41); tracks[0].ev.push({a:G,o:9e6,meta:0x51,d:[(us>>16)&255,(us>>8)&255,us&255]}); tracks[0].mod=true; dr.push(Math.round(S/B)+1); });
+        R.breathDrop=dr; } }
   }catch(e){ R.buildErr=String(e&&e.stack||e).slice(0,300); } }
   if(ANI) live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
   window.__ORCH_MIX_REPORT=R; if(ANI) window.__ANIME_MIX_REPORT=R;
@@ -99794,6 +99898,32 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       if(drop.length) kill(pno, function(n){ return drop.indexOf(n.on)>=0; }); R.pnoLow=[up, drop.length]; }
     /* 바이올린 선율 CC1 */
     if(mel && /Violin|바이올린/.test(mel.nm)){ let k=0; mel.ev.forEach(function(e){ if(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1){ e.d[1]=Math.max(20,Math.min(100,e.d[1]-12)); k++; } }); mel.mod=true; R.vlnCC=k; }
+    /* ★ 2026-12-02 10:02 형 "바이올린 선율이 좀 촌스럽네 따- 다단. 따- 다단": 잰 것(애니 1202): 후렴과 둘째 버스 선율에 짧은 음(반 박 안)이 앞뒤 음과 같은 높이로 되풀이(C6 | C6 C6, E6 | E6 E6 E6-, F5 | F5 F5 F5-)가 59군데. 진행(C Em7 F G)은 흔한 것이고 촌스러움은 같은 음 찍기.
+       짧은 같은 음(묶음 둘까지)을 앞 음에서 뒤 긴 음으로 가는 조성 음(지나가는 음, 이웃음 꺾기)으로 바꿈: 같은 높이면 위 이웃 뒤 아래 이웃, 한 칸이면 반대쪽 이웃, 세 칸 넘으면 계단 */
+    if(mel && /Violin|바이올린/.test(mel.nm)){ let KY2=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY2){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY2={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+      const ton=KY2?KY2.ton:0; const SC=((KY2&&KY2.mi)?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]);
+      const deg=function(m){ const r=((m-ton)%12+12)%12; const i=SC.indexOf(r); if(i<0) return null; return Math.floor((m-ton-r)/12)*7+i; }; const pit=function(d){ const o=Math.floor(d/7), i=((d%7)+7)%7; return ton+o*12+SC[i]; };
+      const VN=notesOf(mel).sort(function(x,y){ return x.a-y.a; }); const sh=function(i){ return i+1<VN.length && VN[i+1].a-VN[i].a<=Math.round(ppq*0.6); };
+      const mk=VN.map(function(n,i){ return i>0 && i<VN.length-1 && sh(i) && (n.m===VN[i-1].m || n.m===VN[i+1].m); }); let i=1, rp=0; const ch=chOf(mel);
+      while(i<VN.length-1){ if(!mk[i]){ i++; continue; } let j=i; while(j<VN.length-1 && mk[j]) j++; const g=j-i, A=VN[i-1], Tn=VN[j]; const da=deg(A.m), dt=deg(Tn.m);
+        if(da!=null && dt!=null && g<=2){ const k=dt-da, sg=(k>0)-(k<0); let path;
+          if(g===1) path=(k===0)?[dt+1]:(Math.abs(k)>=2?[dt-sg]:[k>0?dt+1:dt-1]);
+          else path=(k===0)?[da+1,da-1]:(k===1)?[da-1,da]:(k===-1)?[da+1,da]:(k===2)?[da-1,da+1]:(k===-2)?[da+1,da-1]:(Math.abs(k)===3)?[da+sg,da+2*sg]:[dt-2*sg,dt-sg];
+          for(let q=i;q<j;q++){ const p=pit(path[q-i]); if(p<55 || p>100) continue; const n=VN[q]; const off=mel.ev.find(function(e){ return e.st && (e.st&15)===ch && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=p; if(off) off.d[0]=p; n.m=p; rp++; } }
+        i=j; } if(rp){ mel.mod=true; R.vlnStep=rp; } }
+    /* ★ 2026-12-02 10:02 형 "터지기 전에 아주 살짝 더 호흡이 있고 터져야", "터지기 전 브레이크때 심벌롤이 확 올라가서 최고지점에서 뮤트 같은 느낌": 숨 고르기(템포가 0.8 아래로 내려간) 뒤 터지는 구간 첫 박 앞 1/16 을 0.41 배 빠르기로(102 BPM 에서 약 0.36초 숨),
+       그 1/16 에 걸린 음은 거기서 끊고, 서스펜디드 심벌 크레센도 롤 45(꼭지 2.1초, 음원_레퍼런스_추가_2026-11-26 3장)를 꼭지가 그 숨 첫 자리에 오게 누르고 거기서 막음 38 */
+    { const tE=[]; tracks[0].ev.forEach(function(e){ if(e.meta===0x51 && e.d.length>=3) tE.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2], e:e}); }); tE.sort(function(x,y){ return x.a-y.a; });
+      const base=tE.length?tE[0].us:500000; const drops=[];
+      SEC.forEach(function(s){ if(s.k!=='chorus') return; if(tE.some(function(t){ return t.a>=s.a-B && t.a<s.a && t.us>base/0.8; })) drops.push(s.a); });
+      if(drops.length){ let cym=live.find(function(t){ return !t.del && /Suspended Cymbals/.test(t.nm); }); let cch=9;
+        if(cym) cch=chOf(cym); else { cym={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode('Kontakt > True Strike 1/Suspended Cymbals s (Stage Mic) | Orchestral Cymbals (crash/suspended) [Gain -12dB]'))},{a:0,o:-8,st:0xB0|9,d:[7,Math.round(90*Math.pow(10,-12/40))]}], eot:0, nm:'Kontakt > True Strike 1/Suspended Cymbals s (Stage Mic) | Orchestral Cymbals (crash/suspended) [Gain -12dB]', mod:true, added:true}; T.push(cym); }
+        const PERC=/Drum Kit|Cymbal|Tam|Timpani|Impact|Riser|Bowed/; const dr=[];
+        drops.forEach(function(S){ const G=S-S16; const roll=tickAt(secAt(G)-2.1);
+          kill(cym, function(n){ return n.a>=S-2*B && n.a<S; }); add(cym,cch,roll,Math.max(1,G-roll),45,112); add(cym,cch,G,ppq,38,104);
+          live.forEach(function(t){ if(t.del || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a<G && n.z>G && n.a<S-Math.round(ppq/8)){ const c=n.on.st&15; const off=t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); if(off){ off.a=G; t.mod=true; } } }); });
+          const us=Math.round(base/0.41); tracks[0].ev.push({a:G,o:9e6,meta:0x51,d:[(us>>16)&255,(us>>8)&255,us&255]}); tracks[0].mod=true; dr.push(Math.round(S/B)+1); });
+        R.breathDrop=dr; } }
   }catch(e){ R.buildErr=String(e&&e.stack||e).slice(0,300); } }
   if(ANI) live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
   window.__ORCH_MIX_REPORT=R; if(ANI) window.__ANIME_MIX_REPORT=R;
@@ -114419,6 +114549,32 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       if(drop.length) kill(pno, function(n){ return drop.indexOf(n.on)>=0; }); R.pnoLow=[up, drop.length]; }
     /* 바이올린 선율 CC1 */
     if(mel && /Violin|바이올린/.test(mel.nm)){ let k=0; mel.ev.forEach(function(e){ if(e.st && (e.st&0xF0)===0xB0 && e.d[0]===1){ e.d[1]=Math.max(20,Math.min(100,e.d[1]-12)); k++; } }); mel.mod=true; R.vlnCC=k; }
+    /* ★ 2026-12-02 10:02 형 "바이올린 선율이 좀 촌스럽네 따- 다단. 따- 다단": 잰 것(애니 1202): 후렴과 둘째 버스 선율에 짧은 음(반 박 안)이 앞뒤 음과 같은 높이로 되풀이(C6 | C6 C6, E6 | E6 E6 E6-, F5 | F5 F5 F5-)가 59군데. 진행(C Em7 F G)은 흔한 것이고 촌스러움은 같은 음 찍기.
+       짧은 같은 음(묶음 둘까지)을 앞 음에서 뒤 긴 음으로 가는 조성 음(지나가는 음, 이웃음 꺾기)으로 바꿈: 같은 높이면 위 이웃 뒤 아래 이웃, 한 칸이면 반대쪽 이웃, 세 칸 넘으면 계단 */
+    if(mel && /Violin|바이올린/.test(mel.nm)){ let KY2=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY2){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY2={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+      const ton=KY2?KY2.ton:0; const SC=((KY2&&KY2.mi)?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]);
+      const deg=function(m){ const r=((m-ton)%12+12)%12; const i=SC.indexOf(r); if(i<0) return null; return Math.floor((m-ton-r)/12)*7+i; }; const pit=function(d){ const o=Math.floor(d/7), i=((d%7)+7)%7; return ton+o*12+SC[i]; };
+      const VN=notesOf(mel).sort(function(x,y){ return x.a-y.a; }); const sh=function(i){ return i+1<VN.length && VN[i+1].a-VN[i].a<=Math.round(ppq*0.6); };
+      const mk=VN.map(function(n,i){ return i>0 && i<VN.length-1 && sh(i) && (n.m===VN[i-1].m || n.m===VN[i+1].m); }); let i=1, rp=0; const ch=chOf(mel);
+      while(i<VN.length-1){ if(!mk[i]){ i++; continue; } let j=i; while(j<VN.length-1 && mk[j]) j++; const g=j-i, A=VN[i-1], Tn=VN[j]; const da=deg(A.m), dt=deg(Tn.m);
+        if(da!=null && dt!=null && g<=2){ const k=dt-da, sg=(k>0)-(k<0); let path;
+          if(g===1) path=(k===0)?[dt+1]:(Math.abs(k)>=2?[dt-sg]:[k>0?dt+1:dt-1]);
+          else path=(k===0)?[da+1,da-1]:(k===1)?[da-1,da]:(k===-1)?[da+1,da]:(k===2)?[da-1,da+1]:(k===-2)?[da+1,da-1]:(Math.abs(k)===3)?[da+sg,da+2*sg]:[dt-2*sg,dt-sg];
+          for(let q=i;q<j;q++){ const p=pit(path[q-i]); if(p<55 || p>100) continue; const n=VN[q]; const off=mel.ev.find(function(e){ return e.st && (e.st&15)===ch && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=p; if(off) off.d[0]=p; n.m=p; rp++; } }
+        i=j; } if(rp){ mel.mod=true; R.vlnStep=rp; } }
+    /* ★ 2026-12-02 10:02 형 "터지기 전에 아주 살짝 더 호흡이 있고 터져야", "터지기 전 브레이크때 심벌롤이 확 올라가서 최고지점에서 뮤트 같은 느낌": 숨 고르기(템포가 0.8 아래로 내려간) 뒤 터지는 구간 첫 박 앞 1/16 을 0.41 배 빠르기로(102 BPM 에서 약 0.36초 숨),
+       그 1/16 에 걸린 음은 거기서 끊고, 서스펜디드 심벌 크레센도 롤 45(꼭지 2.1초, 음원_레퍼런스_추가_2026-11-26 3장)를 꼭지가 그 숨 첫 자리에 오게 누르고 거기서 막음 38 */
+    { const tE=[]; tracks[0].ev.forEach(function(e){ if(e.meta===0x51 && e.d.length>=3) tE.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2], e:e}); }); tE.sort(function(x,y){ return x.a-y.a; });
+      const base=tE.length?tE[0].us:500000; const drops=[];
+      SEC.forEach(function(s){ if(s.k!=='chorus') return; if(tE.some(function(t){ return t.a>=s.a-B && t.a<s.a && t.us>base/0.8; })) drops.push(s.a); });
+      if(drops.length){ let cym=live.find(function(t){ return !t.del && /Suspended Cymbals/.test(t.nm); }); let cch=9;
+        if(cym) cch=chOf(cym); else { cym={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode('Kontakt > True Strike 1/Suspended Cymbals s (Stage Mic) | Orchestral Cymbals (crash/suspended) [Gain -12dB]'))},{a:0,o:-8,st:0xB0|9,d:[7,Math.round(90*Math.pow(10,-12/40))]}], eot:0, nm:'Kontakt > True Strike 1/Suspended Cymbals s (Stage Mic) | Orchestral Cymbals (crash/suspended) [Gain -12dB]', mod:true, added:true}; T.push(cym); }
+        const PERC=/Drum Kit|Cymbal|Tam|Timpani|Impact|Riser|Bowed/; const dr=[];
+        drops.forEach(function(S){ const G=S-S16; const roll=tickAt(secAt(G)-2.1);
+          kill(cym, function(n){ return n.a>=S-2*B && n.a<S; }); add(cym,cch,roll,Math.max(1,G-roll),45,112); add(cym,cch,G,ppq,38,104);
+          live.forEach(function(t){ if(t.del || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a<G && n.z>G && n.a<S-Math.round(ppq/8)){ const c=n.on.st&15; const off=t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); if(off){ off.a=G; t.mod=true; } } }); });
+          const us=Math.round(base/0.41); tracks[0].ev.push({a:G,o:9e6,meta:0x51,d:[(us>>16)&255,(us>>8)&255,us&255]}); tracks[0].mod=true; dr.push(Math.round(S/B)+1); });
+        R.breathDrop=dr; } }
   }catch(e){ R.buildErr=String(e&&e.stack||e).slice(0,300); } }
   if(ANI) live.forEach(function(t){ if(/Glockenspiel \(melody 8va\)/.test(t.nm)){ t.del=true; R.glockDrop=1; } });
   window.__ORCH_MIX_REPORT=R; if(ANI) window.__ANIME_MIX_REPORT=R;
