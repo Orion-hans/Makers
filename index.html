@@ -5451,7 +5451,9 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
      애니만: 인트로 앞 절반 피아노 홀로(뒤 절반 베이스), 드럼은 버스에서 킥 1 3박 사이드스틱 2 4박 햇(첫 버스 앞 네 마디 4분, 뒤 8분), 구간 끝 필인(버스 끝 스네어와 탐, 프리코러스와 후렴 끝 꾸밈음 스네어 16분과 탐 넷, 후렴 끝에서 버스로 갈 때 탐 넷, 브리지 끝 스네어 빌드),
      크래시는 마디 첫 박만, 구간 첫 마디에서 네 마디마다, 세기 60 아래와 1/16박 안 두 번은 뺌, 드럼 없는 구간 첫 박은 크래시와 킥으로 맺음. 첫 프리코러스 기타는 빼고 첫 후렴에서 들어옴,
      피치카토는 같은 화음 마디가 있으면 네 마디 앞서 들어옴, 베이스가 들어온 뒤 피아노 43 아래 음은 옥타브 올림(겹치면 뺌), 바이올린 선율 CC1 -12(100 위로 안 감). 피아노 바이올린 +3 실측 보정은 뺌 */
-  if(ANI){ try{ const B=ppq*4, S16=Math.round(ppq/4); const dec2=dec;
+  /* ★ 2026-12-02 18:08 형 "애니오케는 마무리하고 다른거 적용하자": 장르 가리지 않는 손질(바이올린 CC1, 같은 음 찍기, 보잉 심벌 대신 서스펜디드 롤, 숨 고르기 뒤 1/16 숨과 롤 막음)은 같은 바이올린 선율을 쓰는 밴드 epic disney 에도. 나머지(인트로 홀로, 버스 킷, 필인, 크래시, 기타, 피치카토, 피아노, 마지막 후렴 기타)는 애니만 */
+  const EPD=(CX.app==='band' && /^(epic|disney)$/.test(genre));
+  if(ANI || EPD){ try{ const B=ppq*4, S16=Math.round(ppq/4); const dec2=dec;
     const SEC=[]; tracks[0].ev.forEach(function(e){ if(e.meta!==6) return; const tx=dec2.decode(new Uint8Array(e.d)).trim(); const m=/^(Intro|Verse|Pre-?Chorus|Chorus|Bridge|Outro)\b/i.exec(tx); if(m) SEC.push({a:e.a, k:m[1].toLowerCase().replace(/-/g,'')}); });
     SEC.sort(function(x,y){ return x.a-y.a; }); let END=0; live.forEach(function(t){ if(!t.del) notesOf(t).forEach(function(n){ if(n.z>END) END=n.z; }); });
     SEC.forEach(function(s,i){ s.z=(i+1<SEC.length)?SEC[i+1].a:Math.ceil(END/B)*B; });
@@ -5465,10 +5467,10 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     CHB.sort(function(x,y){ return x.a-y.a; }); const chordAt=function(a){ let c=''; for(let k=0;k<CHB.length && CHB[k].a<=a+5;k++) c=CHB[k].k; return c; };
     /* 인트로 */
     const intro=SEC.find(function(s){ return s.k==='intro'; });
-    if(intro){ const nb=Math.round((intro.z-intro.a)/B); const half=intro.a+Math.floor(nb/2)*B; let q=0;
+    if(ANI && intro){ const nb=Math.round((intro.z-intro.a)/B); const half=intro.a+Math.floor(nb/2)*B; let q=0;
       live.forEach(function(t){ if(t.del || t===pno) return; const r=role(t); if(!/Drum Kit|Bass|Guitar|2nd Piano|Arp Theme|Strings|Cellos|Timpani|Violin|Glock/.test(r)) return; const z=(t===kit)?intro.z:half;
         q+=kill(t, function(n){ return n.a>=intro.a-Math.round(ppq/8) && n.a<z; }); }); R.introSolo=q; }
-    if(kit){ const K=36, SN=38, SS=37, HH=42, CR=49, CR2=57, T1=48, T2=45, T3=43, T4=41; const isCr=function(m){ return m===CR||m===CR2; };
+    if(ANI && kit){ const K=36, SN=38, SS=37, HH=42, CR=49, CR2=57, T1=48, T2=45, T3=43, T4=41; const isCr=function(m){ return m===CR||m===CR2; };
       const cnt=function(a,z){ return notesOf(kit).filter(function(n){ return n.a>=a && n.a<z; }).length; };
       /* 버스 가벼운 박 */
       let firstV=true, lv=0; SEC.forEach(function(s){ if(s.k!=='verse') return; const fv=firstV; firstV=false; for(let a=s.a;a<s.z;a+=B){ const BN=notesOf(kit).filter(function(n){ return n.a>=a && n.a<a+B; }); if(!BN.length) continue; const oth=BN.filter(function(n){ return n.m!==K && !isCr(n.m); });
@@ -5496,14 +5498,14 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       R.crashOut=kill(kit, function(n){ return [...crDead].some(function(d){ return d.on===n.on; }); }); }
     /* 첫 프리코러스 기타 */
     const pc1=SEC.find(function(s){ return s.k==='prechorus'; });
-    if(gtr && pc1){ const nx=SEC.find(function(s){ return s.a>=pc1.z && s.k==='chorus'; }); if(nx && notesOf(gtr).some(function(n){ return n.a>=nx.a && n.a<nx.z; })) R.gtrLate=kill(gtr, function(n){ return n.a>=pc1.a-Math.round(ppq/8) && n.a<pc1.z-Math.round(ppq/8); }); }
+    if(ANI && gtr && pc1){ const nx=SEC.find(function(s){ return s.a>=pc1.z && s.k==='chorus'; }); if(nx && notesOf(gtr).some(function(n){ return n.a>=nx.a && n.a<nx.z; })) R.gtrLate=kill(gtr, function(n){ return n.a>=pc1.a-Math.round(ppq/8) && n.a<pc1.z-Math.round(ppq/8); }); }
     /* 피치카토 네 마디 앞서 */
-    if(pzT){ const PN=notesOf(pzT); const fb=Math.floor(Math.min.apply(null,PN.map(function(n){ return n.a; }))/B)*B; const v=SEC.find(function(s){ return s.a<=fb && fb<s.z; });
+    if(ANI && pzT){ const PN=notesOf(pzT); const fb=Math.floor(Math.min.apply(null,PN.map(function(n){ return n.a; }))/B)*B; const v=SEC.find(function(s){ return s.a<=fb && fb<s.z; });
       if(v && v.k==='verse'){ const ch=chOf(pzT); let k=0; for(let tb=fb-B; tb>=Math.max(v.a+4*B, fb-4*B); tb-=B){ const want=chordAt(tb); if(!want) break;   /* 앞으로 이어 붙는 마디만(한 마디만 외따로 들어오지 않게) */
           let sb=-1; for(let a=fb;a<END;a+=B){ if(chordAt(a)===want && PN.some(function(n){ return n.a>=a && n.a<a+B; })){ sb=a; break; } } if(sb<0) break;
           PN.filter(function(n){ return n.a>=sb && n.a<sb+B; }).forEach(function(n){ add(pzT,ch,n.a-sb+tb,Math.max(1,n.z-n.a),n.m,n.v-8); }); k++; } R.pizzEarly=k; } }
     /* 피아노 낮은 음 */
-    if(pno && bass){ const bs=Math.min.apply(null, notesOf(bass).map(function(n){ return n.a; })); const PN=notesOf(pno); const at={}; PN.forEach(function(n){ (at[n.a]=at[n.a]||new Set()).add(n.m); }); const drop=[]; let up=0;
+    if(ANI && pno && bass){ const bs=Math.min.apply(null, notesOf(bass).map(function(n){ return n.a; })); const PN=notesOf(pno); const at={}; PN.forEach(function(n){ (at[n.a]=at[n.a]||new Set()).add(n.m); }); const drop=[]; let up=0;
       PN.forEach(function(n){ if(n.a<bs || n.m>=43) return; const u=n.m+12; if(at[n.a].has(u)){ drop.push(n.on); return; } at[n.a].add(u); const c=n.on.st&15; const off=pno.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=u; if(off) off.d[0]=u; up++; pno.mod=true; });
       if(drop.length) kill(pno, function(n){ return drop.indexOf(n.on)>=0; }); R.pnoLow=[up, drop.length]; }
     /* 바이올린 선율 CC1 */
@@ -5544,7 +5546,7 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
-      if(fc && CHB.length){ const used=new Set(); live.forEach(function(t){ notesOn(t).forEach(function(e){ used.add(e.st&15); }); }); let ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !used.has(c)){ ch=c; break; } }
+      if(ANI && fc && CHB.length){ const used=new Set(); live.forEach(function(t){ notesOn(t).forEach(function(e){ used.add(e.st&15); }); }); let ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !used.has(c)){ ch=c; break; } }
         if(ch>=0){ const nm='Kontakt > Electric Mint (Melody) | Rhythm Guitar (final chorus power chords, amp CRUNCHY Skate Rock Doubled) [Gain -6dB]'; const g={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode(nm))},{a:0,o:-8,st:0xB0|ch,d:[7,Math.round(90*Math.pow(10,-6/40))]}], eot:0, nm:nm, mod:true, added:true};
           const PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; const rootAt=function(a){ let c=null; for(let k=0;k<CHB.length && CHB[k].a<=a+5;k++) c=CHB[k].k; if(!c) return null; let r=PC[c[0]]; if(c[1]==='#') r++; if(c[1]==='b') r--; return ((r%12)+12)%12; };
           const E8=Math.round(ppq/2); let k=0; const lastBar=fc.z-B;
@@ -5559,7 +5561,7 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
              1.4박 넘는 긴 음은 반 박 뒤부터 CC1(Vibrato ModW) 0 에서 70 으로.
              ★ 18:08 형 "디스토션이 너무 많이 걸린 것 같은데, 조금만 청량한 느낌": 앰프를 CRUNCHY 로(코드 Skate Rock Doubled, 선율 Tequila Drive Doubled). 다시 잰 것: 같은 페이더에서 코드 2.7 dB, 선율 10.5 dB 작아짐(Tequila 출력이 작음) → Gain -6, +4.5 */
           if(mel){ let c2=-1; for(let c=ch+1;c<16;c++){ if(c!==9 && !used.has(c)){ c2=c; break; } }
-            const LN=[]; notesOf(mel).forEach(function(n){ if(n.a<fc.a-ppq || n.a>=fc.z) return; const q=Math.round(n.a/E8)*E8; if(q<fc.a) return; LN.push({a:q,d:Math.max(1,n.z-n.a),m:(n.m-12>=52?n.m-12:n.m),v:n.v}); });
+            const LN=[]; notesOf(mel).forEach(function(n){ if(n.a<fc.a-ppq || n.a>=fc.z) return; const q=Math.round(n.a/E8)*E8; if(q<fc.a) return; LN.push({a:q,d:Math.max(1,n.z-n.a),m:(function(m){ m=(m-12>=52)?m-12:m; while(m>84) m-=12; return m; })(n.m),v:n.v}); });   /* 84 위는 한 옥타브 더 내림(기타 높은 자리) */
             LN.sort(function(x,y){ return x.a-y.a||y.m-x.m; }); for(let i=LN.length-1;i>0;i--){ if(LN[i].a===LN[i-1].a) LN.splice(i,1); }
             let L2=LN.filter(function(x,i){ return !(i>0 && i<LN.length-1 && Math.abs(x.m-LN[i-1].m)>=12 && Math.abs(x.m-LN[i+1].m)>=12); });
             for(let i=0;i<L2.length-1;i++){ if(L2[i].a+L2[i].d>L2[i+1].a-10) L2[i].d=Math.max(30,L2[i+1].a-L2[i].a-10); }
@@ -17013,7 +17015,9 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
      애니만: 인트로 앞 절반 피아노 홀로(뒤 절반 베이스), 드럼은 버스에서 킥 1 3박 사이드스틱 2 4박 햇(첫 버스 앞 네 마디 4분, 뒤 8분), 구간 끝 필인(버스 끝 스네어와 탐, 프리코러스와 후렴 끝 꾸밈음 스네어 16분과 탐 넷, 후렴 끝에서 버스로 갈 때 탐 넷, 브리지 끝 스네어 빌드),
      크래시는 마디 첫 박만, 구간 첫 마디에서 네 마디마다, 세기 60 아래와 1/16박 안 두 번은 뺌, 드럼 없는 구간 첫 박은 크래시와 킥으로 맺음. 첫 프리코러스 기타는 빼고 첫 후렴에서 들어옴,
      피치카토는 같은 화음 마디가 있으면 네 마디 앞서 들어옴, 베이스가 들어온 뒤 피아노 43 아래 음은 옥타브 올림(겹치면 뺌), 바이올린 선율 CC1 -12(100 위로 안 감). 피아노 바이올린 +3 실측 보정은 뺌 */
-  if(ANI){ try{ const B=ppq*4, S16=Math.round(ppq/4); const dec2=dec;
+  /* ★ 2026-12-02 18:08 형 "애니오케는 마무리하고 다른거 적용하자": 장르 가리지 않는 손질(바이올린 CC1, 같은 음 찍기, 보잉 심벌 대신 서스펜디드 롤, 숨 고르기 뒤 1/16 숨과 롤 막음)은 같은 바이올린 선율을 쓰는 밴드 epic disney 에도. 나머지(인트로 홀로, 버스 킷, 필인, 크래시, 기타, 피치카토, 피아노, 마지막 후렴 기타)는 애니만 */
+  const EPD=(CX.app==='band' && /^(epic|disney)$/.test(genre));
+  if(ANI || EPD){ try{ const B=ppq*4, S16=Math.round(ppq/4); const dec2=dec;
     const SEC=[]; tracks[0].ev.forEach(function(e){ if(e.meta!==6) return; const tx=dec2.decode(new Uint8Array(e.d)).trim(); const m=/^(Intro|Verse|Pre-?Chorus|Chorus|Bridge|Outro)\b/i.exec(tx); if(m) SEC.push({a:e.a, k:m[1].toLowerCase().replace(/-/g,'')}); });
     SEC.sort(function(x,y){ return x.a-y.a; }); let END=0; live.forEach(function(t){ if(!t.del) notesOf(t).forEach(function(n){ if(n.z>END) END=n.z; }); });
     SEC.forEach(function(s,i){ s.z=(i+1<SEC.length)?SEC[i+1].a:Math.ceil(END/B)*B; });
@@ -17027,10 +17031,10 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     CHB.sort(function(x,y){ return x.a-y.a; }); const chordAt=function(a){ let c=''; for(let k=0;k<CHB.length && CHB[k].a<=a+5;k++) c=CHB[k].k; return c; };
     /* 인트로 */
     const intro=SEC.find(function(s){ return s.k==='intro'; });
-    if(intro){ const nb=Math.round((intro.z-intro.a)/B); const half=intro.a+Math.floor(nb/2)*B; let q=0;
+    if(ANI && intro){ const nb=Math.round((intro.z-intro.a)/B); const half=intro.a+Math.floor(nb/2)*B; let q=0;
       live.forEach(function(t){ if(t.del || t===pno) return; const r=role(t); if(!/Drum Kit|Bass|Guitar|2nd Piano|Arp Theme|Strings|Cellos|Timpani|Violin|Glock/.test(r)) return; const z=(t===kit)?intro.z:half;
         q+=kill(t, function(n){ return n.a>=intro.a-Math.round(ppq/8) && n.a<z; }); }); R.introSolo=q; }
-    if(kit){ const K=36, SN=38, SS=37, HH=42, CR=49, CR2=57, T1=48, T2=45, T3=43, T4=41; const isCr=function(m){ return m===CR||m===CR2; };
+    if(ANI && kit){ const K=36, SN=38, SS=37, HH=42, CR=49, CR2=57, T1=48, T2=45, T3=43, T4=41; const isCr=function(m){ return m===CR||m===CR2; };
       const cnt=function(a,z){ return notesOf(kit).filter(function(n){ return n.a>=a && n.a<z; }).length; };
       /* 버스 가벼운 박 */
       let firstV=true, lv=0; SEC.forEach(function(s){ if(s.k!=='verse') return; const fv=firstV; firstV=false; for(let a=s.a;a<s.z;a+=B){ const BN=notesOf(kit).filter(function(n){ return n.a>=a && n.a<a+B; }); if(!BN.length) continue; const oth=BN.filter(function(n){ return n.m!==K && !isCr(n.m); });
@@ -17058,14 +17062,14 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       R.crashOut=kill(kit, function(n){ return [...crDead].some(function(d){ return d.on===n.on; }); }); }
     /* 첫 프리코러스 기타 */
     const pc1=SEC.find(function(s){ return s.k==='prechorus'; });
-    if(gtr && pc1){ const nx=SEC.find(function(s){ return s.a>=pc1.z && s.k==='chorus'; }); if(nx && notesOf(gtr).some(function(n){ return n.a>=nx.a && n.a<nx.z; })) R.gtrLate=kill(gtr, function(n){ return n.a>=pc1.a-Math.round(ppq/8) && n.a<pc1.z-Math.round(ppq/8); }); }
+    if(ANI && gtr && pc1){ const nx=SEC.find(function(s){ return s.a>=pc1.z && s.k==='chorus'; }); if(nx && notesOf(gtr).some(function(n){ return n.a>=nx.a && n.a<nx.z; })) R.gtrLate=kill(gtr, function(n){ return n.a>=pc1.a-Math.round(ppq/8) && n.a<pc1.z-Math.round(ppq/8); }); }
     /* 피치카토 네 마디 앞서 */
-    if(pzT){ const PN=notesOf(pzT); const fb=Math.floor(Math.min.apply(null,PN.map(function(n){ return n.a; }))/B)*B; const v=SEC.find(function(s){ return s.a<=fb && fb<s.z; });
+    if(ANI && pzT){ const PN=notesOf(pzT); const fb=Math.floor(Math.min.apply(null,PN.map(function(n){ return n.a; }))/B)*B; const v=SEC.find(function(s){ return s.a<=fb && fb<s.z; });
       if(v && v.k==='verse'){ const ch=chOf(pzT); let k=0; for(let tb=fb-B; tb>=Math.max(v.a+4*B, fb-4*B); tb-=B){ const want=chordAt(tb); if(!want) break;   /* 앞으로 이어 붙는 마디만(한 마디만 외따로 들어오지 않게) */
           let sb=-1; for(let a=fb;a<END;a+=B){ if(chordAt(a)===want && PN.some(function(n){ return n.a>=a && n.a<a+B; })){ sb=a; break; } } if(sb<0) break;
           PN.filter(function(n){ return n.a>=sb && n.a<sb+B; }).forEach(function(n){ add(pzT,ch,n.a-sb+tb,Math.max(1,n.z-n.a),n.m,n.v-8); }); k++; } R.pizzEarly=k; } }
     /* 피아노 낮은 음 */
-    if(pno && bass){ const bs=Math.min.apply(null, notesOf(bass).map(function(n){ return n.a; })); const PN=notesOf(pno); const at={}; PN.forEach(function(n){ (at[n.a]=at[n.a]||new Set()).add(n.m); }); const drop=[]; let up=0;
+    if(ANI && pno && bass){ const bs=Math.min.apply(null, notesOf(bass).map(function(n){ return n.a; })); const PN=notesOf(pno); const at={}; PN.forEach(function(n){ (at[n.a]=at[n.a]||new Set()).add(n.m); }); const drop=[]; let up=0;
       PN.forEach(function(n){ if(n.a<bs || n.m>=43) return; const u=n.m+12; if(at[n.a].has(u)){ drop.push(n.on); return; } at[n.a].add(u); const c=n.on.st&15; const off=pno.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=u; if(off) off.d[0]=u; up++; pno.mod=true; });
       if(drop.length) kill(pno, function(n){ return drop.indexOf(n.on)>=0; }); R.pnoLow=[up, drop.length]; }
     /* 바이올린 선율 CC1 */
@@ -17106,7 +17110,7 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
-      if(fc && CHB.length){ const used=new Set(); live.forEach(function(t){ notesOn(t).forEach(function(e){ used.add(e.st&15); }); }); let ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !used.has(c)){ ch=c; break; } }
+      if(ANI && fc && CHB.length){ const used=new Set(); live.forEach(function(t){ notesOn(t).forEach(function(e){ used.add(e.st&15); }); }); let ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !used.has(c)){ ch=c; break; } }
         if(ch>=0){ const nm='Kontakt > Electric Mint (Melody) | Rhythm Guitar (final chorus power chords, amp CRUNCHY Skate Rock Doubled) [Gain -6dB]'; const g={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode(nm))},{a:0,o:-8,st:0xB0|ch,d:[7,Math.round(90*Math.pow(10,-6/40))]}], eot:0, nm:nm, mod:true, added:true};
           const PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; const rootAt=function(a){ let c=null; for(let k=0;k<CHB.length && CHB[k].a<=a+5;k++) c=CHB[k].k; if(!c) return null; let r=PC[c[0]]; if(c[1]==='#') r++; if(c[1]==='b') r--; return ((r%12)+12)%12; };
           const E8=Math.round(ppq/2); let k=0; const lastBar=fc.z-B;
@@ -17121,7 +17125,7 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
              1.4박 넘는 긴 음은 반 박 뒤부터 CC1(Vibrato ModW) 0 에서 70 으로.
              ★ 18:08 형 "디스토션이 너무 많이 걸린 것 같은데, 조금만 청량한 느낌": 앰프를 CRUNCHY 로(코드 Skate Rock Doubled, 선율 Tequila Drive Doubled). 다시 잰 것: 같은 페이더에서 코드 2.7 dB, 선율 10.5 dB 작아짐(Tequila 출력이 작음) → Gain -6, +4.5 */
           if(mel){ let c2=-1; for(let c=ch+1;c<16;c++){ if(c!==9 && !used.has(c)){ c2=c; break; } }
-            const LN=[]; notesOf(mel).forEach(function(n){ if(n.a<fc.a-ppq || n.a>=fc.z) return; const q=Math.round(n.a/E8)*E8; if(q<fc.a) return; LN.push({a:q,d:Math.max(1,n.z-n.a),m:(n.m-12>=52?n.m-12:n.m),v:n.v}); });
+            const LN=[]; notesOf(mel).forEach(function(n){ if(n.a<fc.a-ppq || n.a>=fc.z) return; const q=Math.round(n.a/E8)*E8; if(q<fc.a) return; LN.push({a:q,d:Math.max(1,n.z-n.a),m:(function(m){ m=(m-12>=52)?m-12:m; while(m>84) m-=12; return m; })(n.m),v:n.v}); });   /* 84 위는 한 옥타브 더 내림(기타 높은 자리) */
             LN.sort(function(x,y){ return x.a-y.a||y.m-x.m; }); for(let i=LN.length-1;i>0;i--){ if(LN[i].a===LN[i-1].a) LN.splice(i,1); }
             let L2=LN.filter(function(x,i){ return !(i>0 && i<LN.length-1 && Math.abs(x.m-LN[i-1].m)>=12 && Math.abs(x.m-LN[i+1].m)>=12); });
             for(let i=0;i<L2.length-1;i++){ if(L2[i].a+L2[i].d>L2[i+1].a-10) L2[i].d=Math.max(30,L2[i+1].a-L2[i].a-10); }
@@ -33203,7 +33207,9 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
      애니만: 인트로 앞 절반 피아노 홀로(뒤 절반 베이스), 드럼은 버스에서 킥 1 3박 사이드스틱 2 4박 햇(첫 버스 앞 네 마디 4분, 뒤 8분), 구간 끝 필인(버스 끝 스네어와 탐, 프리코러스와 후렴 끝 꾸밈음 스네어 16분과 탐 넷, 후렴 끝에서 버스로 갈 때 탐 넷, 브리지 끝 스네어 빌드),
      크래시는 마디 첫 박만, 구간 첫 마디에서 네 마디마다, 세기 60 아래와 1/16박 안 두 번은 뺌, 드럼 없는 구간 첫 박은 크래시와 킥으로 맺음. 첫 프리코러스 기타는 빼고 첫 후렴에서 들어옴,
      피치카토는 같은 화음 마디가 있으면 네 마디 앞서 들어옴, 베이스가 들어온 뒤 피아노 43 아래 음은 옥타브 올림(겹치면 뺌), 바이올린 선율 CC1 -12(100 위로 안 감). 피아노 바이올린 +3 실측 보정은 뺌 */
-  if(ANI){ try{ const B=ppq*4, S16=Math.round(ppq/4); const dec2=dec;
+  /* ★ 2026-12-02 18:08 형 "애니오케는 마무리하고 다른거 적용하자": 장르 가리지 않는 손질(바이올린 CC1, 같은 음 찍기, 보잉 심벌 대신 서스펜디드 롤, 숨 고르기 뒤 1/16 숨과 롤 막음)은 같은 바이올린 선율을 쓰는 밴드 epic disney 에도. 나머지(인트로 홀로, 버스 킷, 필인, 크래시, 기타, 피치카토, 피아노, 마지막 후렴 기타)는 애니만 */
+  const EPD=(CX.app==='band' && /^(epic|disney)$/.test(genre));
+  if(ANI || EPD){ try{ const B=ppq*4, S16=Math.round(ppq/4); const dec2=dec;
     const SEC=[]; tracks[0].ev.forEach(function(e){ if(e.meta!==6) return; const tx=dec2.decode(new Uint8Array(e.d)).trim(); const m=/^(Intro|Verse|Pre-?Chorus|Chorus|Bridge|Outro)\b/i.exec(tx); if(m) SEC.push({a:e.a, k:m[1].toLowerCase().replace(/-/g,'')}); });
     SEC.sort(function(x,y){ return x.a-y.a; }); let END=0; live.forEach(function(t){ if(!t.del) notesOf(t).forEach(function(n){ if(n.z>END) END=n.z; }); });
     SEC.forEach(function(s,i){ s.z=(i+1<SEC.length)?SEC[i+1].a:Math.ceil(END/B)*B; });
@@ -33217,10 +33223,10 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     CHB.sort(function(x,y){ return x.a-y.a; }); const chordAt=function(a){ let c=''; for(let k=0;k<CHB.length && CHB[k].a<=a+5;k++) c=CHB[k].k; return c; };
     /* 인트로 */
     const intro=SEC.find(function(s){ return s.k==='intro'; });
-    if(intro){ const nb=Math.round((intro.z-intro.a)/B); const half=intro.a+Math.floor(nb/2)*B; let q=0;
+    if(ANI && intro){ const nb=Math.round((intro.z-intro.a)/B); const half=intro.a+Math.floor(nb/2)*B; let q=0;
       live.forEach(function(t){ if(t.del || t===pno) return; const r=role(t); if(!/Drum Kit|Bass|Guitar|2nd Piano|Arp Theme|Strings|Cellos|Timpani|Violin|Glock/.test(r)) return; const z=(t===kit)?intro.z:half;
         q+=kill(t, function(n){ return n.a>=intro.a-Math.round(ppq/8) && n.a<z; }); }); R.introSolo=q; }
-    if(kit){ const K=36, SN=38, SS=37, HH=42, CR=49, CR2=57, T1=48, T2=45, T3=43, T4=41; const isCr=function(m){ return m===CR||m===CR2; };
+    if(ANI && kit){ const K=36, SN=38, SS=37, HH=42, CR=49, CR2=57, T1=48, T2=45, T3=43, T4=41; const isCr=function(m){ return m===CR||m===CR2; };
       const cnt=function(a,z){ return notesOf(kit).filter(function(n){ return n.a>=a && n.a<z; }).length; };
       /* 버스 가벼운 박 */
       let firstV=true, lv=0; SEC.forEach(function(s){ if(s.k!=='verse') return; const fv=firstV; firstV=false; for(let a=s.a;a<s.z;a+=B){ const BN=notesOf(kit).filter(function(n){ return n.a>=a && n.a<a+B; }); if(!BN.length) continue; const oth=BN.filter(function(n){ return n.m!==K && !isCr(n.m); });
@@ -33248,14 +33254,14 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       R.crashOut=kill(kit, function(n){ return [...crDead].some(function(d){ return d.on===n.on; }); }); }
     /* 첫 프리코러스 기타 */
     const pc1=SEC.find(function(s){ return s.k==='prechorus'; });
-    if(gtr && pc1){ const nx=SEC.find(function(s){ return s.a>=pc1.z && s.k==='chorus'; }); if(nx && notesOf(gtr).some(function(n){ return n.a>=nx.a && n.a<nx.z; })) R.gtrLate=kill(gtr, function(n){ return n.a>=pc1.a-Math.round(ppq/8) && n.a<pc1.z-Math.round(ppq/8); }); }
+    if(ANI && gtr && pc1){ const nx=SEC.find(function(s){ return s.a>=pc1.z && s.k==='chorus'; }); if(nx && notesOf(gtr).some(function(n){ return n.a>=nx.a && n.a<nx.z; })) R.gtrLate=kill(gtr, function(n){ return n.a>=pc1.a-Math.round(ppq/8) && n.a<pc1.z-Math.round(ppq/8); }); }
     /* 피치카토 네 마디 앞서 */
-    if(pzT){ const PN=notesOf(pzT); const fb=Math.floor(Math.min.apply(null,PN.map(function(n){ return n.a; }))/B)*B; const v=SEC.find(function(s){ return s.a<=fb && fb<s.z; });
+    if(ANI && pzT){ const PN=notesOf(pzT); const fb=Math.floor(Math.min.apply(null,PN.map(function(n){ return n.a; }))/B)*B; const v=SEC.find(function(s){ return s.a<=fb && fb<s.z; });
       if(v && v.k==='verse'){ const ch=chOf(pzT); let k=0; for(let tb=fb-B; tb>=Math.max(v.a+4*B, fb-4*B); tb-=B){ const want=chordAt(tb); if(!want) break;   /* 앞으로 이어 붙는 마디만(한 마디만 외따로 들어오지 않게) */
           let sb=-1; for(let a=fb;a<END;a+=B){ if(chordAt(a)===want && PN.some(function(n){ return n.a>=a && n.a<a+B; })){ sb=a; break; } } if(sb<0) break;
           PN.filter(function(n){ return n.a>=sb && n.a<sb+B; }).forEach(function(n){ add(pzT,ch,n.a-sb+tb,Math.max(1,n.z-n.a),n.m,n.v-8); }); k++; } R.pizzEarly=k; } }
     /* 피아노 낮은 음 */
-    if(pno && bass){ const bs=Math.min.apply(null, notesOf(bass).map(function(n){ return n.a; })); const PN=notesOf(pno); const at={}; PN.forEach(function(n){ (at[n.a]=at[n.a]||new Set()).add(n.m); }); const drop=[]; let up=0;
+    if(ANI && pno && bass){ const bs=Math.min.apply(null, notesOf(bass).map(function(n){ return n.a; })); const PN=notesOf(pno); const at={}; PN.forEach(function(n){ (at[n.a]=at[n.a]||new Set()).add(n.m); }); const drop=[]; let up=0;
       PN.forEach(function(n){ if(n.a<bs || n.m>=43) return; const u=n.m+12; if(at[n.a].has(u)){ drop.push(n.on); return; } at[n.a].add(u); const c=n.on.st&15; const off=pno.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=u; if(off) off.d[0]=u; up++; pno.mod=true; });
       if(drop.length) kill(pno, function(n){ return drop.indexOf(n.on)>=0; }); R.pnoLow=[up, drop.length]; }
     /* 바이올린 선율 CC1 */
@@ -33296,7 +33302,7 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
-      if(fc && CHB.length){ const used=new Set(); live.forEach(function(t){ notesOn(t).forEach(function(e){ used.add(e.st&15); }); }); let ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !used.has(c)){ ch=c; break; } }
+      if(ANI && fc && CHB.length){ const used=new Set(); live.forEach(function(t){ notesOn(t).forEach(function(e){ used.add(e.st&15); }); }); let ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !used.has(c)){ ch=c; break; } }
         if(ch>=0){ const nm='Kontakt > Electric Mint (Melody) | Rhythm Guitar (final chorus power chords, amp CRUNCHY Skate Rock Doubled) [Gain -6dB]'; const g={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode(nm))},{a:0,o:-8,st:0xB0|ch,d:[7,Math.round(90*Math.pow(10,-6/40))]}], eot:0, nm:nm, mod:true, added:true};
           const PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; const rootAt=function(a){ let c=null; for(let k=0;k<CHB.length && CHB[k].a<=a+5;k++) c=CHB[k].k; if(!c) return null; let r=PC[c[0]]; if(c[1]==='#') r++; if(c[1]==='b') r--; return ((r%12)+12)%12; };
           const E8=Math.round(ppq/2); let k=0; const lastBar=fc.z-B;
@@ -33311,7 +33317,7 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
              1.4박 넘는 긴 음은 반 박 뒤부터 CC1(Vibrato ModW) 0 에서 70 으로.
              ★ 18:08 형 "디스토션이 너무 많이 걸린 것 같은데, 조금만 청량한 느낌": 앰프를 CRUNCHY 로(코드 Skate Rock Doubled, 선율 Tequila Drive Doubled). 다시 잰 것: 같은 페이더에서 코드 2.7 dB, 선율 10.5 dB 작아짐(Tequila 출력이 작음) → Gain -6, +4.5 */
           if(mel){ let c2=-1; for(let c=ch+1;c<16;c++){ if(c!==9 && !used.has(c)){ c2=c; break; } }
-            const LN=[]; notesOf(mel).forEach(function(n){ if(n.a<fc.a-ppq || n.a>=fc.z) return; const q=Math.round(n.a/E8)*E8; if(q<fc.a) return; LN.push({a:q,d:Math.max(1,n.z-n.a),m:(n.m-12>=52?n.m-12:n.m),v:n.v}); });
+            const LN=[]; notesOf(mel).forEach(function(n){ if(n.a<fc.a-ppq || n.a>=fc.z) return; const q=Math.round(n.a/E8)*E8; if(q<fc.a) return; LN.push({a:q,d:Math.max(1,n.z-n.a),m:(function(m){ m=(m-12>=52)?m-12:m; while(m>84) m-=12; return m; })(n.m),v:n.v}); });   /* 84 위는 한 옥타브 더 내림(기타 높은 자리) */
             LN.sort(function(x,y){ return x.a-y.a||y.m-x.m; }); for(let i=LN.length-1;i>0;i--){ if(LN[i].a===LN[i-1].a) LN.splice(i,1); }
             let L2=LN.filter(function(x,i){ return !(i>0 && i<LN.length-1 && Math.abs(x.m-LN[i-1].m)>=12 && Math.abs(x.m-LN[i+1].m)>=12); });
             for(let i=0;i<L2.length-1;i++){ if(L2[i].a+L2[i].d>L2[i+1].a-10) L2[i].d=Math.max(30,L2[i+1].a-L2[i].a-10); }
@@ -65083,7 +65089,9 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
      애니만: 인트로 앞 절반 피아노 홀로(뒤 절반 베이스), 드럼은 버스에서 킥 1 3박 사이드스틱 2 4박 햇(첫 버스 앞 네 마디 4분, 뒤 8분), 구간 끝 필인(버스 끝 스네어와 탐, 프리코러스와 후렴 끝 꾸밈음 스네어 16분과 탐 넷, 후렴 끝에서 버스로 갈 때 탐 넷, 브리지 끝 스네어 빌드),
      크래시는 마디 첫 박만, 구간 첫 마디에서 네 마디마다, 세기 60 아래와 1/16박 안 두 번은 뺌, 드럼 없는 구간 첫 박은 크래시와 킥으로 맺음. 첫 프리코러스 기타는 빼고 첫 후렴에서 들어옴,
      피치카토는 같은 화음 마디가 있으면 네 마디 앞서 들어옴, 베이스가 들어온 뒤 피아노 43 아래 음은 옥타브 올림(겹치면 뺌), 바이올린 선율 CC1 -12(100 위로 안 감). 피아노 바이올린 +3 실측 보정은 뺌 */
-  if(ANI){ try{ const B=ppq*4, S16=Math.round(ppq/4); const dec2=dec;
+  /* ★ 2026-12-02 18:08 형 "애니오케는 마무리하고 다른거 적용하자": 장르 가리지 않는 손질(바이올린 CC1, 같은 음 찍기, 보잉 심벌 대신 서스펜디드 롤, 숨 고르기 뒤 1/16 숨과 롤 막음)은 같은 바이올린 선율을 쓰는 밴드 epic disney 에도. 나머지(인트로 홀로, 버스 킷, 필인, 크래시, 기타, 피치카토, 피아노, 마지막 후렴 기타)는 애니만 */
+  const EPD=(CX.app==='band' && /^(epic|disney)$/.test(genre));
+  if(ANI || EPD){ try{ const B=ppq*4, S16=Math.round(ppq/4); const dec2=dec;
     const SEC=[]; tracks[0].ev.forEach(function(e){ if(e.meta!==6) return; const tx=dec2.decode(new Uint8Array(e.d)).trim(); const m=/^(Intro|Verse|Pre-?Chorus|Chorus|Bridge|Outro)\b/i.exec(tx); if(m) SEC.push({a:e.a, k:m[1].toLowerCase().replace(/-/g,'')}); });
     SEC.sort(function(x,y){ return x.a-y.a; }); let END=0; live.forEach(function(t){ if(!t.del) notesOf(t).forEach(function(n){ if(n.z>END) END=n.z; }); });
     SEC.forEach(function(s,i){ s.z=(i+1<SEC.length)?SEC[i+1].a:Math.ceil(END/B)*B; });
@@ -65097,10 +65105,10 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     CHB.sort(function(x,y){ return x.a-y.a; }); const chordAt=function(a){ let c=''; for(let k=0;k<CHB.length && CHB[k].a<=a+5;k++) c=CHB[k].k; return c; };
     /* 인트로 */
     const intro=SEC.find(function(s){ return s.k==='intro'; });
-    if(intro){ const nb=Math.round((intro.z-intro.a)/B); const half=intro.a+Math.floor(nb/2)*B; let q=0;
+    if(ANI && intro){ const nb=Math.round((intro.z-intro.a)/B); const half=intro.a+Math.floor(nb/2)*B; let q=0;
       live.forEach(function(t){ if(t.del || t===pno) return; const r=role(t); if(!/Drum Kit|Bass|Guitar|2nd Piano|Arp Theme|Strings|Cellos|Timpani|Violin|Glock/.test(r)) return; const z=(t===kit)?intro.z:half;
         q+=kill(t, function(n){ return n.a>=intro.a-Math.round(ppq/8) && n.a<z; }); }); R.introSolo=q; }
-    if(kit){ const K=36, SN=38, SS=37, HH=42, CR=49, CR2=57, T1=48, T2=45, T3=43, T4=41; const isCr=function(m){ return m===CR||m===CR2; };
+    if(ANI && kit){ const K=36, SN=38, SS=37, HH=42, CR=49, CR2=57, T1=48, T2=45, T3=43, T4=41; const isCr=function(m){ return m===CR||m===CR2; };
       const cnt=function(a,z){ return notesOf(kit).filter(function(n){ return n.a>=a && n.a<z; }).length; };
       /* 버스 가벼운 박 */
       let firstV=true, lv=0; SEC.forEach(function(s){ if(s.k!=='verse') return; const fv=firstV; firstV=false; for(let a=s.a;a<s.z;a+=B){ const BN=notesOf(kit).filter(function(n){ return n.a>=a && n.a<a+B; }); if(!BN.length) continue; const oth=BN.filter(function(n){ return n.m!==K && !isCr(n.m); });
@@ -65128,14 +65136,14 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       R.crashOut=kill(kit, function(n){ return [...crDead].some(function(d){ return d.on===n.on; }); }); }
     /* 첫 프리코러스 기타 */
     const pc1=SEC.find(function(s){ return s.k==='prechorus'; });
-    if(gtr && pc1){ const nx=SEC.find(function(s){ return s.a>=pc1.z && s.k==='chorus'; }); if(nx && notesOf(gtr).some(function(n){ return n.a>=nx.a && n.a<nx.z; })) R.gtrLate=kill(gtr, function(n){ return n.a>=pc1.a-Math.round(ppq/8) && n.a<pc1.z-Math.round(ppq/8); }); }
+    if(ANI && gtr && pc1){ const nx=SEC.find(function(s){ return s.a>=pc1.z && s.k==='chorus'; }); if(nx && notesOf(gtr).some(function(n){ return n.a>=nx.a && n.a<nx.z; })) R.gtrLate=kill(gtr, function(n){ return n.a>=pc1.a-Math.round(ppq/8) && n.a<pc1.z-Math.round(ppq/8); }); }
     /* 피치카토 네 마디 앞서 */
-    if(pzT){ const PN=notesOf(pzT); const fb=Math.floor(Math.min.apply(null,PN.map(function(n){ return n.a; }))/B)*B; const v=SEC.find(function(s){ return s.a<=fb && fb<s.z; });
+    if(ANI && pzT){ const PN=notesOf(pzT); const fb=Math.floor(Math.min.apply(null,PN.map(function(n){ return n.a; }))/B)*B; const v=SEC.find(function(s){ return s.a<=fb && fb<s.z; });
       if(v && v.k==='verse'){ const ch=chOf(pzT); let k=0; for(let tb=fb-B; tb>=Math.max(v.a+4*B, fb-4*B); tb-=B){ const want=chordAt(tb); if(!want) break;   /* 앞으로 이어 붙는 마디만(한 마디만 외따로 들어오지 않게) */
           let sb=-1; for(let a=fb;a<END;a+=B){ if(chordAt(a)===want && PN.some(function(n){ return n.a>=a && n.a<a+B; })){ sb=a; break; } } if(sb<0) break;
           PN.filter(function(n){ return n.a>=sb && n.a<sb+B; }).forEach(function(n){ add(pzT,ch,n.a-sb+tb,Math.max(1,n.z-n.a),n.m,n.v-8); }); k++; } R.pizzEarly=k; } }
     /* 피아노 낮은 음 */
-    if(pno && bass){ const bs=Math.min.apply(null, notesOf(bass).map(function(n){ return n.a; })); const PN=notesOf(pno); const at={}; PN.forEach(function(n){ (at[n.a]=at[n.a]||new Set()).add(n.m); }); const drop=[]; let up=0;
+    if(ANI && pno && bass){ const bs=Math.min.apply(null, notesOf(bass).map(function(n){ return n.a; })); const PN=notesOf(pno); const at={}; PN.forEach(function(n){ (at[n.a]=at[n.a]||new Set()).add(n.m); }); const drop=[]; let up=0;
       PN.forEach(function(n){ if(n.a<bs || n.m>=43) return; const u=n.m+12; if(at[n.a].has(u)){ drop.push(n.on); return; } at[n.a].add(u); const c=n.on.st&15; const off=pno.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=u; if(off) off.d[0]=u; up++; pno.mod=true; });
       if(drop.length) kill(pno, function(n){ return drop.indexOf(n.on)>=0; }); R.pnoLow=[up, drop.length]; }
     /* 바이올린 선율 CC1 */
@@ -65176,7 +65184,7 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
-      if(fc && CHB.length){ const used=new Set(); live.forEach(function(t){ notesOn(t).forEach(function(e){ used.add(e.st&15); }); }); let ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !used.has(c)){ ch=c; break; } }
+      if(ANI && fc && CHB.length){ const used=new Set(); live.forEach(function(t){ notesOn(t).forEach(function(e){ used.add(e.st&15); }); }); let ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !used.has(c)){ ch=c; break; } }
         if(ch>=0){ const nm='Kontakt > Electric Mint (Melody) | Rhythm Guitar (final chorus power chords, amp CRUNCHY Skate Rock Doubled) [Gain -6dB]'; const g={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode(nm))},{a:0,o:-8,st:0xB0|ch,d:[7,Math.round(90*Math.pow(10,-6/40))]}], eot:0, nm:nm, mod:true, added:true};
           const PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; const rootAt=function(a){ let c=null; for(let k=0;k<CHB.length && CHB[k].a<=a+5;k++) c=CHB[k].k; if(!c) return null; let r=PC[c[0]]; if(c[1]==='#') r++; if(c[1]==='b') r--; return ((r%12)+12)%12; };
           const E8=Math.round(ppq/2); let k=0; const lastBar=fc.z-B;
@@ -65191,7 +65199,7 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
              1.4박 넘는 긴 음은 반 박 뒤부터 CC1(Vibrato ModW) 0 에서 70 으로.
              ★ 18:08 형 "디스토션이 너무 많이 걸린 것 같은데, 조금만 청량한 느낌": 앰프를 CRUNCHY 로(코드 Skate Rock Doubled, 선율 Tequila Drive Doubled). 다시 잰 것: 같은 페이더에서 코드 2.7 dB, 선율 10.5 dB 작아짐(Tequila 출력이 작음) → Gain -6, +4.5 */
           if(mel){ let c2=-1; for(let c=ch+1;c<16;c++){ if(c!==9 && !used.has(c)){ c2=c; break; } }
-            const LN=[]; notesOf(mel).forEach(function(n){ if(n.a<fc.a-ppq || n.a>=fc.z) return; const q=Math.round(n.a/E8)*E8; if(q<fc.a) return; LN.push({a:q,d:Math.max(1,n.z-n.a),m:(n.m-12>=52?n.m-12:n.m),v:n.v}); });
+            const LN=[]; notesOf(mel).forEach(function(n){ if(n.a<fc.a-ppq || n.a>=fc.z) return; const q=Math.round(n.a/E8)*E8; if(q<fc.a) return; LN.push({a:q,d:Math.max(1,n.z-n.a),m:(function(m){ m=(m-12>=52)?m-12:m; while(m>84) m-=12; return m; })(n.m),v:n.v}); });   /* 84 위는 한 옥타브 더 내림(기타 높은 자리) */
             LN.sort(function(x,y){ return x.a-y.a||y.m-x.m; }); for(let i=LN.length-1;i>0;i--){ if(LN[i].a===LN[i-1].a) LN.splice(i,1); }
             let L2=LN.filter(function(x,i){ return !(i>0 && i<LN.length-1 && Math.abs(x.m-LN[i-1].m)>=12 && Math.abs(x.m-LN[i+1].m)>=12); });
             for(let i=0;i<L2.length-1;i++){ if(L2[i].a+L2[i].d>L2[i+1].a-10) L2[i].d=Math.max(30,L2[i+1].a-L2[i].a-10); }
@@ -100053,7 +100061,9 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
      애니만: 인트로 앞 절반 피아노 홀로(뒤 절반 베이스), 드럼은 버스에서 킥 1 3박 사이드스틱 2 4박 햇(첫 버스 앞 네 마디 4분, 뒤 8분), 구간 끝 필인(버스 끝 스네어와 탐, 프리코러스와 후렴 끝 꾸밈음 스네어 16분과 탐 넷, 후렴 끝에서 버스로 갈 때 탐 넷, 브리지 끝 스네어 빌드),
      크래시는 마디 첫 박만, 구간 첫 마디에서 네 마디마다, 세기 60 아래와 1/16박 안 두 번은 뺌, 드럼 없는 구간 첫 박은 크래시와 킥으로 맺음. 첫 프리코러스 기타는 빼고 첫 후렴에서 들어옴,
      피치카토는 같은 화음 마디가 있으면 네 마디 앞서 들어옴, 베이스가 들어온 뒤 피아노 43 아래 음은 옥타브 올림(겹치면 뺌), 바이올린 선율 CC1 -12(100 위로 안 감). 피아노 바이올린 +3 실측 보정은 뺌 */
-  if(ANI){ try{ const B=ppq*4, S16=Math.round(ppq/4); const dec2=dec;
+  /* ★ 2026-12-02 18:08 형 "애니오케는 마무리하고 다른거 적용하자": 장르 가리지 않는 손질(바이올린 CC1, 같은 음 찍기, 보잉 심벌 대신 서스펜디드 롤, 숨 고르기 뒤 1/16 숨과 롤 막음)은 같은 바이올린 선율을 쓰는 밴드 epic disney 에도. 나머지(인트로 홀로, 버스 킷, 필인, 크래시, 기타, 피치카토, 피아노, 마지막 후렴 기타)는 애니만 */
+  const EPD=(CX.app==='band' && /^(epic|disney)$/.test(genre));
+  if(ANI || EPD){ try{ const B=ppq*4, S16=Math.round(ppq/4); const dec2=dec;
     const SEC=[]; tracks[0].ev.forEach(function(e){ if(e.meta!==6) return; const tx=dec2.decode(new Uint8Array(e.d)).trim(); const m=/^(Intro|Verse|Pre-?Chorus|Chorus|Bridge|Outro)\b/i.exec(tx); if(m) SEC.push({a:e.a, k:m[1].toLowerCase().replace(/-/g,'')}); });
     SEC.sort(function(x,y){ return x.a-y.a; }); let END=0; live.forEach(function(t){ if(!t.del) notesOf(t).forEach(function(n){ if(n.z>END) END=n.z; }); });
     SEC.forEach(function(s,i){ s.z=(i+1<SEC.length)?SEC[i+1].a:Math.ceil(END/B)*B; });
@@ -100067,10 +100077,10 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     CHB.sort(function(x,y){ return x.a-y.a; }); const chordAt=function(a){ let c=''; for(let k=0;k<CHB.length && CHB[k].a<=a+5;k++) c=CHB[k].k; return c; };
     /* 인트로 */
     const intro=SEC.find(function(s){ return s.k==='intro'; });
-    if(intro){ const nb=Math.round((intro.z-intro.a)/B); const half=intro.a+Math.floor(nb/2)*B; let q=0;
+    if(ANI && intro){ const nb=Math.round((intro.z-intro.a)/B); const half=intro.a+Math.floor(nb/2)*B; let q=0;
       live.forEach(function(t){ if(t.del || t===pno) return; const r=role(t); if(!/Drum Kit|Bass|Guitar|2nd Piano|Arp Theme|Strings|Cellos|Timpani|Violin|Glock/.test(r)) return; const z=(t===kit)?intro.z:half;
         q+=kill(t, function(n){ return n.a>=intro.a-Math.round(ppq/8) && n.a<z; }); }); R.introSolo=q; }
-    if(kit){ const K=36, SN=38, SS=37, HH=42, CR=49, CR2=57, T1=48, T2=45, T3=43, T4=41; const isCr=function(m){ return m===CR||m===CR2; };
+    if(ANI && kit){ const K=36, SN=38, SS=37, HH=42, CR=49, CR2=57, T1=48, T2=45, T3=43, T4=41; const isCr=function(m){ return m===CR||m===CR2; };
       const cnt=function(a,z){ return notesOf(kit).filter(function(n){ return n.a>=a && n.a<z; }).length; };
       /* 버스 가벼운 박 */
       let firstV=true, lv=0; SEC.forEach(function(s){ if(s.k!=='verse') return; const fv=firstV; firstV=false; for(let a=s.a;a<s.z;a+=B){ const BN=notesOf(kit).filter(function(n){ return n.a>=a && n.a<a+B; }); if(!BN.length) continue; const oth=BN.filter(function(n){ return n.m!==K && !isCr(n.m); });
@@ -100098,14 +100108,14 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       R.crashOut=kill(kit, function(n){ return [...crDead].some(function(d){ return d.on===n.on; }); }); }
     /* 첫 프리코러스 기타 */
     const pc1=SEC.find(function(s){ return s.k==='prechorus'; });
-    if(gtr && pc1){ const nx=SEC.find(function(s){ return s.a>=pc1.z && s.k==='chorus'; }); if(nx && notesOf(gtr).some(function(n){ return n.a>=nx.a && n.a<nx.z; })) R.gtrLate=kill(gtr, function(n){ return n.a>=pc1.a-Math.round(ppq/8) && n.a<pc1.z-Math.round(ppq/8); }); }
+    if(ANI && gtr && pc1){ const nx=SEC.find(function(s){ return s.a>=pc1.z && s.k==='chorus'; }); if(nx && notesOf(gtr).some(function(n){ return n.a>=nx.a && n.a<nx.z; })) R.gtrLate=kill(gtr, function(n){ return n.a>=pc1.a-Math.round(ppq/8) && n.a<pc1.z-Math.round(ppq/8); }); }
     /* 피치카토 네 마디 앞서 */
-    if(pzT){ const PN=notesOf(pzT); const fb=Math.floor(Math.min.apply(null,PN.map(function(n){ return n.a; }))/B)*B; const v=SEC.find(function(s){ return s.a<=fb && fb<s.z; });
+    if(ANI && pzT){ const PN=notesOf(pzT); const fb=Math.floor(Math.min.apply(null,PN.map(function(n){ return n.a; }))/B)*B; const v=SEC.find(function(s){ return s.a<=fb && fb<s.z; });
       if(v && v.k==='verse'){ const ch=chOf(pzT); let k=0; for(let tb=fb-B; tb>=Math.max(v.a+4*B, fb-4*B); tb-=B){ const want=chordAt(tb); if(!want) break;   /* 앞으로 이어 붙는 마디만(한 마디만 외따로 들어오지 않게) */
           let sb=-1; for(let a=fb;a<END;a+=B){ if(chordAt(a)===want && PN.some(function(n){ return n.a>=a && n.a<a+B; })){ sb=a; break; } } if(sb<0) break;
           PN.filter(function(n){ return n.a>=sb && n.a<sb+B; }).forEach(function(n){ add(pzT,ch,n.a-sb+tb,Math.max(1,n.z-n.a),n.m,n.v-8); }); k++; } R.pizzEarly=k; } }
     /* 피아노 낮은 음 */
-    if(pno && bass){ const bs=Math.min.apply(null, notesOf(bass).map(function(n){ return n.a; })); const PN=notesOf(pno); const at={}; PN.forEach(function(n){ (at[n.a]=at[n.a]||new Set()).add(n.m); }); const drop=[]; let up=0;
+    if(ANI && pno && bass){ const bs=Math.min.apply(null, notesOf(bass).map(function(n){ return n.a; })); const PN=notesOf(pno); const at={}; PN.forEach(function(n){ (at[n.a]=at[n.a]||new Set()).add(n.m); }); const drop=[]; let up=0;
       PN.forEach(function(n){ if(n.a<bs || n.m>=43) return; const u=n.m+12; if(at[n.a].has(u)){ drop.push(n.on); return; } at[n.a].add(u); const c=n.on.st&15; const off=pno.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=u; if(off) off.d[0]=u; up++; pno.mod=true; });
       if(drop.length) kill(pno, function(n){ return drop.indexOf(n.on)>=0; }); R.pnoLow=[up, drop.length]; }
     /* 바이올린 선율 CC1 */
@@ -100146,7 +100156,7 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
-      if(fc && CHB.length){ const used=new Set(); live.forEach(function(t){ notesOn(t).forEach(function(e){ used.add(e.st&15); }); }); let ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !used.has(c)){ ch=c; break; } }
+      if(ANI && fc && CHB.length){ const used=new Set(); live.forEach(function(t){ notesOn(t).forEach(function(e){ used.add(e.st&15); }); }); let ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !used.has(c)){ ch=c; break; } }
         if(ch>=0){ const nm='Kontakt > Electric Mint (Melody) | Rhythm Guitar (final chorus power chords, amp CRUNCHY Skate Rock Doubled) [Gain -6dB]'; const g={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode(nm))},{a:0,o:-8,st:0xB0|ch,d:[7,Math.round(90*Math.pow(10,-6/40))]}], eot:0, nm:nm, mod:true, added:true};
           const PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; const rootAt=function(a){ let c=null; for(let k=0;k<CHB.length && CHB[k].a<=a+5;k++) c=CHB[k].k; if(!c) return null; let r=PC[c[0]]; if(c[1]==='#') r++; if(c[1]==='b') r--; return ((r%12)+12)%12; };
           const E8=Math.round(ppq/2); let k=0; const lastBar=fc.z-B;
@@ -100161,7 +100171,7 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
              1.4박 넘는 긴 음은 반 박 뒤부터 CC1(Vibrato ModW) 0 에서 70 으로.
              ★ 18:08 형 "디스토션이 너무 많이 걸린 것 같은데, 조금만 청량한 느낌": 앰프를 CRUNCHY 로(코드 Skate Rock Doubled, 선율 Tequila Drive Doubled). 다시 잰 것: 같은 페이더에서 코드 2.7 dB, 선율 10.5 dB 작아짐(Tequila 출력이 작음) → Gain -6, +4.5 */
           if(mel){ let c2=-1; for(let c=ch+1;c<16;c++){ if(c!==9 && !used.has(c)){ c2=c; break; } }
-            const LN=[]; notesOf(mel).forEach(function(n){ if(n.a<fc.a-ppq || n.a>=fc.z) return; const q=Math.round(n.a/E8)*E8; if(q<fc.a) return; LN.push({a:q,d:Math.max(1,n.z-n.a),m:(n.m-12>=52?n.m-12:n.m),v:n.v}); });
+            const LN=[]; notesOf(mel).forEach(function(n){ if(n.a<fc.a-ppq || n.a>=fc.z) return; const q=Math.round(n.a/E8)*E8; if(q<fc.a) return; LN.push({a:q,d:Math.max(1,n.z-n.a),m:(function(m){ m=(m-12>=52)?m-12:m; while(m>84) m-=12; return m; })(n.m),v:n.v}); });   /* 84 위는 한 옥타브 더 내림(기타 높은 자리) */
             LN.sort(function(x,y){ return x.a-y.a||y.m-x.m; }); for(let i=LN.length-1;i>0;i--){ if(LN[i].a===LN[i-1].a) LN.splice(i,1); }
             let L2=LN.filter(function(x,i){ return !(i>0 && i<LN.length-1 && Math.abs(x.m-LN[i-1].m)>=12 && Math.abs(x.m-LN[i+1].m)>=12); });
             for(let i=0;i<L2.length-1;i++){ if(L2[i].a+L2[i].d>L2[i+1].a-10) L2[i].d=Math.max(30,L2[i+1].a-L2[i].a-10); }
@@ -114757,7 +114767,9 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
      애니만: 인트로 앞 절반 피아노 홀로(뒤 절반 베이스), 드럼은 버스에서 킥 1 3박 사이드스틱 2 4박 햇(첫 버스 앞 네 마디 4분, 뒤 8분), 구간 끝 필인(버스 끝 스네어와 탐, 프리코러스와 후렴 끝 꾸밈음 스네어 16분과 탐 넷, 후렴 끝에서 버스로 갈 때 탐 넷, 브리지 끝 스네어 빌드),
      크래시는 마디 첫 박만, 구간 첫 마디에서 네 마디마다, 세기 60 아래와 1/16박 안 두 번은 뺌, 드럼 없는 구간 첫 박은 크래시와 킥으로 맺음. 첫 프리코러스 기타는 빼고 첫 후렴에서 들어옴,
      피치카토는 같은 화음 마디가 있으면 네 마디 앞서 들어옴, 베이스가 들어온 뒤 피아노 43 아래 음은 옥타브 올림(겹치면 뺌), 바이올린 선율 CC1 -12(100 위로 안 감). 피아노 바이올린 +3 실측 보정은 뺌 */
-  if(ANI){ try{ const B=ppq*4, S16=Math.round(ppq/4); const dec2=dec;
+  /* ★ 2026-12-02 18:08 형 "애니오케는 마무리하고 다른거 적용하자": 장르 가리지 않는 손질(바이올린 CC1, 같은 음 찍기, 보잉 심벌 대신 서스펜디드 롤, 숨 고르기 뒤 1/16 숨과 롤 막음)은 같은 바이올린 선율을 쓰는 밴드 epic disney 에도. 나머지(인트로 홀로, 버스 킷, 필인, 크래시, 기타, 피치카토, 피아노, 마지막 후렴 기타)는 애니만 */
+  const EPD=(CX.app==='band' && /^(epic|disney)$/.test(genre));
+  if(ANI || EPD){ try{ const B=ppq*4, S16=Math.round(ppq/4); const dec2=dec;
     const SEC=[]; tracks[0].ev.forEach(function(e){ if(e.meta!==6) return; const tx=dec2.decode(new Uint8Array(e.d)).trim(); const m=/^(Intro|Verse|Pre-?Chorus|Chorus|Bridge|Outro)\b/i.exec(tx); if(m) SEC.push({a:e.a, k:m[1].toLowerCase().replace(/-/g,'')}); });
     SEC.sort(function(x,y){ return x.a-y.a; }); let END=0; live.forEach(function(t){ if(!t.del) notesOf(t).forEach(function(n){ if(n.z>END) END=n.z; }); });
     SEC.forEach(function(s,i){ s.z=(i+1<SEC.length)?SEC[i+1].a:Math.ceil(END/B)*B; });
@@ -114771,10 +114783,10 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     CHB.sort(function(x,y){ return x.a-y.a; }); const chordAt=function(a){ let c=''; for(let k=0;k<CHB.length && CHB[k].a<=a+5;k++) c=CHB[k].k; return c; };
     /* 인트로 */
     const intro=SEC.find(function(s){ return s.k==='intro'; });
-    if(intro){ const nb=Math.round((intro.z-intro.a)/B); const half=intro.a+Math.floor(nb/2)*B; let q=0;
+    if(ANI && intro){ const nb=Math.round((intro.z-intro.a)/B); const half=intro.a+Math.floor(nb/2)*B; let q=0;
       live.forEach(function(t){ if(t.del || t===pno) return; const r=role(t); if(!/Drum Kit|Bass|Guitar|2nd Piano|Arp Theme|Strings|Cellos|Timpani|Violin|Glock/.test(r)) return; const z=(t===kit)?intro.z:half;
         q+=kill(t, function(n){ return n.a>=intro.a-Math.round(ppq/8) && n.a<z; }); }); R.introSolo=q; }
-    if(kit){ const K=36, SN=38, SS=37, HH=42, CR=49, CR2=57, T1=48, T2=45, T3=43, T4=41; const isCr=function(m){ return m===CR||m===CR2; };
+    if(ANI && kit){ const K=36, SN=38, SS=37, HH=42, CR=49, CR2=57, T1=48, T2=45, T3=43, T4=41; const isCr=function(m){ return m===CR||m===CR2; };
       const cnt=function(a,z){ return notesOf(kit).filter(function(n){ return n.a>=a && n.a<z; }).length; };
       /* 버스 가벼운 박 */
       let firstV=true, lv=0; SEC.forEach(function(s){ if(s.k!=='verse') return; const fv=firstV; firstV=false; for(let a=s.a;a<s.z;a+=B){ const BN=notesOf(kit).filter(function(n){ return n.a>=a && n.a<a+B; }); if(!BN.length) continue; const oth=BN.filter(function(n){ return n.m!==K && !isCr(n.m); });
@@ -114802,14 +114814,14 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
       R.crashOut=kill(kit, function(n){ return [...crDead].some(function(d){ return d.on===n.on; }); }); }
     /* 첫 프리코러스 기타 */
     const pc1=SEC.find(function(s){ return s.k==='prechorus'; });
-    if(gtr && pc1){ const nx=SEC.find(function(s){ return s.a>=pc1.z && s.k==='chorus'; }); if(nx && notesOf(gtr).some(function(n){ return n.a>=nx.a && n.a<nx.z; })) R.gtrLate=kill(gtr, function(n){ return n.a>=pc1.a-Math.round(ppq/8) && n.a<pc1.z-Math.round(ppq/8); }); }
+    if(ANI && gtr && pc1){ const nx=SEC.find(function(s){ return s.a>=pc1.z && s.k==='chorus'; }); if(nx && notesOf(gtr).some(function(n){ return n.a>=nx.a && n.a<nx.z; })) R.gtrLate=kill(gtr, function(n){ return n.a>=pc1.a-Math.round(ppq/8) && n.a<pc1.z-Math.round(ppq/8); }); }
     /* 피치카토 네 마디 앞서 */
-    if(pzT){ const PN=notesOf(pzT); const fb=Math.floor(Math.min.apply(null,PN.map(function(n){ return n.a; }))/B)*B; const v=SEC.find(function(s){ return s.a<=fb && fb<s.z; });
+    if(ANI && pzT){ const PN=notesOf(pzT); const fb=Math.floor(Math.min.apply(null,PN.map(function(n){ return n.a; }))/B)*B; const v=SEC.find(function(s){ return s.a<=fb && fb<s.z; });
       if(v && v.k==='verse'){ const ch=chOf(pzT); let k=0; for(let tb=fb-B; tb>=Math.max(v.a+4*B, fb-4*B); tb-=B){ const want=chordAt(tb); if(!want) break;   /* 앞으로 이어 붙는 마디만(한 마디만 외따로 들어오지 않게) */
           let sb=-1; for(let a=fb;a<END;a+=B){ if(chordAt(a)===want && PN.some(function(n){ return n.a>=a && n.a<a+B; })){ sb=a; break; } } if(sb<0) break;
           PN.filter(function(n){ return n.a>=sb && n.a<sb+B; }).forEach(function(n){ add(pzT,ch,n.a-sb+tb,Math.max(1,n.z-n.a),n.m,n.v-8); }); k++; } R.pizzEarly=k; } }
     /* 피아노 낮은 음 */
-    if(pno && bass){ const bs=Math.min.apply(null, notesOf(bass).map(function(n){ return n.a; })); const PN=notesOf(pno); const at={}; PN.forEach(function(n){ (at[n.a]=at[n.a]||new Set()).add(n.m); }); const drop=[]; let up=0;
+    if(ANI && pno && bass){ const bs=Math.min.apply(null, notesOf(bass).map(function(n){ return n.a; })); const PN=notesOf(pno); const at={}; PN.forEach(function(n){ (at[n.a]=at[n.a]||new Set()).add(n.m); }); const drop=[]; let up=0;
       PN.forEach(function(n){ if(n.a<bs || n.m>=43) return; const u=n.m+12; if(at[n.a].has(u)){ drop.push(n.on); return; } at[n.a].add(u); const c=n.on.st&15; const off=pno.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=u; if(off) off.d[0]=u; up++; pno.mod=true; });
       if(drop.length) kill(pno, function(n){ return drop.indexOf(n.on)>=0; }); R.pnoLow=[up, drop.length]; }
     /* 바이올린 선율 CC1 */
@@ -114850,7 +114862,7 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
-      if(fc && CHB.length){ const used=new Set(); live.forEach(function(t){ notesOn(t).forEach(function(e){ used.add(e.st&15); }); }); let ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !used.has(c)){ ch=c; break; } }
+      if(ANI && fc && CHB.length){ const used=new Set(); live.forEach(function(t){ notesOn(t).forEach(function(e){ used.add(e.st&15); }); }); let ch=-1; for(let c=0;c<16;c++){ if(c!==9 && !used.has(c)){ ch=c; break; } }
         if(ch>=0){ const nm='Kontakt > Electric Mint (Melody) | Rhythm Guitar (final chorus power chords, amp CRUNCHY Skate Rock Doubled) [Gain -6dB]'; const g={ev:[{a:0,o:-9,meta:3,d:Array.from(enc.encode(nm))},{a:0,o:-8,st:0xB0|ch,d:[7,Math.round(90*Math.pow(10,-6/40))]}], eot:0, nm:nm, mod:true, added:true};
           const PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; const rootAt=function(a){ let c=null; for(let k=0;k<CHB.length && CHB[k].a<=a+5;k++) c=CHB[k].k; if(!c) return null; let r=PC[c[0]]; if(c[1]==='#') r++; if(c[1]==='b') r--; return ((r%12)+12)%12; };
           const E8=Math.round(ppq/2); let k=0; const lastBar=fc.z-B;
@@ -114865,7 +114877,7 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
              1.4박 넘는 긴 음은 반 박 뒤부터 CC1(Vibrato ModW) 0 에서 70 으로.
              ★ 18:08 형 "디스토션이 너무 많이 걸린 것 같은데, 조금만 청량한 느낌": 앰프를 CRUNCHY 로(코드 Skate Rock Doubled, 선율 Tequila Drive Doubled). 다시 잰 것: 같은 페이더에서 코드 2.7 dB, 선율 10.5 dB 작아짐(Tequila 출력이 작음) → Gain -6, +4.5 */
           if(mel){ let c2=-1; for(let c=ch+1;c<16;c++){ if(c!==9 && !used.has(c)){ c2=c; break; } }
-            const LN=[]; notesOf(mel).forEach(function(n){ if(n.a<fc.a-ppq || n.a>=fc.z) return; const q=Math.round(n.a/E8)*E8; if(q<fc.a) return; LN.push({a:q,d:Math.max(1,n.z-n.a),m:(n.m-12>=52?n.m-12:n.m),v:n.v}); });
+            const LN=[]; notesOf(mel).forEach(function(n){ if(n.a<fc.a-ppq || n.a>=fc.z) return; const q=Math.round(n.a/E8)*E8; if(q<fc.a) return; LN.push({a:q,d:Math.max(1,n.z-n.a),m:(function(m){ m=(m-12>=52)?m-12:m; while(m>84) m-=12; return m; })(n.m),v:n.v}); });   /* 84 위는 한 옥타브 더 내림(기타 높은 자리) */
             LN.sort(function(x,y){ return x.a-y.a||y.m-x.m; }); for(let i=LN.length-1;i>0;i--){ if(LN[i].a===LN[i-1].a) LN.splice(i,1); }
             let L2=LN.filter(function(x,i){ return !(i>0 && i<LN.length-1 && Math.abs(x.m-LN[i-1].m)>=12 && Math.abs(x.m-LN[i+1].m)>=12); });
             for(let i=0;i<L2.length-1;i++){ if(L2[i].a+L2[i].d>L2[i+1].a-10) L2[i].d=Math.max(30,L2[i+1].a-L2[i].a-10); }
