@@ -5558,6 +5558,38 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     /* ★ 2026-12-02 19:00 형 (에픽 v1) "콘트라가 너무 큰 것 같아": 잰 것(에픽 1202 로직 홀로 바운스): Low Strings (Celli+Basses) 콘트라베이스 패치가 -29.1 LUFS 로 전체(-23.0)의 6 dB 아래, 60~250 Hz 에서 전체의 -5~-6 dB(곧 그 대역 1/4 남짓), 인트로 버스에선 거의 전부.
        → 에픽은 그 트랙 Gain -5 dB(로직은 CC7 이 페이더를 덮으므로 Gain 이름과 CC7 로) */
     if(genre==='epic'){ live.forEach(function(t){ if(!t.del && /Low Strings/.test(role(t)) && notesOn(t).length){ setGain(t, gainOf(t)-5); R.lowStr=gainOf(t); } }); }
+    /* ★ 2026-12-02 19:42 형 (에픽 v2) "터지려는 구간에 50초~52초가 너무 이상해. 드럼인가? 멜로디도 화성이랑 안맞는게 있고": 잰 것(에픽 1202 28마디 G7, 다음 29마디 후렴):
+       (1) 현 스타카토 오름 A#3 C4 D4 D#4 F4 G4 G#4 A#4 가 G7(B) 위에서 A#(Bb), (2) 현 빠른 크레센도가 28.31 부터 Cm(C G C Eb, 세기 100)으로 G7 과 3/4 마디 부딪힘,
+       (3) 오케 심벌 롤(4박)과 탐탐 부풂(3.7박)이 28.5 에서 꼭지(터짐 반 마디 앞), 크래시가 터짐 1/8박 앞(28.88), 팀파니 트레몰로가 28.45 에서 끝남,
+       (4) 금관 마르카토가 둘째 후렴에서 A2 Ab2 F2 G2 를 Cm Ab Eb Bb 위에(A 와 Cm, F 와 Eb, G 와 Bb). 같은 것이 80마디, 23 42 43마디.
+       → 에픽 디즈니: 후렴 앞 마디(홀로 브레이크 아닌 곳)에서 (1) 단조 딸림화음 마디의 b7(Bb)을 이끎음(B)으로(선율 빼고), (2) 빠른 크레센도는 그 마디 화음 음으로, (3) 꼭지가 터짐 1/4박 앞보다 이른 심벌 롤 탐탐 부풂은 뺌, 터짐 한 박 안 크래시 뺌,
+       팀파니 트레몰로는 터짐 1/8박 앞까지, (4) 금관 마르카토 긴 음(0.9박 넘게)이 화음 밖이면 가장 가까운 화음 음(아래 먼저) */
+    if(EPD){ try{ const PCX={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; const CT=[];
+        tracks[0].ev.forEach(function(e){ if((e.meta===1||e.meta===6) && e.d){ const tx=dec2.decode(new Uint8Array(e.d)).trim(); const mm=/^\* ([A-G])([#b]?)(\S*)/.exec(tx); if(!mm) return; const r=(PCX[mm[1]]+(mm[2]==='#'?1:mm[2]==='b'?-1:0)+12)%12, q=mm[3];
+          let tn=[0,7,(/^m(?!aj)/.test(q)?3:4)]; if(/sus4/.test(q)) tn=[0,5,7]; if(/sus2/.test(q)) tn=[0,2,7]; if(/maj/.test(q)) tn.push(11); else if(/7|9/.test(q)) tn.push(10); if(/6/.test(q)) tn.push(9);
+          CT.push({a:e.a, r:r, set:tn.map(function(i){ return (r+i)%12; })}); } });
+        CT.sort(function(x,y){ return x.a-y.a; }); const ctAt=function(a){ let c=null; for(let k=0;k<CT.length && CT[k].a<=a+Math.round(ppq/4);k++) c=CT[k]; return c; };
+        const nearT=function(p,set){ const ks=[0,-1,1,-2,2,-3,3]; for(let i=0;i<ks.length;i++){ if(set.indexOf(((p+ks[i])%12+12)%12)>=0) return p+ks[i]; } return p; };
+        let KY4=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY4){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY4={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+        let brk=-1; tracks[0].ev.forEach(function(e){ if(e.meta===6){ const tx=dec2.decode(new Uint8Array(e.d)); if(/홀로 브레이크/.test(tx)) brk=Math.round(e.a/B)*B; } });
+        const drops=SEC.filter(function(s){ return s.k==='chorus' && s.a>=B && s.a!==brk+B; }).map(function(s){ return s.a; });
+        const offOf=function(t,n){ const c=n.on.st&15; return t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); };
+        const repitch=function(t,n,p){ const off=offOf(t,n); n.on.d[0]=p; if(off) off.d[0]=p; n.m=p; t.mod=true; };
+        const PERC=/Drum Kit|Perc|Cymbal|Tam|Timpani|Impact|Riser|Bowed|Gran Cassa|Glock|Bells/; const isMel=function(t){ return t===mel || /Melody/.test(role(t)); };
+        const P={b7:0,fc:0,cym:0,cr:0,tim:0,br:0};
+        drops.forEach(function(S){ const Lb=S-B;
+          /* (1) b7 -> 이끎음 */
+          if(KY4 && KY4.mi){ const c=ctAt(Lb); if(c && c.r===(KY4.ton+7)%12){ live.forEach(function(t){ if(t.del || isMel(t) || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S && ((n.m-KY4.ton)%12+12)%12===10){ repitch(t,n,n.m+1); P.b7++; } }); }); } }
+          /* (2) 빠른 크레센도 */
+          live.forEach(function(t){ if(t.del || !/Fast Crescendo|fast crescendo/.test(t.nm)) return; notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S){ const c=ctAt(n.a); if(!c) return; const p=nearT(n.m,c.set); if(p!==n.m){ repitch(t,n,p); P.fc++; } } }); });
+          /* (3) 이른 꼭지, 이른 크래시, 팀파니 트레몰로 */
+          live.forEach(function(t){ if(t.del) return; const nm=role(t)+' '+t.nm;
+            if(/Orchestral Kit.*Cymbals|Orchestral Cymbals \(crash\/suspended\)(?!.*Suspended Cymbals s)|Tam Tam and Wind Gong/.test(t.nm) && !/Suspended Cymbals s/.test(t.nm)) P.cym+=kill(t,function(n){ return n.a>=S-2*B && n.a<S && n.z<S-Math.round(ppq/4) && n.z-n.a>=ppq; });
+            if(/Perc 3|Cymbals \/ Tam-tam|Crash/.test(nm) && !/Suspended Cymbals s/.test(t.nm)) P.cr+=kill(t,function(n){ return n.a>=S-ppq && n.a<S-10; });
+            if(/Timpani tremolo/.test(t.nm)) notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S && n.z<S-Math.round(ppq/8)){ const off=offOf(t,n); if(off){ off.a=S-Math.round(ppq/8); t.mod=true; P.tim++; } } }); }); });
+        /* (4) 금관 마르카토 화음 밖 긴 음 */
+        live.forEach(function(t){ if(t.del || !/Brass Section \(Hits|Orchestral Swell/.test(role(t))) return; notesOf(t).forEach(function(n){ if(n.z-n.a<ppq*0.9) return; const c=ctAt(n.a); if(!c || c.set.indexOf(((n.m%12)+12)%12)>=0) return; repitch(t,n,nearT(n.m,c.set)); P.br++; }); });
+        R.preDrop=[drops.map(function(a){ return Math.round(a/B)+1; }).join(' '), P.b7, P.fc, P.cym, P.cr, P.tim, P.br]; }catch(e){ R.preDropErr=String(e).slice(0,200); } }
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
@@ -17137,6 +17169,38 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     /* ★ 2026-12-02 19:00 형 (에픽 v1) "콘트라가 너무 큰 것 같아": 잰 것(에픽 1202 로직 홀로 바운스): Low Strings (Celli+Basses) 콘트라베이스 패치가 -29.1 LUFS 로 전체(-23.0)의 6 dB 아래, 60~250 Hz 에서 전체의 -5~-6 dB(곧 그 대역 1/4 남짓), 인트로 버스에선 거의 전부.
        → 에픽은 그 트랙 Gain -5 dB(로직은 CC7 이 페이더를 덮으므로 Gain 이름과 CC7 로) */
     if(genre==='epic'){ live.forEach(function(t){ if(!t.del && /Low Strings/.test(role(t)) && notesOn(t).length){ setGain(t, gainOf(t)-5); R.lowStr=gainOf(t); } }); }
+    /* ★ 2026-12-02 19:42 형 (에픽 v2) "터지려는 구간에 50초~52초가 너무 이상해. 드럼인가? 멜로디도 화성이랑 안맞는게 있고": 잰 것(에픽 1202 28마디 G7, 다음 29마디 후렴):
+       (1) 현 스타카토 오름 A#3 C4 D4 D#4 F4 G4 G#4 A#4 가 G7(B) 위에서 A#(Bb), (2) 현 빠른 크레센도가 28.31 부터 Cm(C G C Eb, 세기 100)으로 G7 과 3/4 마디 부딪힘,
+       (3) 오케 심벌 롤(4박)과 탐탐 부풂(3.7박)이 28.5 에서 꼭지(터짐 반 마디 앞), 크래시가 터짐 1/8박 앞(28.88), 팀파니 트레몰로가 28.45 에서 끝남,
+       (4) 금관 마르카토가 둘째 후렴에서 A2 Ab2 F2 G2 를 Cm Ab Eb Bb 위에(A 와 Cm, F 와 Eb, G 와 Bb). 같은 것이 80마디, 23 42 43마디.
+       → 에픽 디즈니: 후렴 앞 마디(홀로 브레이크 아닌 곳)에서 (1) 단조 딸림화음 마디의 b7(Bb)을 이끎음(B)으로(선율 빼고), (2) 빠른 크레센도는 그 마디 화음 음으로, (3) 꼭지가 터짐 1/4박 앞보다 이른 심벌 롤 탐탐 부풂은 뺌, 터짐 한 박 안 크래시 뺌,
+       팀파니 트레몰로는 터짐 1/8박 앞까지, (4) 금관 마르카토 긴 음(0.9박 넘게)이 화음 밖이면 가장 가까운 화음 음(아래 먼저) */
+    if(EPD){ try{ const PCX={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; const CT=[];
+        tracks[0].ev.forEach(function(e){ if((e.meta===1||e.meta===6) && e.d){ const tx=dec2.decode(new Uint8Array(e.d)).trim(); const mm=/^\* ([A-G])([#b]?)(\S*)/.exec(tx); if(!mm) return; const r=(PCX[mm[1]]+(mm[2]==='#'?1:mm[2]==='b'?-1:0)+12)%12, q=mm[3];
+          let tn=[0,7,(/^m(?!aj)/.test(q)?3:4)]; if(/sus4/.test(q)) tn=[0,5,7]; if(/sus2/.test(q)) tn=[0,2,7]; if(/maj/.test(q)) tn.push(11); else if(/7|9/.test(q)) tn.push(10); if(/6/.test(q)) tn.push(9);
+          CT.push({a:e.a, r:r, set:tn.map(function(i){ return (r+i)%12; })}); } });
+        CT.sort(function(x,y){ return x.a-y.a; }); const ctAt=function(a){ let c=null; for(let k=0;k<CT.length && CT[k].a<=a+Math.round(ppq/4);k++) c=CT[k]; return c; };
+        const nearT=function(p,set){ const ks=[0,-1,1,-2,2,-3,3]; for(let i=0;i<ks.length;i++){ if(set.indexOf(((p+ks[i])%12+12)%12)>=0) return p+ks[i]; } return p; };
+        let KY4=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY4){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY4={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+        let brk=-1; tracks[0].ev.forEach(function(e){ if(e.meta===6){ const tx=dec2.decode(new Uint8Array(e.d)); if(/홀로 브레이크/.test(tx)) brk=Math.round(e.a/B)*B; } });
+        const drops=SEC.filter(function(s){ return s.k==='chorus' && s.a>=B && s.a!==brk+B; }).map(function(s){ return s.a; });
+        const offOf=function(t,n){ const c=n.on.st&15; return t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); };
+        const repitch=function(t,n,p){ const off=offOf(t,n); n.on.d[0]=p; if(off) off.d[0]=p; n.m=p; t.mod=true; };
+        const PERC=/Drum Kit|Perc|Cymbal|Tam|Timpani|Impact|Riser|Bowed|Gran Cassa|Glock|Bells/; const isMel=function(t){ return t===mel || /Melody/.test(role(t)); };
+        const P={b7:0,fc:0,cym:0,cr:0,tim:0,br:0};
+        drops.forEach(function(S){ const Lb=S-B;
+          /* (1) b7 -> 이끎음 */
+          if(KY4 && KY4.mi){ const c=ctAt(Lb); if(c && c.r===(KY4.ton+7)%12){ live.forEach(function(t){ if(t.del || isMel(t) || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S && ((n.m-KY4.ton)%12+12)%12===10){ repitch(t,n,n.m+1); P.b7++; } }); }); } }
+          /* (2) 빠른 크레센도 */
+          live.forEach(function(t){ if(t.del || !/Fast Crescendo|fast crescendo/.test(t.nm)) return; notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S){ const c=ctAt(n.a); if(!c) return; const p=nearT(n.m,c.set); if(p!==n.m){ repitch(t,n,p); P.fc++; } } }); });
+          /* (3) 이른 꼭지, 이른 크래시, 팀파니 트레몰로 */
+          live.forEach(function(t){ if(t.del) return; const nm=role(t)+' '+t.nm;
+            if(/Orchestral Kit.*Cymbals|Orchestral Cymbals \(crash\/suspended\)(?!.*Suspended Cymbals s)|Tam Tam and Wind Gong/.test(t.nm) && !/Suspended Cymbals s/.test(t.nm)) P.cym+=kill(t,function(n){ return n.a>=S-2*B && n.a<S && n.z<S-Math.round(ppq/4) && n.z-n.a>=ppq; });
+            if(/Perc 3|Cymbals \/ Tam-tam|Crash/.test(nm) && !/Suspended Cymbals s/.test(t.nm)) P.cr+=kill(t,function(n){ return n.a>=S-ppq && n.a<S-10; });
+            if(/Timpani tremolo/.test(t.nm)) notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S && n.z<S-Math.round(ppq/8)){ const off=offOf(t,n); if(off){ off.a=S-Math.round(ppq/8); t.mod=true; P.tim++; } } }); }); });
+        /* (4) 금관 마르카토 화음 밖 긴 음 */
+        live.forEach(function(t){ if(t.del || !/Brass Section \(Hits|Orchestral Swell/.test(role(t))) return; notesOf(t).forEach(function(n){ if(n.z-n.a<ppq*0.9) return; const c=ctAt(n.a); if(!c || c.set.indexOf(((n.m%12)+12)%12)>=0) return; repitch(t,n,nearT(n.m,c.set)); P.br++; }); });
+        R.preDrop=[drops.map(function(a){ return Math.round(a/B)+1; }).join(' '), P.b7, P.fc, P.cym, P.cr, P.tim, P.br]; }catch(e){ R.preDropErr=String(e).slice(0,200); } }
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
@@ -33344,6 +33408,38 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     /* ★ 2026-12-02 19:00 형 (에픽 v1) "콘트라가 너무 큰 것 같아": 잰 것(에픽 1202 로직 홀로 바운스): Low Strings (Celli+Basses) 콘트라베이스 패치가 -29.1 LUFS 로 전체(-23.0)의 6 dB 아래, 60~250 Hz 에서 전체의 -5~-6 dB(곧 그 대역 1/4 남짓), 인트로 버스에선 거의 전부.
        → 에픽은 그 트랙 Gain -5 dB(로직은 CC7 이 페이더를 덮으므로 Gain 이름과 CC7 로) */
     if(genre==='epic'){ live.forEach(function(t){ if(!t.del && /Low Strings/.test(role(t)) && notesOn(t).length){ setGain(t, gainOf(t)-5); R.lowStr=gainOf(t); } }); }
+    /* ★ 2026-12-02 19:42 형 (에픽 v2) "터지려는 구간에 50초~52초가 너무 이상해. 드럼인가? 멜로디도 화성이랑 안맞는게 있고": 잰 것(에픽 1202 28마디 G7, 다음 29마디 후렴):
+       (1) 현 스타카토 오름 A#3 C4 D4 D#4 F4 G4 G#4 A#4 가 G7(B) 위에서 A#(Bb), (2) 현 빠른 크레센도가 28.31 부터 Cm(C G C Eb, 세기 100)으로 G7 과 3/4 마디 부딪힘,
+       (3) 오케 심벌 롤(4박)과 탐탐 부풂(3.7박)이 28.5 에서 꼭지(터짐 반 마디 앞), 크래시가 터짐 1/8박 앞(28.88), 팀파니 트레몰로가 28.45 에서 끝남,
+       (4) 금관 마르카토가 둘째 후렴에서 A2 Ab2 F2 G2 를 Cm Ab Eb Bb 위에(A 와 Cm, F 와 Eb, G 와 Bb). 같은 것이 80마디, 23 42 43마디.
+       → 에픽 디즈니: 후렴 앞 마디(홀로 브레이크 아닌 곳)에서 (1) 단조 딸림화음 마디의 b7(Bb)을 이끎음(B)으로(선율 빼고), (2) 빠른 크레센도는 그 마디 화음 음으로, (3) 꼭지가 터짐 1/4박 앞보다 이른 심벌 롤 탐탐 부풂은 뺌, 터짐 한 박 안 크래시 뺌,
+       팀파니 트레몰로는 터짐 1/8박 앞까지, (4) 금관 마르카토 긴 음(0.9박 넘게)이 화음 밖이면 가장 가까운 화음 음(아래 먼저) */
+    if(EPD){ try{ const PCX={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; const CT=[];
+        tracks[0].ev.forEach(function(e){ if((e.meta===1||e.meta===6) && e.d){ const tx=dec2.decode(new Uint8Array(e.d)).trim(); const mm=/^\* ([A-G])([#b]?)(\S*)/.exec(tx); if(!mm) return; const r=(PCX[mm[1]]+(mm[2]==='#'?1:mm[2]==='b'?-1:0)+12)%12, q=mm[3];
+          let tn=[0,7,(/^m(?!aj)/.test(q)?3:4)]; if(/sus4/.test(q)) tn=[0,5,7]; if(/sus2/.test(q)) tn=[0,2,7]; if(/maj/.test(q)) tn.push(11); else if(/7|9/.test(q)) tn.push(10); if(/6/.test(q)) tn.push(9);
+          CT.push({a:e.a, r:r, set:tn.map(function(i){ return (r+i)%12; })}); } });
+        CT.sort(function(x,y){ return x.a-y.a; }); const ctAt=function(a){ let c=null; for(let k=0;k<CT.length && CT[k].a<=a+Math.round(ppq/4);k++) c=CT[k]; return c; };
+        const nearT=function(p,set){ const ks=[0,-1,1,-2,2,-3,3]; for(let i=0;i<ks.length;i++){ if(set.indexOf(((p+ks[i])%12+12)%12)>=0) return p+ks[i]; } return p; };
+        let KY4=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY4){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY4={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+        let brk=-1; tracks[0].ev.forEach(function(e){ if(e.meta===6){ const tx=dec2.decode(new Uint8Array(e.d)); if(/홀로 브레이크/.test(tx)) brk=Math.round(e.a/B)*B; } });
+        const drops=SEC.filter(function(s){ return s.k==='chorus' && s.a>=B && s.a!==brk+B; }).map(function(s){ return s.a; });
+        const offOf=function(t,n){ const c=n.on.st&15; return t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); };
+        const repitch=function(t,n,p){ const off=offOf(t,n); n.on.d[0]=p; if(off) off.d[0]=p; n.m=p; t.mod=true; };
+        const PERC=/Drum Kit|Perc|Cymbal|Tam|Timpani|Impact|Riser|Bowed|Gran Cassa|Glock|Bells/; const isMel=function(t){ return t===mel || /Melody/.test(role(t)); };
+        const P={b7:0,fc:0,cym:0,cr:0,tim:0,br:0};
+        drops.forEach(function(S){ const Lb=S-B;
+          /* (1) b7 -> 이끎음 */
+          if(KY4 && KY4.mi){ const c=ctAt(Lb); if(c && c.r===(KY4.ton+7)%12){ live.forEach(function(t){ if(t.del || isMel(t) || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S && ((n.m-KY4.ton)%12+12)%12===10){ repitch(t,n,n.m+1); P.b7++; } }); }); } }
+          /* (2) 빠른 크레센도 */
+          live.forEach(function(t){ if(t.del || !/Fast Crescendo|fast crescendo/.test(t.nm)) return; notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S){ const c=ctAt(n.a); if(!c) return; const p=nearT(n.m,c.set); if(p!==n.m){ repitch(t,n,p); P.fc++; } } }); });
+          /* (3) 이른 꼭지, 이른 크래시, 팀파니 트레몰로 */
+          live.forEach(function(t){ if(t.del) return; const nm=role(t)+' '+t.nm;
+            if(/Orchestral Kit.*Cymbals|Orchestral Cymbals \(crash\/suspended\)(?!.*Suspended Cymbals s)|Tam Tam and Wind Gong/.test(t.nm) && !/Suspended Cymbals s/.test(t.nm)) P.cym+=kill(t,function(n){ return n.a>=S-2*B && n.a<S && n.z<S-Math.round(ppq/4) && n.z-n.a>=ppq; });
+            if(/Perc 3|Cymbals \/ Tam-tam|Crash/.test(nm) && !/Suspended Cymbals s/.test(t.nm)) P.cr+=kill(t,function(n){ return n.a>=S-ppq && n.a<S-10; });
+            if(/Timpani tremolo/.test(t.nm)) notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S && n.z<S-Math.round(ppq/8)){ const off=offOf(t,n); if(off){ off.a=S-Math.round(ppq/8); t.mod=true; P.tim++; } } }); }); });
+        /* (4) 금관 마르카토 화음 밖 긴 음 */
+        live.forEach(function(t){ if(t.del || !/Brass Section \(Hits|Orchestral Swell/.test(role(t))) return; notesOf(t).forEach(function(n){ if(n.z-n.a<ppq*0.9) return; const c=ctAt(n.a); if(!c || c.set.indexOf(((n.m%12)+12)%12)>=0) return; repitch(t,n,nearT(n.m,c.set)); P.br++; }); });
+        R.preDrop=[drops.map(function(a){ return Math.round(a/B)+1; }).join(' '), P.b7, P.fc, P.cym, P.cr, P.tim, P.br]; }catch(e){ R.preDropErr=String(e).slice(0,200); } }
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
@@ -65241,6 +65337,38 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     /* ★ 2026-12-02 19:00 형 (에픽 v1) "콘트라가 너무 큰 것 같아": 잰 것(에픽 1202 로직 홀로 바운스): Low Strings (Celli+Basses) 콘트라베이스 패치가 -29.1 LUFS 로 전체(-23.0)의 6 dB 아래, 60~250 Hz 에서 전체의 -5~-6 dB(곧 그 대역 1/4 남짓), 인트로 버스에선 거의 전부.
        → 에픽은 그 트랙 Gain -5 dB(로직은 CC7 이 페이더를 덮으므로 Gain 이름과 CC7 로) */
     if(genre==='epic'){ live.forEach(function(t){ if(!t.del && /Low Strings/.test(role(t)) && notesOn(t).length){ setGain(t, gainOf(t)-5); R.lowStr=gainOf(t); } }); }
+    /* ★ 2026-12-02 19:42 형 (에픽 v2) "터지려는 구간에 50초~52초가 너무 이상해. 드럼인가? 멜로디도 화성이랑 안맞는게 있고": 잰 것(에픽 1202 28마디 G7, 다음 29마디 후렴):
+       (1) 현 스타카토 오름 A#3 C4 D4 D#4 F4 G4 G#4 A#4 가 G7(B) 위에서 A#(Bb), (2) 현 빠른 크레센도가 28.31 부터 Cm(C G C Eb, 세기 100)으로 G7 과 3/4 마디 부딪힘,
+       (3) 오케 심벌 롤(4박)과 탐탐 부풂(3.7박)이 28.5 에서 꼭지(터짐 반 마디 앞), 크래시가 터짐 1/8박 앞(28.88), 팀파니 트레몰로가 28.45 에서 끝남,
+       (4) 금관 마르카토가 둘째 후렴에서 A2 Ab2 F2 G2 를 Cm Ab Eb Bb 위에(A 와 Cm, F 와 Eb, G 와 Bb). 같은 것이 80마디, 23 42 43마디.
+       → 에픽 디즈니: 후렴 앞 마디(홀로 브레이크 아닌 곳)에서 (1) 단조 딸림화음 마디의 b7(Bb)을 이끎음(B)으로(선율 빼고), (2) 빠른 크레센도는 그 마디 화음 음으로, (3) 꼭지가 터짐 1/4박 앞보다 이른 심벌 롤 탐탐 부풂은 뺌, 터짐 한 박 안 크래시 뺌,
+       팀파니 트레몰로는 터짐 1/8박 앞까지, (4) 금관 마르카토 긴 음(0.9박 넘게)이 화음 밖이면 가장 가까운 화음 음(아래 먼저) */
+    if(EPD){ try{ const PCX={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; const CT=[];
+        tracks[0].ev.forEach(function(e){ if((e.meta===1||e.meta===6) && e.d){ const tx=dec2.decode(new Uint8Array(e.d)).trim(); const mm=/^\* ([A-G])([#b]?)(\S*)/.exec(tx); if(!mm) return; const r=(PCX[mm[1]]+(mm[2]==='#'?1:mm[2]==='b'?-1:0)+12)%12, q=mm[3];
+          let tn=[0,7,(/^m(?!aj)/.test(q)?3:4)]; if(/sus4/.test(q)) tn=[0,5,7]; if(/sus2/.test(q)) tn=[0,2,7]; if(/maj/.test(q)) tn.push(11); else if(/7|9/.test(q)) tn.push(10); if(/6/.test(q)) tn.push(9);
+          CT.push({a:e.a, r:r, set:tn.map(function(i){ return (r+i)%12; })}); } });
+        CT.sort(function(x,y){ return x.a-y.a; }); const ctAt=function(a){ let c=null; for(let k=0;k<CT.length && CT[k].a<=a+Math.round(ppq/4);k++) c=CT[k]; return c; };
+        const nearT=function(p,set){ const ks=[0,-1,1,-2,2,-3,3]; for(let i=0;i<ks.length;i++){ if(set.indexOf(((p+ks[i])%12+12)%12)>=0) return p+ks[i]; } return p; };
+        let KY4=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY4){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY4={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+        let brk=-1; tracks[0].ev.forEach(function(e){ if(e.meta===6){ const tx=dec2.decode(new Uint8Array(e.d)); if(/홀로 브레이크/.test(tx)) brk=Math.round(e.a/B)*B; } });
+        const drops=SEC.filter(function(s){ return s.k==='chorus' && s.a>=B && s.a!==brk+B; }).map(function(s){ return s.a; });
+        const offOf=function(t,n){ const c=n.on.st&15; return t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); };
+        const repitch=function(t,n,p){ const off=offOf(t,n); n.on.d[0]=p; if(off) off.d[0]=p; n.m=p; t.mod=true; };
+        const PERC=/Drum Kit|Perc|Cymbal|Tam|Timpani|Impact|Riser|Bowed|Gran Cassa|Glock|Bells/; const isMel=function(t){ return t===mel || /Melody/.test(role(t)); };
+        const P={b7:0,fc:0,cym:0,cr:0,tim:0,br:0};
+        drops.forEach(function(S){ const Lb=S-B;
+          /* (1) b7 -> 이끎음 */
+          if(KY4 && KY4.mi){ const c=ctAt(Lb); if(c && c.r===(KY4.ton+7)%12){ live.forEach(function(t){ if(t.del || isMel(t) || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S && ((n.m-KY4.ton)%12+12)%12===10){ repitch(t,n,n.m+1); P.b7++; } }); }); } }
+          /* (2) 빠른 크레센도 */
+          live.forEach(function(t){ if(t.del || !/Fast Crescendo|fast crescendo/.test(t.nm)) return; notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S){ const c=ctAt(n.a); if(!c) return; const p=nearT(n.m,c.set); if(p!==n.m){ repitch(t,n,p); P.fc++; } } }); });
+          /* (3) 이른 꼭지, 이른 크래시, 팀파니 트레몰로 */
+          live.forEach(function(t){ if(t.del) return; const nm=role(t)+' '+t.nm;
+            if(/Orchestral Kit.*Cymbals|Orchestral Cymbals \(crash\/suspended\)(?!.*Suspended Cymbals s)|Tam Tam and Wind Gong/.test(t.nm) && !/Suspended Cymbals s/.test(t.nm)) P.cym+=kill(t,function(n){ return n.a>=S-2*B && n.a<S && n.z<S-Math.round(ppq/4) && n.z-n.a>=ppq; });
+            if(/Perc 3|Cymbals \/ Tam-tam|Crash/.test(nm) && !/Suspended Cymbals s/.test(t.nm)) P.cr+=kill(t,function(n){ return n.a>=S-ppq && n.a<S-10; });
+            if(/Timpani tremolo/.test(t.nm)) notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S && n.z<S-Math.round(ppq/8)){ const off=offOf(t,n); if(off){ off.a=S-Math.round(ppq/8); t.mod=true; P.tim++; } } }); }); });
+        /* (4) 금관 마르카토 화음 밖 긴 음 */
+        live.forEach(function(t){ if(t.del || !/Brass Section \(Hits|Orchestral Swell/.test(role(t))) return; notesOf(t).forEach(function(n){ if(n.z-n.a<ppq*0.9) return; const c=ctAt(n.a); if(!c || c.set.indexOf(((n.m%12)+12)%12)>=0) return; repitch(t,n,nearT(n.m,c.set)); P.br++; }); });
+        R.preDrop=[drops.map(function(a){ return Math.round(a/B)+1; }).join(' '), P.b7, P.fc, P.cym, P.cr, P.tim, P.br]; }catch(e){ R.preDropErr=String(e).slice(0,200); } }
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
@@ -100228,6 +100356,38 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     /* ★ 2026-12-02 19:00 형 (에픽 v1) "콘트라가 너무 큰 것 같아": 잰 것(에픽 1202 로직 홀로 바운스): Low Strings (Celli+Basses) 콘트라베이스 패치가 -29.1 LUFS 로 전체(-23.0)의 6 dB 아래, 60~250 Hz 에서 전체의 -5~-6 dB(곧 그 대역 1/4 남짓), 인트로 버스에선 거의 전부.
        → 에픽은 그 트랙 Gain -5 dB(로직은 CC7 이 페이더를 덮으므로 Gain 이름과 CC7 로) */
     if(genre==='epic'){ live.forEach(function(t){ if(!t.del && /Low Strings/.test(role(t)) && notesOn(t).length){ setGain(t, gainOf(t)-5); R.lowStr=gainOf(t); } }); }
+    /* ★ 2026-12-02 19:42 형 (에픽 v2) "터지려는 구간에 50초~52초가 너무 이상해. 드럼인가? 멜로디도 화성이랑 안맞는게 있고": 잰 것(에픽 1202 28마디 G7, 다음 29마디 후렴):
+       (1) 현 스타카토 오름 A#3 C4 D4 D#4 F4 G4 G#4 A#4 가 G7(B) 위에서 A#(Bb), (2) 현 빠른 크레센도가 28.31 부터 Cm(C G C Eb, 세기 100)으로 G7 과 3/4 마디 부딪힘,
+       (3) 오케 심벌 롤(4박)과 탐탐 부풂(3.7박)이 28.5 에서 꼭지(터짐 반 마디 앞), 크래시가 터짐 1/8박 앞(28.88), 팀파니 트레몰로가 28.45 에서 끝남,
+       (4) 금관 마르카토가 둘째 후렴에서 A2 Ab2 F2 G2 를 Cm Ab Eb Bb 위에(A 와 Cm, F 와 Eb, G 와 Bb). 같은 것이 80마디, 23 42 43마디.
+       → 에픽 디즈니: 후렴 앞 마디(홀로 브레이크 아닌 곳)에서 (1) 단조 딸림화음 마디의 b7(Bb)을 이끎음(B)으로(선율 빼고), (2) 빠른 크레센도는 그 마디 화음 음으로, (3) 꼭지가 터짐 1/4박 앞보다 이른 심벌 롤 탐탐 부풂은 뺌, 터짐 한 박 안 크래시 뺌,
+       팀파니 트레몰로는 터짐 1/8박 앞까지, (4) 금관 마르카토 긴 음(0.9박 넘게)이 화음 밖이면 가장 가까운 화음 음(아래 먼저) */
+    if(EPD){ try{ const PCX={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; const CT=[];
+        tracks[0].ev.forEach(function(e){ if((e.meta===1||e.meta===6) && e.d){ const tx=dec2.decode(new Uint8Array(e.d)).trim(); const mm=/^\* ([A-G])([#b]?)(\S*)/.exec(tx); if(!mm) return; const r=(PCX[mm[1]]+(mm[2]==='#'?1:mm[2]==='b'?-1:0)+12)%12, q=mm[3];
+          let tn=[0,7,(/^m(?!aj)/.test(q)?3:4)]; if(/sus4/.test(q)) tn=[0,5,7]; if(/sus2/.test(q)) tn=[0,2,7]; if(/maj/.test(q)) tn.push(11); else if(/7|9/.test(q)) tn.push(10); if(/6/.test(q)) tn.push(9);
+          CT.push({a:e.a, r:r, set:tn.map(function(i){ return (r+i)%12; })}); } });
+        CT.sort(function(x,y){ return x.a-y.a; }); const ctAt=function(a){ let c=null; for(let k=0;k<CT.length && CT[k].a<=a+Math.round(ppq/4);k++) c=CT[k]; return c; };
+        const nearT=function(p,set){ const ks=[0,-1,1,-2,2,-3,3]; for(let i=0;i<ks.length;i++){ if(set.indexOf(((p+ks[i])%12+12)%12)>=0) return p+ks[i]; } return p; };
+        let KY4=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY4){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY4={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+        let brk=-1; tracks[0].ev.forEach(function(e){ if(e.meta===6){ const tx=dec2.decode(new Uint8Array(e.d)); if(/홀로 브레이크/.test(tx)) brk=Math.round(e.a/B)*B; } });
+        const drops=SEC.filter(function(s){ return s.k==='chorus' && s.a>=B && s.a!==brk+B; }).map(function(s){ return s.a; });
+        const offOf=function(t,n){ const c=n.on.st&15; return t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); };
+        const repitch=function(t,n,p){ const off=offOf(t,n); n.on.d[0]=p; if(off) off.d[0]=p; n.m=p; t.mod=true; };
+        const PERC=/Drum Kit|Perc|Cymbal|Tam|Timpani|Impact|Riser|Bowed|Gran Cassa|Glock|Bells/; const isMel=function(t){ return t===mel || /Melody/.test(role(t)); };
+        const P={b7:0,fc:0,cym:0,cr:0,tim:0,br:0};
+        drops.forEach(function(S){ const Lb=S-B;
+          /* (1) b7 -> 이끎음 */
+          if(KY4 && KY4.mi){ const c=ctAt(Lb); if(c && c.r===(KY4.ton+7)%12){ live.forEach(function(t){ if(t.del || isMel(t) || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S && ((n.m-KY4.ton)%12+12)%12===10){ repitch(t,n,n.m+1); P.b7++; } }); }); } }
+          /* (2) 빠른 크레센도 */
+          live.forEach(function(t){ if(t.del || !/Fast Crescendo|fast crescendo/.test(t.nm)) return; notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S){ const c=ctAt(n.a); if(!c) return; const p=nearT(n.m,c.set); if(p!==n.m){ repitch(t,n,p); P.fc++; } } }); });
+          /* (3) 이른 꼭지, 이른 크래시, 팀파니 트레몰로 */
+          live.forEach(function(t){ if(t.del) return; const nm=role(t)+' '+t.nm;
+            if(/Orchestral Kit.*Cymbals|Orchestral Cymbals \(crash\/suspended\)(?!.*Suspended Cymbals s)|Tam Tam and Wind Gong/.test(t.nm) && !/Suspended Cymbals s/.test(t.nm)) P.cym+=kill(t,function(n){ return n.a>=S-2*B && n.a<S && n.z<S-Math.round(ppq/4) && n.z-n.a>=ppq; });
+            if(/Perc 3|Cymbals \/ Tam-tam|Crash/.test(nm) && !/Suspended Cymbals s/.test(t.nm)) P.cr+=kill(t,function(n){ return n.a>=S-ppq && n.a<S-10; });
+            if(/Timpani tremolo/.test(t.nm)) notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S && n.z<S-Math.round(ppq/8)){ const off=offOf(t,n); if(off){ off.a=S-Math.round(ppq/8); t.mod=true; P.tim++; } } }); }); });
+        /* (4) 금관 마르카토 화음 밖 긴 음 */
+        live.forEach(function(t){ if(t.del || !/Brass Section \(Hits|Orchestral Swell/.test(role(t))) return; notesOf(t).forEach(function(n){ if(n.z-n.a<ppq*0.9) return; const c=ctAt(n.a); if(!c || c.set.indexOf(((n.m%12)+12)%12)>=0) return; repitch(t,n,nearT(n.m,c.set)); P.br++; }); });
+        R.preDrop=[drops.map(function(a){ return Math.round(a/B)+1; }).join(' '), P.b7, P.fc, P.cym, P.cr, P.tim, P.br]; }catch(e){ R.preDropErr=String(e).slice(0,200); } }
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
@@ -114949,6 +115109,38 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
     /* ★ 2026-12-02 19:00 형 (에픽 v1) "콘트라가 너무 큰 것 같아": 잰 것(에픽 1202 로직 홀로 바운스): Low Strings (Celli+Basses) 콘트라베이스 패치가 -29.1 LUFS 로 전체(-23.0)의 6 dB 아래, 60~250 Hz 에서 전체의 -5~-6 dB(곧 그 대역 1/4 남짓), 인트로 버스에선 거의 전부.
        → 에픽은 그 트랙 Gain -5 dB(로직은 CC7 이 페이더를 덮으므로 Gain 이름과 CC7 로) */
     if(genre==='epic'){ live.forEach(function(t){ if(!t.del && /Low Strings/.test(role(t)) && notesOn(t).length){ setGain(t, gainOf(t)-5); R.lowStr=gainOf(t); } }); }
+    /* ★ 2026-12-02 19:42 형 (에픽 v2) "터지려는 구간에 50초~52초가 너무 이상해. 드럼인가? 멜로디도 화성이랑 안맞는게 있고": 잰 것(에픽 1202 28마디 G7, 다음 29마디 후렴):
+       (1) 현 스타카토 오름 A#3 C4 D4 D#4 F4 G4 G#4 A#4 가 G7(B) 위에서 A#(Bb), (2) 현 빠른 크레센도가 28.31 부터 Cm(C G C Eb, 세기 100)으로 G7 과 3/4 마디 부딪힘,
+       (3) 오케 심벌 롤(4박)과 탐탐 부풂(3.7박)이 28.5 에서 꼭지(터짐 반 마디 앞), 크래시가 터짐 1/8박 앞(28.88), 팀파니 트레몰로가 28.45 에서 끝남,
+       (4) 금관 마르카토가 둘째 후렴에서 A2 Ab2 F2 G2 를 Cm Ab Eb Bb 위에(A 와 Cm, F 와 Eb, G 와 Bb). 같은 것이 80마디, 23 42 43마디.
+       → 에픽 디즈니: 후렴 앞 마디(홀로 브레이크 아닌 곳)에서 (1) 단조 딸림화음 마디의 b7(Bb)을 이끎음(B)으로(선율 빼고), (2) 빠른 크레센도는 그 마디 화음 음으로, (3) 꼭지가 터짐 1/4박 앞보다 이른 심벌 롤 탐탐 부풂은 뺌, 터짐 한 박 안 크래시 뺌,
+       팀파니 트레몰로는 터짐 1/8박 앞까지, (4) 금관 마르카토 긴 음(0.9박 넘게)이 화음 밖이면 가장 가까운 화음 음(아래 먼저) */
+    if(EPD){ try{ const PCX={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; const CT=[];
+        tracks[0].ev.forEach(function(e){ if((e.meta===1||e.meta===6) && e.d){ const tx=dec2.decode(new Uint8Array(e.d)).trim(); const mm=/^\* ([A-G])([#b]?)(\S*)/.exec(tx); if(!mm) return; const r=(PCX[mm[1]]+(mm[2]==='#'?1:mm[2]==='b'?-1:0)+12)%12, q=mm[3];
+          let tn=[0,7,(/^m(?!aj)/.test(q)?3:4)]; if(/sus4/.test(q)) tn=[0,5,7]; if(/sus2/.test(q)) tn=[0,2,7]; if(/maj/.test(q)) tn.push(11); else if(/7|9/.test(q)) tn.push(10); if(/6/.test(q)) tn.push(9);
+          CT.push({a:e.a, r:r, set:tn.map(function(i){ return (r+i)%12; })}); } });
+        CT.sort(function(x,y){ return x.a-y.a; }); const ctAt=function(a){ let c=null; for(let k=0;k<CT.length && CT[k].a<=a+Math.round(ppq/4);k++) c=CT[k]; return c; };
+        const nearT=function(p,set){ const ks=[0,-1,1,-2,2,-3,3]; for(let i=0;i<ks.length;i++){ if(set.indexOf(((p+ks[i])%12+12)%12)>=0) return p+ks[i]; } return p; };
+        let KY4=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY4){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY4={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+        let brk=-1; tracks[0].ev.forEach(function(e){ if(e.meta===6){ const tx=dec2.decode(new Uint8Array(e.d)); if(/홀로 브레이크/.test(tx)) brk=Math.round(e.a/B)*B; } });
+        const drops=SEC.filter(function(s){ return s.k==='chorus' && s.a>=B && s.a!==brk+B; }).map(function(s){ return s.a; });
+        const offOf=function(t,n){ const c=n.on.st&15; return t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); };
+        const repitch=function(t,n,p){ const off=offOf(t,n); n.on.d[0]=p; if(off) off.d[0]=p; n.m=p; t.mod=true; };
+        const PERC=/Drum Kit|Perc|Cymbal|Tam|Timpani|Impact|Riser|Bowed|Gran Cassa|Glock|Bells/; const isMel=function(t){ return t===mel || /Melody/.test(role(t)); };
+        const P={b7:0,fc:0,cym:0,cr:0,tim:0,br:0};
+        drops.forEach(function(S){ const Lb=S-B;
+          /* (1) b7 -> 이끎음 */
+          if(KY4 && KY4.mi){ const c=ctAt(Lb); if(c && c.r===(KY4.ton+7)%12){ live.forEach(function(t){ if(t.del || isMel(t) || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S && ((n.m-KY4.ton)%12+12)%12===10){ repitch(t,n,n.m+1); P.b7++; } }); }); } }
+          /* (2) 빠른 크레센도 */
+          live.forEach(function(t){ if(t.del || !/Fast Crescendo|fast crescendo/.test(t.nm)) return; notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S){ const c=ctAt(n.a); if(!c) return; const p=nearT(n.m,c.set); if(p!==n.m){ repitch(t,n,p); P.fc++; } } }); });
+          /* (3) 이른 꼭지, 이른 크래시, 팀파니 트레몰로 */
+          live.forEach(function(t){ if(t.del) return; const nm=role(t)+' '+t.nm;
+            if(/Orchestral Kit.*Cymbals|Orchestral Cymbals \(crash\/suspended\)(?!.*Suspended Cymbals s)|Tam Tam and Wind Gong/.test(t.nm) && !/Suspended Cymbals s/.test(t.nm)) P.cym+=kill(t,function(n){ return n.a>=S-2*B && n.a<S && n.z<S-Math.round(ppq/4) && n.z-n.a>=ppq; });
+            if(/Perc 3|Cymbals \/ Tam-tam|Crash/.test(nm) && !/Suspended Cymbals s/.test(t.nm)) P.cr+=kill(t,function(n){ return n.a>=S-ppq && n.a<S-10; });
+            if(/Timpani tremolo/.test(t.nm)) notesOf(t).forEach(function(n){ if(n.a>=Lb && n.a<S && n.z<S-Math.round(ppq/8)){ const off=offOf(t,n); if(off){ off.a=S-Math.round(ppq/8); t.mod=true; P.tim++; } } }); }); });
+        /* (4) 금관 마르카토 화음 밖 긴 음 */
+        live.forEach(function(t){ if(t.del || !/Brass Section \(Hits|Orchestral Swell/.test(role(t))) return; notesOf(t).forEach(function(n){ if(n.z-n.a<ppq*0.9) return; const c=ctAt(n.a); if(!c || c.set.indexOf(((n.m%12)+12)%12)>=0) return; repitch(t,n,nearT(n.m,c.set)); P.br++; }); });
+        R.preDrop=[drops.map(function(a){ return Math.round(a/B)+1; }).join(' '), P.b7, P.fc, P.cym, P.cr, P.tim, P.br]; }catch(e){ R.preDropErr=String(e).slice(0,200); } }
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
