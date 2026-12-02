@@ -5543,6 +5543,21 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
           live.forEach(function(t){ if(t.del || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a<G && n.z>G && n.a<S-Math.round(ppq/8)){ const c=n.on.st&15; const off=t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); if(off){ off.a=G; t.mod=true; } } }); });
           const us=Math.round(base/0.41); tracks[0].ev.push({a:G,o:9e6,meta:0x51,d:[(us>>16)&255,(us>>8)&255,us&255]}); tracks[0].mod=true; dr.push(Math.round(S/B)+1); });
         R.breathDrop=dr; } }
+    /* ★ 2026-12-02 19:00 형 (에픽 v1) "에픽오케도 브레이크 구간이 어색해 애니처럼 맞춰봐": 잰 것(에픽 1202): 홀로 브레이크 마디(60)에 바이올린 말고 현 빠른 크레센도(4음, 세기 100)가 반 마디 부풀고,
+       바이올린 가락이 G5 G5 B5 B5 C6 D6 로 같은 음을 찍음(애니는 F5 G5 A5 B5 C6 D6 E6 로 한 칸씩 오름). → 애니처럼: 그 마디는 선율과 서스펜디드 심벌(롤, 막음)만 남기고,
+       선율은 리듬 그대로 터지는 첫 음 한 칸 아래까지 조성 음계로 한 칸씩 오름(단조는 가락단음계 오름, 이끎음 살림) */
+    { let sbk=-1; tracks[0].ev.forEach(function(e){ if(e.meta===6 && sbk<0){ const tx=dec2.decode(new Uint8Array(e.d)); if(/홀로 브레이크/.test(tx)) sbk=Math.round(e.a/B)*B; } });
+      if(sbk>=0 && mel){ const ebk=sbk+B; let kk=0;
+        live.forEach(function(t){ if(t.del || t===mel || /Suspended Cymbals/.test(t.nm)) return; kk+=kill(t, function(n){ return n.a>=sbk && n.a<ebk-Math.round(ppq/8) && !(n.m<24 && n.z-n.a<=ppq/8); }); });
+        let KY3=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY3){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY3={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+        const ton3=KY3?KY3.ton:0, SC3=(KY3&&KY3.mi)?[0,2,3,5,7,9,11]:[0,2,4,5,7,9,11]; const inSc3=function(p){ return SC3.indexOf(((p-ton3)%12+12)%12)>=0; };
+        const VN=notesOf(mel).filter(function(n){ return n.m>=36; }).sort(function(x,y){ return x.a-y.a; }); const BRN=VN.filter(function(n){ return n.a>=sbk-Math.round(ppq/8) && n.a<ebk-Math.round(ppq/8); }); const TG=VN.find(function(n){ return n.a>=ebk-Math.round(ppq/8); });
+        let rp2=0; if(TG && BRN.length>=3){ const ps=[]; let p=TG.m; for(let q=0;q<BRN.length;q++){ p--; while(!inSc3(p)) p--; ps.unshift(p); }
+          if(ps[0]>=55){ const ch=chOf(mel); BRN.forEach(function(n,q){ const np=ps[q]; if(np===n.m) return; const off=mel.ev.find(function(e){ return e.st && (e.st&15)===ch && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=np; if(off) off.d[0]=np; n.m=np; rp2++; }); mel.mod=true; } }
+        R.brkSolo=[Math.round(sbk/B)+1, kk, rp2]; } }
+    /* ★ 2026-12-02 19:00 형 (에픽 v1) "콘트라가 너무 큰 것 같아": 잰 것(에픽 1202 로직 홀로 바운스): Low Strings (Celli+Basses) 콘트라베이스 패치가 -29.1 LUFS 로 전체(-23.0)의 6 dB 아래, 60~250 Hz 에서 전체의 -5~-6 dB(곧 그 대역 1/4 남짓), 인트로 버스에선 거의 전부.
+       → 에픽은 그 트랙 Gain -5 dB(로직은 CC7 이 페이더를 덮으므로 Gain 이름과 CC7 로) */
+    if(genre==='epic'){ live.forEach(function(t){ if(!t.del && /Low Strings/.test(role(t)) && notesOn(t).length){ setGain(t, gainOf(t)-5); R.lowStr=gainOf(t); } }); }
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
@@ -17107,6 +17122,21 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
           live.forEach(function(t){ if(t.del || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a<G && n.z>G && n.a<S-Math.round(ppq/8)){ const c=n.on.st&15; const off=t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); if(off){ off.a=G; t.mod=true; } } }); });
           const us=Math.round(base/0.41); tracks[0].ev.push({a:G,o:9e6,meta:0x51,d:[(us>>16)&255,(us>>8)&255,us&255]}); tracks[0].mod=true; dr.push(Math.round(S/B)+1); });
         R.breathDrop=dr; } }
+    /* ★ 2026-12-02 19:00 형 (에픽 v1) "에픽오케도 브레이크 구간이 어색해 애니처럼 맞춰봐": 잰 것(에픽 1202): 홀로 브레이크 마디(60)에 바이올린 말고 현 빠른 크레센도(4음, 세기 100)가 반 마디 부풀고,
+       바이올린 가락이 G5 G5 B5 B5 C6 D6 로 같은 음을 찍음(애니는 F5 G5 A5 B5 C6 D6 E6 로 한 칸씩 오름). → 애니처럼: 그 마디는 선율과 서스펜디드 심벌(롤, 막음)만 남기고,
+       선율은 리듬 그대로 터지는 첫 음 한 칸 아래까지 조성 음계로 한 칸씩 오름(단조는 가락단음계 오름, 이끎음 살림) */
+    { let sbk=-1; tracks[0].ev.forEach(function(e){ if(e.meta===6 && sbk<0){ const tx=dec2.decode(new Uint8Array(e.d)); if(/홀로 브레이크/.test(tx)) sbk=Math.round(e.a/B)*B; } });
+      if(sbk>=0 && mel){ const ebk=sbk+B; let kk=0;
+        live.forEach(function(t){ if(t.del || t===mel || /Suspended Cymbals/.test(t.nm)) return; kk+=kill(t, function(n){ return n.a>=sbk && n.a<ebk-Math.round(ppq/8) && !(n.m<24 && n.z-n.a<=ppq/8); }); });
+        let KY3=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY3){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY3={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+        const ton3=KY3?KY3.ton:0, SC3=(KY3&&KY3.mi)?[0,2,3,5,7,9,11]:[0,2,4,5,7,9,11]; const inSc3=function(p){ return SC3.indexOf(((p-ton3)%12+12)%12)>=0; };
+        const VN=notesOf(mel).filter(function(n){ return n.m>=36; }).sort(function(x,y){ return x.a-y.a; }); const BRN=VN.filter(function(n){ return n.a>=sbk-Math.round(ppq/8) && n.a<ebk-Math.round(ppq/8); }); const TG=VN.find(function(n){ return n.a>=ebk-Math.round(ppq/8); });
+        let rp2=0; if(TG && BRN.length>=3){ const ps=[]; let p=TG.m; for(let q=0;q<BRN.length;q++){ p--; while(!inSc3(p)) p--; ps.unshift(p); }
+          if(ps[0]>=55){ const ch=chOf(mel); BRN.forEach(function(n,q){ const np=ps[q]; if(np===n.m) return; const off=mel.ev.find(function(e){ return e.st && (e.st&15)===ch && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=np; if(off) off.d[0]=np; n.m=np; rp2++; }); mel.mod=true; } }
+        R.brkSolo=[Math.round(sbk/B)+1, kk, rp2]; } }
+    /* ★ 2026-12-02 19:00 형 (에픽 v1) "콘트라가 너무 큰 것 같아": 잰 것(에픽 1202 로직 홀로 바운스): Low Strings (Celli+Basses) 콘트라베이스 패치가 -29.1 LUFS 로 전체(-23.0)의 6 dB 아래, 60~250 Hz 에서 전체의 -5~-6 dB(곧 그 대역 1/4 남짓), 인트로 버스에선 거의 전부.
+       → 에픽은 그 트랙 Gain -5 dB(로직은 CC7 이 페이더를 덮으므로 Gain 이름과 CC7 로) */
+    if(genre==='epic'){ live.forEach(function(t){ if(!t.del && /Low Strings/.test(role(t)) && notesOn(t).length){ setGain(t, gainOf(t)-5); R.lowStr=gainOf(t); } }); }
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
@@ -33299,6 +33329,21 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
           live.forEach(function(t){ if(t.del || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a<G && n.z>G && n.a<S-Math.round(ppq/8)){ const c=n.on.st&15; const off=t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); if(off){ off.a=G; t.mod=true; } } }); });
           const us=Math.round(base/0.41); tracks[0].ev.push({a:G,o:9e6,meta:0x51,d:[(us>>16)&255,(us>>8)&255,us&255]}); tracks[0].mod=true; dr.push(Math.round(S/B)+1); });
         R.breathDrop=dr; } }
+    /* ★ 2026-12-02 19:00 형 (에픽 v1) "에픽오케도 브레이크 구간이 어색해 애니처럼 맞춰봐": 잰 것(에픽 1202): 홀로 브레이크 마디(60)에 바이올린 말고 현 빠른 크레센도(4음, 세기 100)가 반 마디 부풀고,
+       바이올린 가락이 G5 G5 B5 B5 C6 D6 로 같은 음을 찍음(애니는 F5 G5 A5 B5 C6 D6 E6 로 한 칸씩 오름). → 애니처럼: 그 마디는 선율과 서스펜디드 심벌(롤, 막음)만 남기고,
+       선율은 리듬 그대로 터지는 첫 음 한 칸 아래까지 조성 음계로 한 칸씩 오름(단조는 가락단음계 오름, 이끎음 살림) */
+    { let sbk=-1; tracks[0].ev.forEach(function(e){ if(e.meta===6 && sbk<0){ const tx=dec2.decode(new Uint8Array(e.d)); if(/홀로 브레이크/.test(tx)) sbk=Math.round(e.a/B)*B; } });
+      if(sbk>=0 && mel){ const ebk=sbk+B; let kk=0;
+        live.forEach(function(t){ if(t.del || t===mel || /Suspended Cymbals/.test(t.nm)) return; kk+=kill(t, function(n){ return n.a>=sbk && n.a<ebk-Math.round(ppq/8) && !(n.m<24 && n.z-n.a<=ppq/8); }); });
+        let KY3=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY3){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY3={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+        const ton3=KY3?KY3.ton:0, SC3=(KY3&&KY3.mi)?[0,2,3,5,7,9,11]:[0,2,4,5,7,9,11]; const inSc3=function(p){ return SC3.indexOf(((p-ton3)%12+12)%12)>=0; };
+        const VN=notesOf(mel).filter(function(n){ return n.m>=36; }).sort(function(x,y){ return x.a-y.a; }); const BRN=VN.filter(function(n){ return n.a>=sbk-Math.round(ppq/8) && n.a<ebk-Math.round(ppq/8); }); const TG=VN.find(function(n){ return n.a>=ebk-Math.round(ppq/8); });
+        let rp2=0; if(TG && BRN.length>=3){ const ps=[]; let p=TG.m; for(let q=0;q<BRN.length;q++){ p--; while(!inSc3(p)) p--; ps.unshift(p); }
+          if(ps[0]>=55){ const ch=chOf(mel); BRN.forEach(function(n,q){ const np=ps[q]; if(np===n.m) return; const off=mel.ev.find(function(e){ return e.st && (e.st&15)===ch && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=np; if(off) off.d[0]=np; n.m=np; rp2++; }); mel.mod=true; } }
+        R.brkSolo=[Math.round(sbk/B)+1, kk, rp2]; } }
+    /* ★ 2026-12-02 19:00 형 (에픽 v1) "콘트라가 너무 큰 것 같아": 잰 것(에픽 1202 로직 홀로 바운스): Low Strings (Celli+Basses) 콘트라베이스 패치가 -29.1 LUFS 로 전체(-23.0)의 6 dB 아래, 60~250 Hz 에서 전체의 -5~-6 dB(곧 그 대역 1/4 남짓), 인트로 버스에선 거의 전부.
+       → 에픽은 그 트랙 Gain -5 dB(로직은 CC7 이 페이더를 덮으므로 Gain 이름과 CC7 로) */
+    if(genre==='epic'){ live.forEach(function(t){ if(!t.del && /Low Strings/.test(role(t)) && notesOn(t).length){ setGain(t, gainOf(t)-5); R.lowStr=gainOf(t); } }); }
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
@@ -65181,6 +65226,21 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
           live.forEach(function(t){ if(t.del || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a<G && n.z>G && n.a<S-Math.round(ppq/8)){ const c=n.on.st&15; const off=t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); if(off){ off.a=G; t.mod=true; } } }); });
           const us=Math.round(base/0.41); tracks[0].ev.push({a:G,o:9e6,meta:0x51,d:[(us>>16)&255,(us>>8)&255,us&255]}); tracks[0].mod=true; dr.push(Math.round(S/B)+1); });
         R.breathDrop=dr; } }
+    /* ★ 2026-12-02 19:00 형 (에픽 v1) "에픽오케도 브레이크 구간이 어색해 애니처럼 맞춰봐": 잰 것(에픽 1202): 홀로 브레이크 마디(60)에 바이올린 말고 현 빠른 크레센도(4음, 세기 100)가 반 마디 부풀고,
+       바이올린 가락이 G5 G5 B5 B5 C6 D6 로 같은 음을 찍음(애니는 F5 G5 A5 B5 C6 D6 E6 로 한 칸씩 오름). → 애니처럼: 그 마디는 선율과 서스펜디드 심벌(롤, 막음)만 남기고,
+       선율은 리듬 그대로 터지는 첫 음 한 칸 아래까지 조성 음계로 한 칸씩 오름(단조는 가락단음계 오름, 이끎음 살림) */
+    { let sbk=-1; tracks[0].ev.forEach(function(e){ if(e.meta===6 && sbk<0){ const tx=dec2.decode(new Uint8Array(e.d)); if(/홀로 브레이크/.test(tx)) sbk=Math.round(e.a/B)*B; } });
+      if(sbk>=0 && mel){ const ebk=sbk+B; let kk=0;
+        live.forEach(function(t){ if(t.del || t===mel || /Suspended Cymbals/.test(t.nm)) return; kk+=kill(t, function(n){ return n.a>=sbk && n.a<ebk-Math.round(ppq/8) && !(n.m<24 && n.z-n.a<=ppq/8); }); });
+        let KY3=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY3){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY3={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+        const ton3=KY3?KY3.ton:0, SC3=(KY3&&KY3.mi)?[0,2,3,5,7,9,11]:[0,2,4,5,7,9,11]; const inSc3=function(p){ return SC3.indexOf(((p-ton3)%12+12)%12)>=0; };
+        const VN=notesOf(mel).filter(function(n){ return n.m>=36; }).sort(function(x,y){ return x.a-y.a; }); const BRN=VN.filter(function(n){ return n.a>=sbk-Math.round(ppq/8) && n.a<ebk-Math.round(ppq/8); }); const TG=VN.find(function(n){ return n.a>=ebk-Math.round(ppq/8); });
+        let rp2=0; if(TG && BRN.length>=3){ const ps=[]; let p=TG.m; for(let q=0;q<BRN.length;q++){ p--; while(!inSc3(p)) p--; ps.unshift(p); }
+          if(ps[0]>=55){ const ch=chOf(mel); BRN.forEach(function(n,q){ const np=ps[q]; if(np===n.m) return; const off=mel.ev.find(function(e){ return e.st && (e.st&15)===ch && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=np; if(off) off.d[0]=np; n.m=np; rp2++; }); mel.mod=true; } }
+        R.brkSolo=[Math.round(sbk/B)+1, kk, rp2]; } }
+    /* ★ 2026-12-02 19:00 형 (에픽 v1) "콘트라가 너무 큰 것 같아": 잰 것(에픽 1202 로직 홀로 바운스): Low Strings (Celli+Basses) 콘트라베이스 패치가 -29.1 LUFS 로 전체(-23.0)의 6 dB 아래, 60~250 Hz 에서 전체의 -5~-6 dB(곧 그 대역 1/4 남짓), 인트로 버스에선 거의 전부.
+       → 에픽은 그 트랙 Gain -5 dB(로직은 CC7 이 페이더를 덮으므로 Gain 이름과 CC7 로) */
+    if(genre==='epic'){ live.forEach(function(t){ if(!t.del && /Low Strings/.test(role(t)) && notesOn(t).length){ setGain(t, gainOf(t)-5); R.lowStr=gainOf(t); } }); }
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
@@ -100153,6 +100213,21 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
           live.forEach(function(t){ if(t.del || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a<G && n.z>G && n.a<S-Math.round(ppq/8)){ const c=n.on.st&15; const off=t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); if(off){ off.a=G; t.mod=true; } } }); });
           const us=Math.round(base/0.41); tracks[0].ev.push({a:G,o:9e6,meta:0x51,d:[(us>>16)&255,(us>>8)&255,us&255]}); tracks[0].mod=true; dr.push(Math.round(S/B)+1); });
         R.breathDrop=dr; } }
+    /* ★ 2026-12-02 19:00 형 (에픽 v1) "에픽오케도 브레이크 구간이 어색해 애니처럼 맞춰봐": 잰 것(에픽 1202): 홀로 브레이크 마디(60)에 바이올린 말고 현 빠른 크레센도(4음, 세기 100)가 반 마디 부풀고,
+       바이올린 가락이 G5 G5 B5 B5 C6 D6 로 같은 음을 찍음(애니는 F5 G5 A5 B5 C6 D6 E6 로 한 칸씩 오름). → 애니처럼: 그 마디는 선율과 서스펜디드 심벌(롤, 막음)만 남기고,
+       선율은 리듬 그대로 터지는 첫 음 한 칸 아래까지 조성 음계로 한 칸씩 오름(단조는 가락단음계 오름, 이끎음 살림) */
+    { let sbk=-1; tracks[0].ev.forEach(function(e){ if(e.meta===6 && sbk<0){ const tx=dec2.decode(new Uint8Array(e.d)); if(/홀로 브레이크/.test(tx)) sbk=Math.round(e.a/B)*B; } });
+      if(sbk>=0 && mel){ const ebk=sbk+B; let kk=0;
+        live.forEach(function(t){ if(t.del || t===mel || /Suspended Cymbals/.test(t.nm)) return; kk+=kill(t, function(n){ return n.a>=sbk && n.a<ebk-Math.round(ppq/8) && !(n.m<24 && n.z-n.a<=ppq/8); }); });
+        let KY3=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY3){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY3={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+        const ton3=KY3?KY3.ton:0, SC3=(KY3&&KY3.mi)?[0,2,3,5,7,9,11]:[0,2,4,5,7,9,11]; const inSc3=function(p){ return SC3.indexOf(((p-ton3)%12+12)%12)>=0; };
+        const VN=notesOf(mel).filter(function(n){ return n.m>=36; }).sort(function(x,y){ return x.a-y.a; }); const BRN=VN.filter(function(n){ return n.a>=sbk-Math.round(ppq/8) && n.a<ebk-Math.round(ppq/8); }); const TG=VN.find(function(n){ return n.a>=ebk-Math.round(ppq/8); });
+        let rp2=0; if(TG && BRN.length>=3){ const ps=[]; let p=TG.m; for(let q=0;q<BRN.length;q++){ p--; while(!inSc3(p)) p--; ps.unshift(p); }
+          if(ps[0]>=55){ const ch=chOf(mel); BRN.forEach(function(n,q){ const np=ps[q]; if(np===n.m) return; const off=mel.ev.find(function(e){ return e.st && (e.st&15)===ch && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=np; if(off) off.d[0]=np; n.m=np; rp2++; }); mel.mod=true; } }
+        R.brkSolo=[Math.round(sbk/B)+1, kk, rp2]; } }
+    /* ★ 2026-12-02 19:00 형 (에픽 v1) "콘트라가 너무 큰 것 같아": 잰 것(에픽 1202 로직 홀로 바운스): Low Strings (Celli+Basses) 콘트라베이스 패치가 -29.1 LUFS 로 전체(-23.0)의 6 dB 아래, 60~250 Hz 에서 전체의 -5~-6 dB(곧 그 대역 1/4 남짓), 인트로 버스에선 거의 전부.
+       → 에픽은 그 트랙 Gain -5 dB(로직은 CC7 이 페이더를 덮으므로 Gain 이름과 CC7 로) */
+    if(genre==='epic'){ live.forEach(function(t){ if(!t.del && /Low Strings/.test(role(t)) && notesOn(t).length){ setGain(t, gainOf(t)-5); R.lowStr=gainOf(t); } }); }
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
@@ -114859,6 +114934,21 @@ window.__orchMix=function(u8){ try{ const CX=window.__STAGE_CTX||{}; const G=win
           live.forEach(function(t){ if(t.del || PERC.test(role(t)+' '+t.nm)) return; notesOf(t).forEach(function(n){ if(n.a<G && n.z>G && n.a<S-Math.round(ppq/8)){ const c=n.on.st&15; const off=t.ev.find(function(e){ return e.st && (e.st&15)===c && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); if(off){ off.a=G; t.mod=true; } } }); });
           const us=Math.round(base/0.41); tracks[0].ev.push({a:G,o:9e6,meta:0x51,d:[(us>>16)&255,(us>>8)&255,us&255]}); tracks[0].mod=true; dr.push(Math.round(S/B)+1); });
         R.breathDrop=dr; } }
+    /* ★ 2026-12-02 19:00 형 (에픽 v1) "에픽오케도 브레이크 구간이 어색해 애니처럼 맞춰봐": 잰 것(에픽 1202): 홀로 브레이크 마디(60)에 바이올린 말고 현 빠른 크레센도(4음, 세기 100)가 반 마디 부풀고,
+       바이올린 가락이 G5 G5 B5 B5 C6 D6 로 같은 음을 찍음(애니는 F5 G5 A5 B5 C6 D6 E6 로 한 칸씩 오름). → 애니처럼: 그 마디는 선율과 서스펜디드 심벌(롤, 막음)만 남기고,
+       선율은 리듬 그대로 터지는 첫 음 한 칸 아래까지 조성 음계로 한 칸씩 오름(단조는 가락단음계 오름, 이끎음 살림) */
+    { let sbk=-1; tracks[0].ev.forEach(function(e){ if(e.meta===6 && sbk<0){ const tx=dec2.decode(new Uint8Array(e.d)); if(/홀로 브레이크/.test(tx)) sbk=Math.round(e.a/B)*B; } });
+      if(sbk>=0 && mel){ const ebk=sbk+B; let kk=0;
+        live.forEach(function(t){ if(t.del || t===mel || /Suspended Cymbals/.test(t.nm)) return; kk+=kill(t, function(n){ return n.a>=sbk && n.a<ebk-Math.round(ppq/8) && !(n.m<24 && n.z-n.a<=ppq/8); }); });
+        let KY3=null; tracks[0].ev.forEach(function(e){ if(e.meta===0x59 && e.d && e.d.length>=2 && !KY3){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0]; const mi=e.d[1]===1; KY3={ton:(((sf*7)%12)+12+(mi?9:0))%12, mi:mi}; } });
+        const ton3=KY3?KY3.ton:0, SC3=(KY3&&KY3.mi)?[0,2,3,5,7,9,11]:[0,2,4,5,7,9,11]; const inSc3=function(p){ return SC3.indexOf(((p-ton3)%12+12)%12)>=0; };
+        const VN=notesOf(mel).filter(function(n){ return n.m>=36; }).sort(function(x,y){ return x.a-y.a; }); const BRN=VN.filter(function(n){ return n.a>=sbk-Math.round(ppq/8) && n.a<ebk-Math.round(ppq/8); }); const TG=VN.find(function(n){ return n.a>=ebk-Math.round(ppq/8); });
+        let rp2=0; if(TG && BRN.length>=3){ const ps=[]; let p=TG.m; for(let q=0;q<BRN.length;q++){ p--; while(!inSc3(p)) p--; ps.unshift(p); }
+          if(ps[0]>=55){ const ch=chOf(mel); BRN.forEach(function(n,q){ const np=ps[q]; if(np===n.m) return; const off=mel.ev.find(function(e){ return e.st && (e.st&15)===ch && e.a===n.z && e.d[0]===n.m && ((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0)); }); n.on.d[0]=np; if(off) off.d[0]=np; n.m=np; rp2++; }); mel.mod=true; } }
+        R.brkSolo=[Math.round(sbk/B)+1, kk, rp2]; } }
+    /* ★ 2026-12-02 19:00 형 (에픽 v1) "콘트라가 너무 큰 것 같아": 잰 것(에픽 1202 로직 홀로 바운스): Low Strings (Celli+Basses) 콘트라베이스 패치가 -29.1 LUFS 로 전체(-23.0)의 6 dB 아래, 60~250 Hz 에서 전체의 -5~-6 dB(곧 그 대역 1/4 남짓), 인트로 버스에선 거의 전부.
+       → 에픽은 그 트랙 Gain -5 dB(로직은 CC7 이 페이더를 덮으므로 Gain 이름과 CC7 로) */
+    if(genre==='epic'){ live.forEach(function(t){ if(!t.del && /Low Strings/.test(role(t)) && notesOn(t).length){ setGain(t, gainOf(t)-5); R.lowStr=gainOf(t); } }); }
     /* ★ 2026-12-02 17:18 형 "뒷부분에 일렉기타 들어가면 더 시원한 사운드 나올 것 같은데. 콘탁 기타": 브리지 뒤 마지막 후렴에 콘탁 Electric Mint (Melody) 파워 코드 8분(근음 48~59, 5도, 옥타브, 음원_레퍼런스_추가_2026-11-10 1장 소리 건반 C2 48 부터),
        박머리 세기 100 둘째 8분 80 길이 0.42박, 구간 마지막 마디는 첫 박 한 번 길게. 주법 건반(36 Open)은 __sgKS 가 넣음. 앰프는 트랙 이름에 HI GAIN 프리셋 */
     { const br=SEC.find(function(s){ return s.k==='bridge'; }); const fc=br?SEC.find(function(s){ return s.a>=br.z-5 && s.k==='chorus'; }):null;
