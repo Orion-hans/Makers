@@ -79965,7 +79965,7 @@ function cleanMelody(mel, steps, opts){ if(!mel||!mel.length) return mel; opts=o
     let ch=(T!==tonic); currentSong.forEach(function(x){ const k=x.keyShift||0; if(k && fixed[k]!==k){ x.keyShift=fixed[k]; ch=true; } });
     tonic=T; try{ const _ts=$('tonic'); if(_ts) _ts.value=String(((tonic%12)+12)%12); }catch(e){}
     try{ window.__korKeyLog={tonic:T, shifts:fixed}; }catch(e){} return ch; }
-  function bakeSongMelodies(){ if(!currentSong) return; try{ korKeyFix(); }catch(e){ console.error('국악 조 맞춤 오류',e); } currentSong.forEach(bakeSec);
+  function bakeSongMelodies(){ if(!currentSong) return; try{ korKeyFix(); }catch(e){ console.error('국악 조 맞춤 오류',e); } try{ idiomForm(currentSong,-1); }catch(e){ console.error('보사 집시 형식 오류',e); } currentSong.forEach(bakeSec); try{ idiomMel(currentSong); }catch(e){ console.error('보사 집시 선율 오류',e); }
     const ci=climaxIdxOf(currentSong);
     if(ci>=0){ const fast=((GROOVE[gsel]&&GROOVE[gsel].bpm)||90)>=80;
       const pool=fast?['drive','march','trem','octave']:['sweep','cascade','trem','pulse'];
@@ -80397,8 +80397,162 @@ function cleanMelody(mel, steps, opts){ if(!mel||!mel.length) return mel; opts=o
      라운지는 귀에 걸리지 않고 흘러야 한다. 반감7(m7♭5)·감화음·증화음은 방향을 강하게 지시해서
      배경음악에서는 '어디로 가려다 만' 소리로 들린다(실측: 보사 53%, 재즈 15%가 이런 화음).
      기능은 살리되 색만 순하게 바꾼다 — 진행의 뼈대는 그대로다. */
+  /* ★ 2026-12-07 형 "보사랑 집시가 너무 이상해 ... 코드나 선율진행 구조가 문제", "집시 킹즈 같은 게 아니라 실제 집시 음악":
+     로비 12월 B 11:30 보사는 Cmaj9 Cmaj9 D♭7 Cmaj9 네 마디가 31번, 14:30 집시는 B♭m7 F7 두 화음 왕복이 대부분이었다.
+     까닭 셋: 네 마디 진행을 구간마다 세 번씩 되풀이, 라운지 이어 붙이기가 공통음이 가장 많은 같은 진행만 골라 붙임,
+     라운지 화음 순화(loungeSimplify)가 m7♭5 를 m7 로, m6 을 m7 로, 감7 을 7 로 바꿈.
+     고침: 보사와 집시는 한 바퀴가 16마디나 32마디인 실제 곡 형식(AABA, ABAC)으로 구간 화음을 다시 짠다.
+       주제 구간(코러스, 코러스변주, 하이라이트)과 솔로는 같은 형식(솔로가 주제 화음 위에서 도는 것이 재즈 어법),
+       보사 벌스는 같은 악장의 다른 형식, 브릿지 프리코러스는 형식의 B 여덟 마디, 인트로 아웃트로 간주는 네 마디 꼴.
+       한 마디에 화음 하나. 집시 으뜸은 m6, 단조 ii 는 m7♭5, 감7 지나가는 화음, 같은 두 화음 왕복은 네 마디 안.
+       선율: 형식의 A 자리가 다시 오면 앞 A 의 선율을 그대로(끝 두 마디만 제 것) 놓아 주제가 귀에 남게 한다.
+       끄기 window.__IDIOM_OFF */
+  const IDIOM_G=/^(bossa|gypsy)$/;
+  const idiomOn=function(){ return IDIOM_G.test(gsel) && !window.__IDIOM_OFF; };
+  /* 마디 하나 = [근음(으뜸 기준 반음), 화음] */
+  const IDQ={maj7:'maj7',maj9:'maj9',m7:'min7',m9:'min9',m6:'min6','7':'dom7','7b9':'dom7b9','9':'dom9','13':'dom13',h7:'m7b5',o7:'dim7'};
+  const IDRN=['I','♭II','II','♭III','III','IV','♯IV','V','♭VI','VI','♭VII','VII'];
+  const idBar=function(tok){ const p=tok.split(':'); const r=+p[0], q=IDQ[p[1]]||p[1]; let rn=IDRN[r]; if(/^(min|m7b5|dim)/.test(q)) rn=rn.toLowerCase(); return [rn+({maj7:'maj7',maj9:'maj9',min7:'7',min9:'9',min6:'6',dom7:'7',dom7b9:'7♭9',dom9:'9',dom13:'13',m7b5:'ø7',dim7:'°7'}[q]||''), r, q]; };
+  const idSeq=function(s){ return s.trim().split(/\s+/).map(idBar); };
+  /* par: [앞 A 시작 마디, 다시 오는 A 시작 마디, 마디 수] 선율을 그대로 옮길 자리. B: 형식의 B 여덟 마디 시작 */
+  const IDIOM_FORMS={
+    bossa:{
+      major:[
+        {n:'보사 AABA 32 (II7 ♭II7 이파네마 결, 버금딸림 쪽 브릿지)', par:[[0,8,6],[0,24,6]], B:16,
+         s:'0:maj7 0:maj7 2:7 2:7 2:m7 1:7 0:maj7 1:7  0:maj7 0:maj7 2:7 2:7 2:m7 1:7 0:maj9 0:maj9  7:m7 0:7 5:maj7 5:maj7 5:m7 10:7 2:m7 7:7  0:maj7 0:maj7 2:7 2:7 2:m7 1:7 0:maj9 0:maj9'},
+        {n:'보사 ABAC 32 (감7 반음 오르막, ii-V 사슬)', par:[[0,16,8]], B:8,
+         s:'0:maj7 1:o7 2:m7 3:o7 4:m7 9:7b9 2:m7 7:7  5:maj7 5:m7 4:m7 9:7 2:m7 1:7 0:maj7 7:7  0:maj7 1:o7 2:m7 3:o7 4:m7 9:7b9 2:m7 7:7  5:maj7 10:7 4:m7 9:7 2:m7 1:7 0:maj9 0:maj9'},
+        {n:'보사 16 (iii-VI-ii-V 사슬)', par:[[1,5,3]], B:8,
+         s:'0:maj7 9:7 2:m7 7:7 4:m7 9:7 2:m7 7:7  5:maj7 5:m7 4:m7 9:7 2:m7 1:7 0:maj9 0:maj9'},
+        {n:'보사 AA′ 16 (♭VI7 빛, 반음 내림 끝)', par:[[0,8,5]], B:8,
+         s:'0:maj9 0:maj9 8:7 8:7 2:m7 7:7 4:m7 3:o7  0:maj9 0:maj9 8:7 8:7 2:m7 1:7 0:maj7 7:7'}
+      ],
+      minor:[
+        {n:'단조 보사 16 (iiø7 V7♭9, 나란한조로 갔다 옴)', par:[[1,8,3]], B:8,
+         s:'0:m7 2:h7 7:7b9 0:m7 5:m7 10:7 3:maj7 8:maj7  2:h7 7:7b9 0:m7 5:m7 8:7 7:7b9 0:m6 0:m6'},
+        {n:'단조 보사 AABA 32', par:[[0,8,6],[0,24,6]], B:16,
+         s:'0:m9 0:m9 5:m9 5:m9 10:7 3:maj7 2:h7 7:7b9  0:m9 0:m9 5:m9 5:m9 10:7 3:maj7 8:7 7:7b9  8:maj7 8:maj7 5:m7 10:7 3:maj7 3:maj7 2:h7 7:7b9  0:m9 0:m9 5:m9 5:m9 10:7 3:maj7 0:m6 0:m6'},
+        {n:'단조 보사 16 (♭VI7 흔들림)', par:[[4,12,2]], B:8,
+         s:'0:m7 0:m7 8:7 8:7 2:h7 7:7b9 0:m7 8:7  5:m7 10:7 3:maj7 8:maj7 2:h7 7:7b9 0:m6 0:m6'}
+      ]
+    },
+    gypsy:{
+      minor:[
+        {n:'집시 스윙 16 (i6 iv6 V7, 감7 지나감)', par:[[4,12,2]], B:8,
+         s:'0:m6 0:m6 5:m6 6:o7 8:7 7:7 0:m6 0:m6  5:m6 5:m6 0:m6 0:m6 2:h7 7:7b9 0:m6 7:7'},
+        {n:'집시 스윙 AABA 32 (♭VI7 V7, 브릿지는 iv 로)', par:[[0,8,5],[0,24,5]], B:16,
+         s:'0:m6 0:m6 8:7 7:7 0:m6 0:m6 2:h7 7:7b9  0:m6 0:m6 8:7 7:7 0:m6 5:m6 7:7 0:m6  7:h7 0:7b9 5:m6 5:m6 10:7 3:maj7 2:h7 7:7  0:m6 0:m6 8:7 7:7 0:m6 5:m6 7:7 0:m6'},
+        {n:'집시 스윙 ABAC 32 (두 마디 화음, 감7 오르막)', par:[[0,16,8]], B:8,
+         s:'0:m6 0:m6 2:h7 7:7b9 0:m6 0:m6 8:7 7:7  5:m6 5:m6 0:m6 0:m6 8:7 8:7 7:7 7:7  0:m6 0:m6 2:h7 7:7b9 0:m6 0:m6 8:7 7:7  5:m6 6:o7 0:m6 9:h7 2:h7 7:7 0:m6 0:m6'},
+        {n:'집시 스윙 16 (iv 로 가는 I7, ii-V 사슬)', par:[], B:8,
+         s:'0:m6 5:m6 2:h7 7:7b9 0:m6 0:m6 8:7 7:7  0:m6 0:7 5:m6 6:o7 0:m6 8:7 7:7b9 0:m6'}
+      ],
+      waltz:[
+        {n:'발스 32 (두 마디씩, 이끔음 감7)', par:[[0,16,6]], B:16,
+         s:'0:m6 0:m6 11:o7 11:o7 7:7 7:7 0:m6 0:m6 0:m6 0:m6 5:m6 5:m6 8:7 7:7 0:m6 0:m6  0:7 0:7 5:m6 5:m6 7:7 7:7 0:m6 0:m6 8:7 8:7 7:7 7:7 2:h7 7:7 0:m6 7:7'},
+        {n:'발스 16', par:[], B:8,
+         s:'0:m6 0:m6 5:m6 5:m6 7:7 7:7 0:m6 0:m6  5:m6 6:o7 0:m6 8:7 2:h7 7:7 0:m6 0:m6'}
+      ]
+    }
+  };
+  /* 네 마디 꼴: 인트로는 주제 첫 화음으로 이끌고, 아웃트로는 으뜸에서 맺고, 간주는 주제 앞으로 */
+  const IDIOM_SHORT={
+    bossa:{ major:{intro:['2:m7 7:7 2:m7 1:7','0:maj9 1:7 0:maj9 1:7'], outro:['2:m7 1:7 0:maj9 0:maj9','4:m7 9:7 2:m7 1:7'], inter:['5:maj7 5:m7 2:m7 7:7','5:maj7 10:7 2:m7 1:7']},
+            minor:{intro:['2:h7 7:7b9 2:h7 7:7b9','8:maj7 7:7b9 8:maj7 7:7b9'], outro:['2:h7 7:7b9 0:m6 0:m6'], inter:['5:m7 10:7 8:maj7 7:7b9','3:maj7 8:maj7 2:h7 7:7b9']} },
+    gypsy:{ minor:{intro:['2:h7 7:7b9 0:m6 7:7','8:7 7:7 8:7 7:7'], outro:['2:h7 7:7b9 0:m6 0:m6','5:m6 7:7 0:m6 0:m6'], inter:['5:m6 6:o7 8:7 7:7','2:h7 7:7b9 2:h7 7:7b9']},
+            waltz:{intro:['2:h7 2:h7 7:7 7:7','5:m6 5:m6 7:7 7:7'], outro:['7:7 7:7 0:m6 0:m6'], inter:['5:m6 5:m6 7:7 7:7']} }
+  };
+  const idPick=function(a,salt){ return a[Math.floor(Math.random()*a.length)%a.length]; };
+  /* 악장(또는 곡) 하나의 구간들을 형식으로 다시 짬. 이미 짠 구간(_idm)은 그대로 */
+  function idiomForm(secs, tgt){ if(!idiomOn() || !secs || !secs.length) return secs;
+    const groups={}; secs.forEach(function(x){ if(x._idm || x.lounge==='bridge' || x.lounge==='gp' || x.still || x.userMel) return; const k=x.movement||0; (groups[k]=groups[k]||[]).push(x); });
+    Object.keys(groups).forEach(function(k){ const G2=groups[k]; if(!G2.length) return;
+      const sig=String(G2[0].sig||currentSig||'4/4'), num=+(sig.split('/')[0])||4;
+      const mode=(gsel==='gypsy')?(num===3?'waltz':'minor'):((keyMode==='minor')?'minor':'major');
+      const FL=IDIOM_FORMS[gsel][mode]||IDIOM_FORMS[gsel].minor||IDIOM_FORMS[gsel].major; const SL=IDIOM_SHORT[gsel][mode]||IDIOM_SHORT[gsel].minor||IDIOM_SHORT[gsel].major;
+      const i0=Math.floor(Math.random()*FL.length), F=FL[i0], F2=FL.length>1?FL[(i0+1+Math.floor(Math.random()*(FL.length-1)))%FL.length]:F;
+      const dbl=(num===2)?2:1;   /* 2/4 는 화음 하나를 두 마디로 */
+      const mk=function(seq){ const s=idSeq(seq); if(dbl===1) return s; const o=[]; s.forEach(function(b){ for(let d=0;d<dbl;d++) o.push(b.slice()); }); return o; };
+      const two=function(a){ const i=Math.floor(Math.random()*a.length)%a.length; return [a[i], a[(i+1)%a.length]]; };
+      const IP=two(SL.intro), OP=two(SL.outro), NP=two(SL.inter);
+      const intro=mk(IP[0]), outro=mk(OP[0]), inter=mk(NP[0]);
+      /* 여덟 마디 꼴: 같은 네 마디를 두 번 돌리지 않고 다른 꼴 둘을 이음(두 화음 왕복이 네 마디를 넘지 않게). 아웃트로는 간주 꼴 뒤에 맺음 꼴 */
+      const intro8=mk(IP[0]+' '+(IP[1]!==IP[0]?IP[1]:NP[0])), inter8=mk(NP[0]+' '+(NP[1]!==NP[0]?NP[1]:IP[0])), outro8=mk(NP[0]+' '+OP[0]);
+      const fs=mk(F.s), f2=mk(F2.s), fB=fs.slice((F.B||8)*dbl, ((F.B||8)+8)*dbl);
+      if(tgt===-1){ try{ const spB0=loungeBarSec(); tgt=G2.reduce(function(a,x){ return a+loungeSecOf(x,spB0); },0); }catch(e){ tgt=0; } }   /* 곡 하나(라운지 밖): 다시 짜기 전 길이를 그대로 목표로 */
+      G2.forEach(function(x){ const old=((x.prog&&x.prog.steps)?x.prog.steps.length:4)*(x.reps||1);
+        let st, form=null, rmax=3;
+        if(x.label==='인트로'){ st=(old>=6*dbl)?intro8:intro; rmax=1; }
+        else if(x.label==='아웃트로'){ st=(old>=6*dbl)?outro8:outro; rmax=1; }
+        else if(x.label==='간주'){ st=(old>=6*dbl)?inter8:inter; rmax=1; }
+        else if(x.label==='브릿지'||x.label==='프리코러스'){ st=fB.length?fB:inter; rmax=1; }
+        else if(x.label==='벌스'){ st=f2; form=F2; }
+        else { st=fs; form=F; }
+        const reps=Math.max(1, Math.min(rmax, Math.round(old/st.length)));
+        x.prog=Object.assign({}, x.prog||{}, {name:(form?form.n:(x.prog&&x.prog.name)||''), steps:withVoiceLedBass(st.map(function(b){ return b.slice(); }))});
+        x.reps=reps; x._idm=form?{par:form.par.map(function(p){ return [p[0]*dbl, p[1]*dbl, p[2]*dbl]; }), len:st.length, num:num}:{par:[], len:st.length, num:num}; });
+      /* 라운지 악장 길이: 이어 붙이기가 늘려 둔 구간(같은 주제가 열 번 넘게)을 악장 목표 길이(tgt 초)에 맞게 뒤에서부터 덜어 냄.
+         붙어 나오는 같은 구간은 한 구간 두 번 돌기로 합침. 주제 하나와 다른 구간 하나는 남김. 아웃트로 바로 앞 간주는 뺌 */
+      if(tgt>0){ const spB=loungeBarSec(); const dur=function(){ return G2.reduce(function(a,x){ return a+loungeSecOf(x,spB); },0); };
+        const body=function(){ return G2.filter(function(x){ return x.label!=='인트로' && x.label!=='아웃트로'; }); };
+        const drop=function(x){ const i=G2.indexOf(x); if(i>=0) G2.splice(i,1); const j=secs.indexOf(x); if(j>=0) secs.splice(j,1); };
+        for(let i=G2.length-1;i>0;i--){ const a=G2[i-1], c=G2[i]; if(a.label===c.label && a.label!=='인트로' && a.label!=='아웃트로' && a.prog.name===c.prog.name && (a.reps||1)+(c.reps||1)<=2){ a.reps=(a.reps||1)+(c.reps||1); drop(c); } }
+        let g=0; while(dur()>tgt*1.10 && g++<60){ const B=body(); if(B.length<=2) break;
+          const heads=B.filter(function(x){ return ['코러스','코러스변주','하이라이트'].indexOf(x.label)>=0; });
+          let v=null; for(let i=B.length-1;i>=1;i--){ if(heads.length<=1 && heads[0]===B[i]) continue; v=B[i]; break; } if(!v) break;
+          if((v.reps||1)>1) v.reps--; else drop(v); }
+        { const B=body(); if(B.length>2 && B[B.length-1].label==='간주') drop(B[B.length-1]); }
+        { const oi=G2.findIndex(function(x){ return x.label==='아웃트로'; }); if(oi>0) G2[oi].keyShift=G2[oi-1].keyShift||0; }   /* 아웃트로는 바로 앞 구간의 조에서 맺음(덜어 낸 하이라이트 조에 남지 않게) */
+        g=0; while(dur()<tgt*0.85 && g++<20){ const B=body().filter(function(x){ return x.label!=='간주' && (x.reps||1)<2; }); if(!B.length) break; B[B.length-1].reps=(B[B.length-1].reps||1)+1; } }
+    });
+    /* 조가 바뀌는 자리: 앞 구간 끝 두 마디를 새 조의 ii7 V7 로(곡 구조의 전조 준비와 같은 규칙) */
+    if(pivotOn){ for(let i=1;i<secs.length;i++){ const a=secs[i-1], b=secs[i]; if(!a._idm || !b._idm) continue; const dk=(b.keyShift||0)-(a.keyShift||0); if(!dk || b.lounge==='bridge') continue;
+      const st=a.prog.steps; if(!st||!st.length) continue; const nt=((dk%12)+12)%12; st[st.length-1]=['V7→',(nt+7)%12,'dom7',(nt+7)%12]; if(st.length>=2) st[st.length-2]=['ii7→',(nt+2)%12,'min7',(nt+2)%12]; } }
+    return secs; }
+  /* 선율: 형식의 A 자리가 다시 오면 앞 A 의 선율을 그대로. 같은 화음 위라 부딪히지 않음 */
+  function idiomMel(song){ if(!idiomOn() || !song) return;
+    song.forEach(function(x){ const I=x._idm; if(!I || !I.par || !I.par.length || !Array.isArray(x.mels)) return;
+      x.mels.forEach(function(m,r){ if(!Array.isArray(m) || !m.length) return;
+        let out=m.slice();
+        I.par.forEach(function(p){ const s0=p[0], d0=p[1], n=p[2]; if(d0+n>I.len) return;
+          const src=m.filter(function(q){ return q && !q.seam && q.bar>=s0 && q.bar<s0+n; }); if(src.length<2) return;
+          out=out.filter(function(q){ return !(q && q.bar>=d0 && q.bar<d0+n); });
+          src.forEach(function(q){ const o={}; for(const k in q) o[k]=q[k]; o.bar=q.bar-s0+d0; out.push(o); }); });
+        out.sort(function(a,b){ return (a.bar-b.bar)||(a.pos-b.pos); });
+        /* 화음이 바뀌는 첫 박: 3음이나 7음(m6 은 6음, 감7 은 단3 감5)이 온음 안에 있으면 그리로.
+           네 마디 구절 끝 음: 화음 밖이면 가장 가까운 화음 음으로. 여덟 마디 끝이 으뜸화음이면 으뜸음이나 3음으로(대답 구절이 맺히게) */
+        const st=(x.prog&&x.prog.steps)||[]; if(st.length){ const T0=((tonic+(x.keyShift||0))%12+12)%12;
+          const pcs=function(s,which){ const iv=(Q[s[2]]&&Q[s[2]].iv)||[0,4,7]; const r=(T0+s[1])%12; return iv.filter(function(v){ v=((v%12)+12)%12; return which==='g'?(v===3||v===4||v===10||v===11||v===9||v===6):(which==='r3'?(v===0||v===3||v===4):true); }).map(function(v){ return ((r+v)%12+12)%12; }); };
+          const snap=function(n,set,lim){ const p=((n.midi%12)+12)%12; if(set.indexOf(p)>=0) return; let best=null; for(let d=1;d<=lim;d++){ for(const s of [-d,d]){ if(set.indexOf(((p+s)%12+12)%12)>=0){ best=s; break; } } if(best!=null) break; } if(best!=null) n.midi+=best; };
+          let prev=null; out.forEach(function(n){ if(!n || n.seam || n.midi==null) return; const bi=n.bar%st.length, s=st[bi], sp=st[(bi-1+st.length)%st.length];
+            if(n.pos<0.02 && n.bar>0 && (s[1]!==sp[1] || s[2]!==sp[2])){ const keep=n.midi; snap(n,pcs(s,'g'),2); if(prev && Math.abs(n.midi-prev.midi)>9) n.midi=keep; }
+            prev=n; });
+          { const sv=currentSig; let qb=4; try{ if(x.sig) currentSig=x.sig; qb=meterQuarters(); }catch(e){ qb=4; } finally{ currentSig=sv; }
+            const NN=out.filter(function(n){ return n && !n.seam && n.midi!=null; });
+            NN.forEach(function(n,i){ const nx=NN[i+1]; const end=n.bar+n.pos+(n.dur||0)/qb; const gap=nx?((nx.bar+nx.pos)-end)*qb:9; if(gap>=1 && (n.dur||0)>=0.5) snap(n,pcs(st[n.bar%st.length],'all'),2); }); }   /* 숨 쉬는 자리(반 박 넘는 음 뒤 한 박 넘게 쉼) 음은 화음 음. 다음 구절로 들어가는 짧은 못갖춘 음은 그대로 */
+          const L=I.len; for(let b=3;b<L;b+=4){ const inB=out.filter(function(n){ return n && !n.seam && n.midi!=null && n.bar===b; }); if(!inB.length) continue; const n=inB[inB.length-1]; const s=st[b%st.length];
+            if(((b+1)%8)===0 && s[1]===0) snap(n,pcs(s,'r3'),4); else snap(n,pcs(s,'all'),2); } }
+        x.mels[r]=out; }); }); }
+  /* 라운지 마무리가 마지막 악장 박자를 처음 박자로 되돌린 뒤: 형식을 짤 때 박자와 달라진 악장은 다시 짬(3/4 발스 형식이 4/4 로 연주되지 않게) */
+  function idiomRefix(song){ if(!idiomOn() || !song) return; const bad={};
+    song.forEach(function(x){ if(!x._idm) return; const n=+(String(x.sig||currentSig||'4/4').split('/')[0])||4; if(n!==x._idm.num) bad[x.movement||0]=1; });
+    song.forEach(function(x){ if(bad[x.movement||0]) delete x._idm; }); if(Object.keys(bad).length) idiomForm(song); }
+  /* 라운지 전체 길이 맞춤(makeSongUnified 의 되풀이 수 맞춤 뒤): 형식 한 바퀴가 길어 되풀이 수만으로 못 줄일 때 악장 안 뒤쪽 구간을 덜어 냄.
+     주제 하나와 구간 둘은 남기고, 조가 바뀌는 자리(전조 준비 마디가 있는 구간)는 건드리지 않음 */
+  function idiomFit(song, T){ if(!idiomOn() || !song || !(T>0)) return song; let E=songLenSec(song), g=0;
+    const isB=function(x){ return x._idm && x.label!=='인트로' && x.label!=='아웃트로' && !x.lounge; };
+    while(E>T*1.06 && g++<80){ const byMv={}; song.forEach(function(x){ if(isB(x)) (byMv[x.movement||0]=byMv[x.movement||0]||[]).push(x); });
+      const mvs=Object.keys(byMv).filter(function(k){ return byMv[k].length>2; }).sort(function(a,b){ return byMv[b].length-byMv[a].length; }); if(!mvs.length) break;
+      let done=false;
+      for(let q=0;q<mvs.length && !done;q++){ const B=byMv[mvs[q]]; const heads=B.filter(function(x){ return ['코러스','코러스변주','하이라이트'].indexOf(x.label)>=0; });
+        for(let i=B.length-1;i>=1 && !done;i--){ const v=B[i]; if(heads.length<=1 && heads[0]===v) continue; const si=song.indexOf(v), pv=song[si-1], nx=song[si+1];
+          if((pv && (pv.keyShift||0)!==(v.keyShift||0)) || (nx && (nx.keyShift||0)!==(v.keyShift||0))) continue;
+          if((v.reps||1)>1) v.reps--; else song.splice(si,1); done=true; } }
+      if(!done) break; E=songLenSec(song); }
+    return song; }
   const LOUNGE_QMAP={ m7b5:'min7', dim:'min', dim7:'dom7', aug:'maj', min6:'min7', maj6:'maj7', min9:'min7' };
   function loungeSimplify(steps){
+    if(idiomOn()) return steps;   /* ★ 2026-12-07 보사 집시는 m7♭5 m6 감7 이 어법이라 순화하지 않음 */
     return (steps||[]).map(function(st){
       const q=(gsel==='classic' && /^(dim|dim7|m7b5)$/.test(st[2]))?null:LOUNGE_QMAP[st[2]];   /* ★ 2026-12-05 정격 클래식은 감화음을 단화음으로 바꾸면 조 밖 화음(A 장조 G#m, D 단조 Em)이 되어 그대로 둠 */
       if(!q) return st;
@@ -81114,6 +81268,7 @@ LOUNGE_MODE=['major','minor','modal','major','modal','minor','major','modal'];
         x.movement=k+1;                                // 몇 번째 악장인지 — 시트·마커에 쓴다
         x.penta=_pentaMv;                              // 이 편은 선율만 5음 음계로 (화음은 그대로)
       });
+      try{ idiomForm(secs, (gsel==='wellorch')?0:MOVE); }catch(e){ console.error('보사 집시 형식 오류',e); }   /* ★ 2026-12-07 보사 집시: 악장마다 16 32마디 곡 형식으로, 악장 목표 길이 안으로 (길이 맞춤 앞) */
       /* 악장 사이 다리: 다음 조의 딸림화음 두 마디. 성기게, 드럼 없이. */
       if(k>0 && out.length){
         const prevKs=out[out.length-1].keyShift||0;
@@ -81210,6 +81365,7 @@ LOUNGE_MODE=['major','minor','modal','major','modal','minor','major','modal'];
         if(_fin){ x.qtArt=_fin.art; x.qtDyn=_fin.dyn; x.movName=_fin.n; }
       });
     }
+    try{ idiomRefix(out); }catch(e){ console.error('보사 집시 박자 오류',e); }   /* ★ 2026-12-07 마지막 악장 박자가 처음 박자로 돌아오면 그 박자 형식으로 */
     if(gsel==='wellorch' && out.length){ try{ const mk=function(src,which){ const md=(src.wellMov&&src.wellMov.mode==='major')?'major':'minor'; const st=[]; for(let q=0;q<12;q++) st.push(['I',0,md==='major'?'maj':'min',0]);   /* ★ 2026-10-04 울림(Resonance): 처음과 끝, 같은 재료 (형: 악단이 싱잉볼, 수미쌍관) */
           const sv={label:'간주', prog:{name:'울림 (Resonance)', mode:md, steps:st}, reps:1, drums:false, density:'sparse', intensity:0.2, stage:1, still:true, lounge:'still', resonance:which}; applyStageFields(sv); sv.drums=false; sv.stage=1; ['keyShift','sig','movement'].forEach(function(f){ if(src[f]!=null) sv[f]=src[f]; }); sv.resMode=md; return sv; };
         const isM=function(x){ return x.wellMov && !x.gp && x.lounge!=='bridge'; }; const first=out.find(isM); const last=out.slice().reverse().find(isM); if(first) out.unshift(mk(first,'start')); if(last) out.push(mk(last,'end')); window.__RESOK=[!!first,!!last,out.length]; }catch(e){ window.__RESERR=String(e); } }
@@ -81592,6 +81748,7 @@ LOUNGE_MODE=['major','minor','modal','major','modal','minor','major','modal'];
           while(_E>_T*1.06 && _g++<400){ const c=currentSong.filter(function(x){ return _body(x) && (x.reps||1)>1; }); if(!c.length) break; const pk=c.reduce(function(a2,x){ return loungeSecOf(x,_sb)>loungeSecOf(a2,_sb)?x:a2; }, c[0]); pk.reps=(pk.reps||1)-1; _E=songLenSec(currentSong); }
           _g=0; const _maxR=WAMB_G[gsel]?12:3;
           while(_E<_T*0.94 && _g++<400){ const c=currentSong.filter(function(x){ return _body(x) && (x.reps||1)<_maxR; }); if(!c.length) break; const pk=c.reduce(function(a2,x){ return (x.reps||1)<(a2.reps||1)?x:a2; }, c[0]); pk.reps=(pk.reps||1)+1; _E=songLenSec(currentSong); if(_E>_T*1.06){ pk.reps-=1; _E=songLenSec(currentSong); break; } } } }catch(e){}
+      try{ idiomFit(currentSong, loungeMin*60); }catch(e){ console.error('보사 집시 길이 오류',e); }   /* ★ 2026-12-07 보사 집시: 형식 한 바퀴가 길어 되풀이 수로 못 줄이면 구간을 덜어 냄 */
       bakeSongMelodies(); try{ repeatHookMels(currentSong); }catch(e){ console.error('후크 반복 오류',e); }
       let _th=0; try{ _th=loungeTheme(); }catch(e){ console.error('주제 심기 오류',e); }
       renderSong();
