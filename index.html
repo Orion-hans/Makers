@@ -9917,7 +9917,7 @@ window.__songEnd=function(u8, opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
   { let mi=0, ma=0; PIT.forEach(function(t){ t.N.forEach(function(n){ if(isKS(t,n.m)||n.a<F-8*BAR||n.a>=F) return; const iv=((n.m-ton)%12+12)%12; if(iv===3) mi+=n.z-n.a; if(iv===4) ma+=n.z-n.a; }); }); if(mi||ma) minor=mi>ma; }
   /* ★ 2026-12-07 11:44 형 "조성에 맞게 끝나지 않는데? 메이저 마이너 헷갈린거 아냐?": 끝 여덟 마디 음만으로 조를 잡으면 아웃트로가 IV 를 오래 끄는 곡(사극 Cm - F - Cm7 - A#)을 F 장조로 읽었음.
      구간 표지 화음 줄(| 뒤)의 F 앞 마지막 화음 뿌리가 끝 여덟 마디 조 후보(가장 높은 상관에서 0.1 안)에 있으면 그 조로(같은 뿌리 장단이 둘 다 후보면 화음 이름의 m 을 따름) */
-  { let lc=null; C0.forEach(function(e){ if(e.meta!==0x06 || e.t>=F) return; const tx=dec(e.d);
+  { let lc=null; C0.forEach(function(e){ if(e.t>=F) return; if(e.meta!==0x06 && !(e.meta===0x01 && e.d && e.d[0]===0x2A)) return; const tx=dec(e.d);   /* ★ 2026-12-08 밴드는 화음마다 '* Cm' 을 표지(06)가 아니라 글(01)로 적음. 그것도 읽음 */
       const one=tx.match(/^\*\s*([A-G][#b]?[^\s|]*)\s*$/); if(one){ lc=one[1]; return; }
       const br=tx.match(/\[([^\]]+)\]\s*$/); if(br && !/^\*|<<|>>/.test(tx)){ const tk=br[1].split(/\s+/).map(function(x){ return x.replace(/\(.*\)$/,''); }).filter(function(x){ return /^[A-G][#b]?/.test(x); }); if(tk.length){ lc=tk[tk.length-1]; return; } }   /* 플레이 표지 'Outro L1-Seed [Dm G C Dm]' 의 마지막 화음 */   /* ★ 2026-12-07 15:18 찬불가처럼 화음마다 '* Dm' 표지를 다는 곡도 읽음(예전엔 못 읽어 D 단조 곡을 F 장조로 맺었음) */
       if(tx.indexOf('|')<0 || /^\*|<<|>>/.test(tx)) return; const ch=tx.split('|')[1].split(/\s-\s|-(?=[A-G])/).map(function(x){ return x.trim(); }).filter(function(x){ return /^[A-G]/.test(x); }); if(ch.length) lc=ch[ch.length-1].split(/\s/)[0]; });
@@ -9932,10 +9932,28 @@ window.__songEnd=function(u8, opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
         if((has3!==has4) && has5 && Array.from(pcs).every(function(pc){ return [0,3,4,7,10,11,2,9].indexOf(((pc-r0)%12+12)%12)>=0; })){ lc=NMS[r0]+(has3?'m':''); lcFromNotes=held>=2*BEAT?2:1; } } }   /* 두 박 넘게 끈 화음은 작곡이 맺은 화음으로 보고 더 믿음 */
     if(lc){ const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[lc[0]]; if(lc[1]==='#') r=(r+1)%12; if(lc[1]==='b') r=(r+11)%12; const lm=/^[A-G][#b]?m(?!aj)/.test(lc);
       const CK=[]; for(let q=0;q<12;q++){ CK.push({v:corr(MAJ,q),r:q,mi:false}); CK.push({v:corr(MIN,q),r:q,mi:true}); } CK.sort(function(a,b){ return b.v-a.v; });
-      const rel=function(c){ return c.mi!==CK[0].mi && c.r===(CK[0].mi?(CK[0].r+3)%12:(CK[0].r+9)%12); }; const near=CK.filter(function(c){ return c.r===r && (c.v>=CK[0].v-(lcFromNotes===2?0.25:0.1) || rel(c)); });   /* 나란한조(Eb 장조와 c 단조)는 상관이 좀 떨어져도 끝 화음 뿌리를 따름 */ const domV=lcFromNotes && !lm && r===(CK[0].r+7)%12; if(near.length && !domV && (r!==ton || (lcFromNotes && near.some(function(c){ return c.mi===lm; }) && minor!==lm))){ const pick=(near.length>1)?(near.find(function(c){ return c.mi===lm; })||near[0]):near[0]; ton=pick.r; minor=pick.mi; if(!/sus|^[A-G][#b]?5$/.test(lc)) minor=lm;   /* 작곡이 적은 끝 화음의 장단(A 면 장, Am 이면 단)을 따름. sus 처럼 3음 없는 화음만 조 후보의 장단 */ W.__songEndKeyFix=lc+(lcFromNotes?'(음)':''); } } }
+      const rel=function(c){ return c.mi!==CK[0].mi && c.r===(CK[0].mi?(CK[0].r+3)%12:(CK[0].r+9)%12); }; const near=CK.filter(function(c){ return c.r===r && (c.v>=CK[0].v-(lcFromNotes===2?0.25:0.1) || rel(c)); });   /* 나란한조(Eb 장조와 c 단조)는 상관이 좀 떨어져도 끝 화음 뿌리를 따름 */ const domV=lcFromNotes && !lm && r===(CK[0].r+7)%12; if(near.length && !domV && (r!==ton || (lcFromNotes && near.some(function(c){ return c.mi===lm; }) && minor!==lm))){ const pick=(near.length>1)?(near.find(function(c){ return c.mi===lm; })||near[0]):near[0]; ton=pick.r; minor=pick.mi; if(!/sus|^[A-G][#b]?5$/.test(lc)) minor=lm;   /* 작곡이 적은 끝 화음의 장단(A 면 장, Am 이면 단)을 따름. sus 처럼 3음 없는 화음만 조 후보의 장단 */ W.__songEndKeyFix=lc+(lcFromNotes?'(음)':''); } }
+    /* ★ 2026-12-08 22:41 형 "엔딩 브레이크 터짐 전체 점검": 끝 여덟 마디 음 상관만으로 조를 잡으면 116곡 가운데 열댓 곡이 엉뚱한 조로 맺었음(라운지 F 장조 곡을 F#m 과 Am, 재즈 Bb 장조를 Dm, 펑크 Bb 장조를 C, 시네마 Am 곡을 G 와 Bm, 더블하모닉 A 곡을 Em, Bb 도리안 곡을 F). 앱이 적은 조표(FF 59)와 머리글 선법(A dorian, F phrygian dominant)으로 으뜸음 후보를 만들고, 표지의 마지막 화음 뿌리가 그 후보면 그 화음 뿌리를 으뜸음으로. 장단은 끝 화음 이름을 따르고 sus 나 5 화음이면 선법의 장단 */
+    if(lc && !lcFromNotes){ let ks=null; C0.forEach(function(e){ if(e.meta===0x59 && e.t<F && e.d && e.d.length>=2) ks=e; });
+      if(ks){ const sf=ks.d[0]>127?ks.d[0]-256:ks.d[0], kmi=ks.d[1]===1; const M=((sf*7)%12+12)%12; const kr=kmi?(M+9)%12:M;
+        let hd=''; C0.forEach(function(e){ if(!hd && e.meta===0x01 && e.t<=0){ const s=dec(e.d); if(/^[A-G][#b]?\s+[A-Za-z]/.test(s)) hd=s.split('\n')[0]; } });
+        const MODES=[[/phrygian dominant|double harmonic|hijaz/i,(kmi?(M+9)%12:M),7,false],[/dorian/i,M,2,true],[/phrygian/i,M,4,true],[/lydian/i,M,5,false],[/mixolydian/i,M,7,false],[/locrian/i,M,11,true],[/aeolian|minor/i,M,9,true],[/ionian|major/i,M,0,false]];
+        let mr=null, mmi=kmi; for(let i=0;i<MODES.length;i++){ if(MODES[i][0].test(hd.replace(/^[A-G][#b]?\s+/,'').split('/')[0])){ mr=(MODES[i][1]+MODES[i][2])%12; mmi=MODES[i][3]; break; } }
+        const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[lc[0]]; if(lc[1]==='#') r=(r+1)%12; if(lc[1]==='b') r=(r+11)%12; const lm=/^[A-G][#b]?m(?!aj)/.test(lc), no3=/sus|^[A-G][#b]?5$/.test(lc);
+        let hit=null; if(mr!==null && r===mr) hit=no3?mmi:lm; else if(r===kr) hit=no3?kmi:lm;
+        if(hit!==null && (ton!==r || minor!==hit)){ ton=r; minor=hit; W.__songEndKeyFix=lc+'(조표)'; } } } }
   /* ★ 2026-12-07 15:18 형 "전조된 조성에 맞게 끝화음": 작곡이 구간 표지에 조 이름을 적은 곡(국악관현악 'A♭ 장조', '조 옮김 B♭ 단조')은 F 앞 마지막 조 이름을 그대로 따름. 가장 믿을 만한 값 */
   { let kn=null; C0.forEach(function(e){ if(e.meta!==0x06 || e.t>=F) return; const tx=dec(e.d); const re=/([A-G])\s*([♭♯#b]?)\s*(장조|단조|major|minor)/gi; let mm, last=null; while((mm=re.exec(tx))) last=mm; if(last) kn=last; });
     if(kn){ const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[kn[1].toUpperCase()]; if(kn[2]==='♯'||kn[2]==='#') r=(r+1)%12; if(kn[2]==='♭'||kn[2]==='b') r=(r+11)%12; const mi=/단조|minor/i.test(kn[3]); if(r!==ton || mi!==minor){ ton=r; minor=mi; W.__songEndKeyFix=kn[0]+'(표지 조)'; } } }
+  const NNK=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+  /* ★ 2026-12-08 22:41 비트는 '=== SONG SHEET ===' 아래 'KEY: D major' 를 글(01)로 적고 끝까지 조를 안 바꿈(루프 화음이 IV 나 V 로 끝나 화음 표지로는 못 잡음). 표지 조 이름이 없을 때만, 조표(FF 59)와 같으면 그 조로. 러닝 D 장조가 G 로, K팝 D 단조가 Bb 로, 빅룸 B 장조가 E 로 맺던 것 */
+  if(!C0.some(function(e){ return e.meta===0x06 && e.t<F && /([A-G])\s*([♭♯#b]?)\s*(장조|단조|major|minor)/i.test(dec(e.d)); })){ let kt=null, ks=null, kFired=false; C0.forEach(function(e){ if(e.t>=F) return; if(e.meta===0x01 && !kt){ const m=dec(e.d).match(/^KEY:\s*([A-G])([#b]?)\s*(major|minor)/i); if(m) kt=m; } if(e.meta===0x59 && e.d && e.d.length>=2) ks=e; });
+    if(kt && ks){ const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[kt[1]]; if(kt[2]==='#') r=(r+1)%12; if(kt[2]==='b') r=(r+11)%12; const mi=/minor/i.test(kt[3]);
+      const sf=ks.d[0]>127?ks.d[0]-256:ks.d[0], kmi=ks.d[1]===1; const M=((sf*7)%12+12)%12, kr=kmi?(M+9)%12:M;
+      if(r===kr && mi===kmi){ kFired=true; if(ton!==r || minor!==mi){ ton=r; minor=mi; W.__songEndKeyFix=kt[0]+'(시트)'; } } }
+    /* 비트 긴 믹스(러닝 로파이 하우스 신스웨이브 셋)는 시트 조가 첫 곡 것뿐이고 곡마다 조표가 바뀜. 고른 조가 마지막 조표의 조도 그 나란한조도 아니면(딥하우스 셋 A 장조 끝을 E 로) 마지막 조표의 조로 */
+    if(!kFired && app==='beat' && ks){ const sf=ks.d[0]>127?ks.d[0]-256:ks.d[0], kmi=ks.d[1]===1; const M=((sf*7)%12+12)%12, kr=kmi?(M+9)%12:M, rr=kmi?M:(M+9)%12;
+      if(!((ton===kr && minor===kmi) || (ton===rr && minor!==kmi))){ ton=kr; minor=kmi; W.__songEndKeyFix='조표 '+NNK[kr]+(kmi?'m':''); } } }
   const TRI=[ton, (ton+(minor?3:4))%12, (ton+7)%12];
   const SP90=(function(){ const v=[]; PIT.forEach(function(t){ t.N.forEach(function(n){ if(!isKS(t,n.m)) v.push(n.v); }); }); v.sort(function(a,b){ return a-b; }); return v.length?v[Math.floor(v.length*0.9)]:100; })();
   if(STY==='handoff' && !DRM.some(function(t){ return t.N.some(function(n){ return n.a>=F-16*BAR && n.a<F; }); })) STY='button';   /* 넘김은 드럼 굴림으로 끝나므로 드럼 없는 곡은 끊음 */
@@ -22451,7 +22469,7 @@ window.__songEnd=function(u8, opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
   { let mi=0, ma=0; PIT.forEach(function(t){ t.N.forEach(function(n){ if(isKS(t,n.m)||n.a<F-8*BAR||n.a>=F) return; const iv=((n.m-ton)%12+12)%12; if(iv===3) mi+=n.z-n.a; if(iv===4) ma+=n.z-n.a; }); }); if(mi||ma) minor=mi>ma; }
   /* ★ 2026-12-07 11:44 형 "조성에 맞게 끝나지 않는데? 메이저 마이너 헷갈린거 아냐?": 끝 여덟 마디 음만으로 조를 잡으면 아웃트로가 IV 를 오래 끄는 곡(사극 Cm - F - Cm7 - A#)을 F 장조로 읽었음.
      구간 표지 화음 줄(| 뒤)의 F 앞 마지막 화음 뿌리가 끝 여덟 마디 조 후보(가장 높은 상관에서 0.1 안)에 있으면 그 조로(같은 뿌리 장단이 둘 다 후보면 화음 이름의 m 을 따름) */
-  { let lc=null; C0.forEach(function(e){ if(e.meta!==0x06 || e.t>=F) return; const tx=dec(e.d);
+  { let lc=null; C0.forEach(function(e){ if(e.t>=F) return; if(e.meta!==0x06 && !(e.meta===0x01 && e.d && e.d[0]===0x2A)) return; const tx=dec(e.d);   /* ★ 2026-12-08 밴드는 화음마다 '* Cm' 을 표지(06)가 아니라 글(01)로 적음. 그것도 읽음 */
       const one=tx.match(/^\*\s*([A-G][#b]?[^\s|]*)\s*$/); if(one){ lc=one[1]; return; }
       const br=tx.match(/\[([^\]]+)\]\s*$/); if(br && !/^\*|<<|>>/.test(tx)){ const tk=br[1].split(/\s+/).map(function(x){ return x.replace(/\(.*\)$/,''); }).filter(function(x){ return /^[A-G][#b]?/.test(x); }); if(tk.length){ lc=tk[tk.length-1]; return; } }   /* 플레이 표지 'Outro L1-Seed [Dm G C Dm]' 의 마지막 화음 */   /* ★ 2026-12-07 15:18 찬불가처럼 화음마다 '* Dm' 표지를 다는 곡도 읽음(예전엔 못 읽어 D 단조 곡을 F 장조로 맺었음) */
       if(tx.indexOf('|')<0 || /^\*|<<|>>/.test(tx)) return; const ch=tx.split('|')[1].split(/\s-\s|-(?=[A-G])/).map(function(x){ return x.trim(); }).filter(function(x){ return /^[A-G]/.test(x); }); if(ch.length) lc=ch[ch.length-1].split(/\s/)[0]; });
@@ -22466,10 +22484,28 @@ window.__songEnd=function(u8, opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
         if((has3!==has4) && has5 && Array.from(pcs).every(function(pc){ return [0,3,4,7,10,11,2,9].indexOf(((pc-r0)%12+12)%12)>=0; })){ lc=NMS[r0]+(has3?'m':''); lcFromNotes=held>=2*BEAT?2:1; } } }   /* 두 박 넘게 끈 화음은 작곡이 맺은 화음으로 보고 더 믿음 */
     if(lc){ const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[lc[0]]; if(lc[1]==='#') r=(r+1)%12; if(lc[1]==='b') r=(r+11)%12; const lm=/^[A-G][#b]?m(?!aj)/.test(lc);
       const CK=[]; for(let q=0;q<12;q++){ CK.push({v:corr(MAJ,q),r:q,mi:false}); CK.push({v:corr(MIN,q),r:q,mi:true}); } CK.sort(function(a,b){ return b.v-a.v; });
-      const rel=function(c){ return c.mi!==CK[0].mi && c.r===(CK[0].mi?(CK[0].r+3)%12:(CK[0].r+9)%12); }; const near=CK.filter(function(c){ return c.r===r && (c.v>=CK[0].v-(lcFromNotes===2?0.25:0.1) || rel(c)); });   /* 나란한조(Eb 장조와 c 단조)는 상관이 좀 떨어져도 끝 화음 뿌리를 따름 */ const domV=lcFromNotes && !lm && r===(CK[0].r+7)%12; if(near.length && !domV && (r!==ton || (lcFromNotes && near.some(function(c){ return c.mi===lm; }) && minor!==lm))){ const pick=(near.length>1)?(near.find(function(c){ return c.mi===lm; })||near[0]):near[0]; ton=pick.r; minor=pick.mi; if(!/sus|^[A-G][#b]?5$/.test(lc)) minor=lm;   /* 작곡이 적은 끝 화음의 장단(A 면 장, Am 이면 단)을 따름. sus 처럼 3음 없는 화음만 조 후보의 장단 */ W.__songEndKeyFix=lc+(lcFromNotes?'(음)':''); } } }
+      const rel=function(c){ return c.mi!==CK[0].mi && c.r===(CK[0].mi?(CK[0].r+3)%12:(CK[0].r+9)%12); }; const near=CK.filter(function(c){ return c.r===r && (c.v>=CK[0].v-(lcFromNotes===2?0.25:0.1) || rel(c)); });   /* 나란한조(Eb 장조와 c 단조)는 상관이 좀 떨어져도 끝 화음 뿌리를 따름 */ const domV=lcFromNotes && !lm && r===(CK[0].r+7)%12; if(near.length && !domV && (r!==ton || (lcFromNotes && near.some(function(c){ return c.mi===lm; }) && minor!==lm))){ const pick=(near.length>1)?(near.find(function(c){ return c.mi===lm; })||near[0]):near[0]; ton=pick.r; minor=pick.mi; if(!/sus|^[A-G][#b]?5$/.test(lc)) minor=lm;   /* 작곡이 적은 끝 화음의 장단(A 면 장, Am 이면 단)을 따름. sus 처럼 3음 없는 화음만 조 후보의 장단 */ W.__songEndKeyFix=lc+(lcFromNotes?'(음)':''); } }
+    /* ★ 2026-12-08 22:41 형 "엔딩 브레이크 터짐 전체 점검": 끝 여덟 마디 음 상관만으로 조를 잡으면 116곡 가운데 열댓 곡이 엉뚱한 조로 맺었음(라운지 F 장조 곡을 F#m 과 Am, 재즈 Bb 장조를 Dm, 펑크 Bb 장조를 C, 시네마 Am 곡을 G 와 Bm, 더블하모닉 A 곡을 Em, Bb 도리안 곡을 F). 앱이 적은 조표(FF 59)와 머리글 선법(A dorian, F phrygian dominant)으로 으뜸음 후보를 만들고, 표지의 마지막 화음 뿌리가 그 후보면 그 화음 뿌리를 으뜸음으로. 장단은 끝 화음 이름을 따르고 sus 나 5 화음이면 선법의 장단 */
+    if(lc && !lcFromNotes){ let ks=null; C0.forEach(function(e){ if(e.meta===0x59 && e.t<F && e.d && e.d.length>=2) ks=e; });
+      if(ks){ const sf=ks.d[0]>127?ks.d[0]-256:ks.d[0], kmi=ks.d[1]===1; const M=((sf*7)%12+12)%12; const kr=kmi?(M+9)%12:M;
+        let hd=''; C0.forEach(function(e){ if(!hd && e.meta===0x01 && e.t<=0){ const s=dec(e.d); if(/^[A-G][#b]?\s+[A-Za-z]/.test(s)) hd=s.split('\n')[0]; } });
+        const MODES=[[/phrygian dominant|double harmonic|hijaz/i,(kmi?(M+9)%12:M),7,false],[/dorian/i,M,2,true],[/phrygian/i,M,4,true],[/lydian/i,M,5,false],[/mixolydian/i,M,7,false],[/locrian/i,M,11,true],[/aeolian|minor/i,M,9,true],[/ionian|major/i,M,0,false]];
+        let mr=null, mmi=kmi; for(let i=0;i<MODES.length;i++){ if(MODES[i][0].test(hd.replace(/^[A-G][#b]?\s+/,'').split('/')[0])){ mr=(MODES[i][1]+MODES[i][2])%12; mmi=MODES[i][3]; break; } }
+        const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[lc[0]]; if(lc[1]==='#') r=(r+1)%12; if(lc[1]==='b') r=(r+11)%12; const lm=/^[A-G][#b]?m(?!aj)/.test(lc), no3=/sus|^[A-G][#b]?5$/.test(lc);
+        let hit=null; if(mr!==null && r===mr) hit=no3?mmi:lm; else if(r===kr) hit=no3?kmi:lm;
+        if(hit!==null && (ton!==r || minor!==hit)){ ton=r; minor=hit; W.__songEndKeyFix=lc+'(조표)'; } } } }
   /* ★ 2026-12-07 15:18 형 "전조된 조성에 맞게 끝화음": 작곡이 구간 표지에 조 이름을 적은 곡(국악관현악 'A♭ 장조', '조 옮김 B♭ 단조')은 F 앞 마지막 조 이름을 그대로 따름. 가장 믿을 만한 값 */
   { let kn=null; C0.forEach(function(e){ if(e.meta!==0x06 || e.t>=F) return; const tx=dec(e.d); const re=/([A-G])\s*([♭♯#b]?)\s*(장조|단조|major|minor)/gi; let mm, last=null; while((mm=re.exec(tx))) last=mm; if(last) kn=last; });
     if(kn){ const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[kn[1].toUpperCase()]; if(kn[2]==='♯'||kn[2]==='#') r=(r+1)%12; if(kn[2]==='♭'||kn[2]==='b') r=(r+11)%12; const mi=/단조|minor/i.test(kn[3]); if(r!==ton || mi!==minor){ ton=r; minor=mi; W.__songEndKeyFix=kn[0]+'(표지 조)'; } } }
+  const NNK=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+  /* ★ 2026-12-08 22:41 비트는 '=== SONG SHEET ===' 아래 'KEY: D major' 를 글(01)로 적고 끝까지 조를 안 바꿈(루프 화음이 IV 나 V 로 끝나 화음 표지로는 못 잡음). 표지 조 이름이 없을 때만, 조표(FF 59)와 같으면 그 조로. 러닝 D 장조가 G 로, K팝 D 단조가 Bb 로, 빅룸 B 장조가 E 로 맺던 것 */
+  if(!C0.some(function(e){ return e.meta===0x06 && e.t<F && /([A-G])\s*([♭♯#b]?)\s*(장조|단조|major|minor)/i.test(dec(e.d)); })){ let kt=null, ks=null, kFired=false; C0.forEach(function(e){ if(e.t>=F) return; if(e.meta===0x01 && !kt){ const m=dec(e.d).match(/^KEY:\s*([A-G])([#b]?)\s*(major|minor)/i); if(m) kt=m; } if(e.meta===0x59 && e.d && e.d.length>=2) ks=e; });
+    if(kt && ks){ const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[kt[1]]; if(kt[2]==='#') r=(r+1)%12; if(kt[2]==='b') r=(r+11)%12; const mi=/minor/i.test(kt[3]);
+      const sf=ks.d[0]>127?ks.d[0]-256:ks.d[0], kmi=ks.d[1]===1; const M=((sf*7)%12+12)%12, kr=kmi?(M+9)%12:M;
+      if(r===kr && mi===kmi){ kFired=true; if(ton!==r || minor!==mi){ ton=r; minor=mi; W.__songEndKeyFix=kt[0]+'(시트)'; } } }
+    /* 비트 긴 믹스(러닝 로파이 하우스 신스웨이브 셋)는 시트 조가 첫 곡 것뿐이고 곡마다 조표가 바뀜. 고른 조가 마지막 조표의 조도 그 나란한조도 아니면(딥하우스 셋 A 장조 끝을 E 로) 마지막 조표의 조로 */
+    if(!kFired && app==='beat' && ks){ const sf=ks.d[0]>127?ks.d[0]-256:ks.d[0], kmi=ks.d[1]===1; const M=((sf*7)%12+12)%12, kr=kmi?(M+9)%12:M, rr=kmi?M:(M+9)%12;
+      if(!((ton===kr && minor===kmi) || (ton===rr && minor!==kmi))){ ton=kr; minor=kmi; W.__songEndKeyFix='조표 '+NNK[kr]+(kmi?'m':''); } } }
   const TRI=[ton, (ton+(minor?3:4))%12, (ton+7)%12];
   const SP90=(function(){ const v=[]; PIT.forEach(function(t){ t.N.forEach(function(n){ if(!isKS(t,n.m)) v.push(n.v); }); }); v.sort(function(a,b){ return a-b; }); return v.length?v[Math.floor(v.length*0.9)]:100; })();
   if(STY==='handoff' && !DRM.some(function(t){ return t.N.some(function(n){ return n.a>=F-16*BAR && n.a<F; }); })) STY='button';   /* 넘김은 드럼 굴림으로 끝나므로 드럼 없는 곡은 끊음 */
@@ -30262,10 +30298,10 @@ function exportAll(){ try{ window.__BAND_TRK=[]; }catch(e){} arrange();
         if(power && (md===3||md===4)) md=0;
         if(_swS.has(_st) && md===4) md=0;
         const m=Object.assign({},n);
-        if(md===1){ m.midi=_axis[b]-(n.midi-_axis[b]); }
+        if(md===1){ /* ★ 2026-12-08 형 "엔딩 브레이크 터짐 전체 점검": 뒤집기를 첫 음 축 거울로 하면 화음이 딴 화음이 됐음(펑크팝 기타 Cm 51/55/60 이 F# B Eb 로, 피아노는 C 장조인데 기타는 Ebm). 밴드 58곡 가운데 12곡에서 기타와 피아노가 다른 화음을 침. 화음 음이름은 그대로 두고 자리만 바꿈: 축 근처 아래 음을 옥타브 위로(자리바꿈) */ if(n.midi<_axis[b]+(isP2?7:5)) m.midi=n.midi+12; }
         else if(md===2){ m.midi=n.midi+12; }
         else if(md===3){ if(i%2===1) continue; m.dur=(n.dur||0.5)*1.8; }
-        else if(md===4){ m.t=+(n.t+0.5).toFixed(3); }
+        else if(md===4){ /* ★ 2026-12-08 8분 밀기가 화음 바뀌는 자리를 넘으면 앞 화음이 다음 화음 첫 박에 울렸음. 같은 화음 칸 안에서만 밀고 칸 끝에서 끊음 */ const _cs=(MODEL&&MODEL._cells)||[]; const _ca=function(t){ for(let z=0;z<_cs.length;z++){ const c=_cs[z]; if(t>=c.s-1e-6 && t<c.s+c.d-1e-6) return c; } return null; }; const t2=+(n.t+0.5).toFixed(3), c1=_ca(n.t), c2=_ca(t2); if(!_cs.length || (c1 && c1===c2)){ m.t=t2; if(c1){ const ce=c1.s+c1.d; if(m.t+(m.dur||0.5)>ce-0.01) m.dur=Math.max(0.05,ce-m.t-0.01); } } }
         while(m.midi<lo) m.midi+=12; while(m.midi>hi) m.midi-=12;
         out.push(m);
       }
@@ -39613,7 +39649,7 @@ window.__songEnd=function(u8, opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
   { let mi=0, ma=0; PIT.forEach(function(t){ t.N.forEach(function(n){ if(isKS(t,n.m)||n.a<F-8*BAR||n.a>=F) return; const iv=((n.m-ton)%12+12)%12; if(iv===3) mi+=n.z-n.a; if(iv===4) ma+=n.z-n.a; }); }); if(mi||ma) minor=mi>ma; }
   /* ★ 2026-12-07 11:44 형 "조성에 맞게 끝나지 않는데? 메이저 마이너 헷갈린거 아냐?": 끝 여덟 마디 음만으로 조를 잡으면 아웃트로가 IV 를 오래 끄는 곡(사극 Cm - F - Cm7 - A#)을 F 장조로 읽었음.
      구간 표지 화음 줄(| 뒤)의 F 앞 마지막 화음 뿌리가 끝 여덟 마디 조 후보(가장 높은 상관에서 0.1 안)에 있으면 그 조로(같은 뿌리 장단이 둘 다 후보면 화음 이름의 m 을 따름) */
-  { let lc=null; C0.forEach(function(e){ if(e.meta!==0x06 || e.t>=F) return; const tx=dec(e.d);
+  { let lc=null; C0.forEach(function(e){ if(e.t>=F) return; if(e.meta!==0x06 && !(e.meta===0x01 && e.d && e.d[0]===0x2A)) return; const tx=dec(e.d);   /* ★ 2026-12-08 밴드는 화음마다 '* Cm' 을 표지(06)가 아니라 글(01)로 적음. 그것도 읽음 */
       const one=tx.match(/^\*\s*([A-G][#b]?[^\s|]*)\s*$/); if(one){ lc=one[1]; return; }
       const br=tx.match(/\[([^\]]+)\]\s*$/); if(br && !/^\*|<<|>>/.test(tx)){ const tk=br[1].split(/\s+/).map(function(x){ return x.replace(/\(.*\)$/,''); }).filter(function(x){ return /^[A-G][#b]?/.test(x); }); if(tk.length){ lc=tk[tk.length-1]; return; } }   /* 플레이 표지 'Outro L1-Seed [Dm G C Dm]' 의 마지막 화음 */   /* ★ 2026-12-07 15:18 찬불가처럼 화음마다 '* Dm' 표지를 다는 곡도 읽음(예전엔 못 읽어 D 단조 곡을 F 장조로 맺었음) */
       if(tx.indexOf('|')<0 || /^\*|<<|>>/.test(tx)) return; const ch=tx.split('|')[1].split(/\s-\s|-(?=[A-G])/).map(function(x){ return x.trim(); }).filter(function(x){ return /^[A-G]/.test(x); }); if(ch.length) lc=ch[ch.length-1].split(/\s/)[0]; });
@@ -39628,10 +39664,28 @@ window.__songEnd=function(u8, opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
         if((has3!==has4) && has5 && Array.from(pcs).every(function(pc){ return [0,3,4,7,10,11,2,9].indexOf(((pc-r0)%12+12)%12)>=0; })){ lc=NMS[r0]+(has3?'m':''); lcFromNotes=held>=2*BEAT?2:1; } } }   /* 두 박 넘게 끈 화음은 작곡이 맺은 화음으로 보고 더 믿음 */
     if(lc){ const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[lc[0]]; if(lc[1]==='#') r=(r+1)%12; if(lc[1]==='b') r=(r+11)%12; const lm=/^[A-G][#b]?m(?!aj)/.test(lc);
       const CK=[]; for(let q=0;q<12;q++){ CK.push({v:corr(MAJ,q),r:q,mi:false}); CK.push({v:corr(MIN,q),r:q,mi:true}); } CK.sort(function(a,b){ return b.v-a.v; });
-      const rel=function(c){ return c.mi!==CK[0].mi && c.r===(CK[0].mi?(CK[0].r+3)%12:(CK[0].r+9)%12); }; const near=CK.filter(function(c){ return c.r===r && (c.v>=CK[0].v-(lcFromNotes===2?0.25:0.1) || rel(c)); });   /* 나란한조(Eb 장조와 c 단조)는 상관이 좀 떨어져도 끝 화음 뿌리를 따름 */ const domV=lcFromNotes && !lm && r===(CK[0].r+7)%12; if(near.length && !domV && (r!==ton || (lcFromNotes && near.some(function(c){ return c.mi===lm; }) && minor!==lm))){ const pick=(near.length>1)?(near.find(function(c){ return c.mi===lm; })||near[0]):near[0]; ton=pick.r; minor=pick.mi; if(!/sus|^[A-G][#b]?5$/.test(lc)) minor=lm;   /* 작곡이 적은 끝 화음의 장단(A 면 장, Am 이면 단)을 따름. sus 처럼 3음 없는 화음만 조 후보의 장단 */ W.__songEndKeyFix=lc+(lcFromNotes?'(음)':''); } } }
+      const rel=function(c){ return c.mi!==CK[0].mi && c.r===(CK[0].mi?(CK[0].r+3)%12:(CK[0].r+9)%12); }; const near=CK.filter(function(c){ return c.r===r && (c.v>=CK[0].v-(lcFromNotes===2?0.25:0.1) || rel(c)); });   /* 나란한조(Eb 장조와 c 단조)는 상관이 좀 떨어져도 끝 화음 뿌리를 따름 */ const domV=lcFromNotes && !lm && r===(CK[0].r+7)%12; if(near.length && !domV && (r!==ton || (lcFromNotes && near.some(function(c){ return c.mi===lm; }) && minor!==lm))){ const pick=(near.length>1)?(near.find(function(c){ return c.mi===lm; })||near[0]):near[0]; ton=pick.r; minor=pick.mi; if(!/sus|^[A-G][#b]?5$/.test(lc)) minor=lm;   /* 작곡이 적은 끝 화음의 장단(A 면 장, Am 이면 단)을 따름. sus 처럼 3음 없는 화음만 조 후보의 장단 */ W.__songEndKeyFix=lc+(lcFromNotes?'(음)':''); } }
+    /* ★ 2026-12-08 22:41 형 "엔딩 브레이크 터짐 전체 점검": 끝 여덟 마디 음 상관만으로 조를 잡으면 116곡 가운데 열댓 곡이 엉뚱한 조로 맺었음(라운지 F 장조 곡을 F#m 과 Am, 재즈 Bb 장조를 Dm, 펑크 Bb 장조를 C, 시네마 Am 곡을 G 와 Bm, 더블하모닉 A 곡을 Em, Bb 도리안 곡을 F). 앱이 적은 조표(FF 59)와 머리글 선법(A dorian, F phrygian dominant)으로 으뜸음 후보를 만들고, 표지의 마지막 화음 뿌리가 그 후보면 그 화음 뿌리를 으뜸음으로. 장단은 끝 화음 이름을 따르고 sus 나 5 화음이면 선법의 장단 */
+    if(lc && !lcFromNotes){ let ks=null; C0.forEach(function(e){ if(e.meta===0x59 && e.t<F && e.d && e.d.length>=2) ks=e; });
+      if(ks){ const sf=ks.d[0]>127?ks.d[0]-256:ks.d[0], kmi=ks.d[1]===1; const M=((sf*7)%12+12)%12; const kr=kmi?(M+9)%12:M;
+        let hd=''; C0.forEach(function(e){ if(!hd && e.meta===0x01 && e.t<=0){ const s=dec(e.d); if(/^[A-G][#b]?\s+[A-Za-z]/.test(s)) hd=s.split('\n')[0]; } });
+        const MODES=[[/phrygian dominant|double harmonic|hijaz/i,(kmi?(M+9)%12:M),7,false],[/dorian/i,M,2,true],[/phrygian/i,M,4,true],[/lydian/i,M,5,false],[/mixolydian/i,M,7,false],[/locrian/i,M,11,true],[/aeolian|minor/i,M,9,true],[/ionian|major/i,M,0,false]];
+        let mr=null, mmi=kmi; for(let i=0;i<MODES.length;i++){ if(MODES[i][0].test(hd.replace(/^[A-G][#b]?\s+/,'').split('/')[0])){ mr=(MODES[i][1]+MODES[i][2])%12; mmi=MODES[i][3]; break; } }
+        const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[lc[0]]; if(lc[1]==='#') r=(r+1)%12; if(lc[1]==='b') r=(r+11)%12; const lm=/^[A-G][#b]?m(?!aj)/.test(lc), no3=/sus|^[A-G][#b]?5$/.test(lc);
+        let hit=null; if(mr!==null && r===mr) hit=no3?mmi:lm; else if(r===kr) hit=no3?kmi:lm;
+        if(hit!==null && (ton!==r || minor!==hit)){ ton=r; minor=hit; W.__songEndKeyFix=lc+'(조표)'; } } } }
   /* ★ 2026-12-07 15:18 형 "전조된 조성에 맞게 끝화음": 작곡이 구간 표지에 조 이름을 적은 곡(국악관현악 'A♭ 장조', '조 옮김 B♭ 단조')은 F 앞 마지막 조 이름을 그대로 따름. 가장 믿을 만한 값 */
   { let kn=null; C0.forEach(function(e){ if(e.meta!==0x06 || e.t>=F) return; const tx=dec(e.d); const re=/([A-G])\s*([♭♯#b]?)\s*(장조|단조|major|minor)/gi; let mm, last=null; while((mm=re.exec(tx))) last=mm; if(last) kn=last; });
     if(kn){ const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[kn[1].toUpperCase()]; if(kn[2]==='♯'||kn[2]==='#') r=(r+1)%12; if(kn[2]==='♭'||kn[2]==='b') r=(r+11)%12; const mi=/단조|minor/i.test(kn[3]); if(r!==ton || mi!==minor){ ton=r; minor=mi; W.__songEndKeyFix=kn[0]+'(표지 조)'; } } }
+  const NNK=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+  /* ★ 2026-12-08 22:41 비트는 '=== SONG SHEET ===' 아래 'KEY: D major' 를 글(01)로 적고 끝까지 조를 안 바꿈(루프 화음이 IV 나 V 로 끝나 화음 표지로는 못 잡음). 표지 조 이름이 없을 때만, 조표(FF 59)와 같으면 그 조로. 러닝 D 장조가 G 로, K팝 D 단조가 Bb 로, 빅룸 B 장조가 E 로 맺던 것 */
+  if(!C0.some(function(e){ return e.meta===0x06 && e.t<F && /([A-G])\s*([♭♯#b]?)\s*(장조|단조|major|minor)/i.test(dec(e.d)); })){ let kt=null, ks=null, kFired=false; C0.forEach(function(e){ if(e.t>=F) return; if(e.meta===0x01 && !kt){ const m=dec(e.d).match(/^KEY:\s*([A-G])([#b]?)\s*(major|minor)/i); if(m) kt=m; } if(e.meta===0x59 && e.d && e.d.length>=2) ks=e; });
+    if(kt && ks){ const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[kt[1]]; if(kt[2]==='#') r=(r+1)%12; if(kt[2]==='b') r=(r+11)%12; const mi=/minor/i.test(kt[3]);
+      const sf=ks.d[0]>127?ks.d[0]-256:ks.d[0], kmi=ks.d[1]===1; const M=((sf*7)%12+12)%12, kr=kmi?(M+9)%12:M;
+      if(r===kr && mi===kmi){ kFired=true; if(ton!==r || minor!==mi){ ton=r; minor=mi; W.__songEndKeyFix=kt[0]+'(시트)'; } } }
+    /* 비트 긴 믹스(러닝 로파이 하우스 신스웨이브 셋)는 시트 조가 첫 곡 것뿐이고 곡마다 조표가 바뀜. 고른 조가 마지막 조표의 조도 그 나란한조도 아니면(딥하우스 셋 A 장조 끝을 E 로) 마지막 조표의 조로 */
+    if(!kFired && app==='beat' && ks){ const sf=ks.d[0]>127?ks.d[0]-256:ks.d[0], kmi=ks.d[1]===1; const M=((sf*7)%12+12)%12, kr=kmi?(M+9)%12:M, rr=kmi?M:(M+9)%12;
+      if(!((ton===kr && minor===kmi) || (ton===rr && minor!==kmi))){ ton=kr; minor=kmi; W.__songEndKeyFix='조표 '+NNK[kr]+(kmi?'m':''); } } }
   const TRI=[ton, (ton+(minor?3:4))%12, (ton+7)%12];
   const SP90=(function(){ const v=[]; PIT.forEach(function(t){ t.N.forEach(function(n){ if(!isKS(t,n.m)) v.push(n.v); }); }); v.sort(function(a,b){ return a-b; }); return v.length?v[Math.floor(v.length*0.9)]:100; })();
   if(STY==='handoff' && !DRM.some(function(t){ return t.N.some(function(n){ return n.a>=F-16*BAR && n.a<F; }); })) STY='button';   /* 넘김은 드럼 굴림으로 끝나므로 드럼 없는 곡은 끊음 */
@@ -50582,10 +50636,10 @@ function exportAll(){arrange();
       for(let i=0;i<N.length;i++){
         const n=N[i]; const b=Math.floor(n.t/(_bq*4)); const _mode=((b*40503+_seed)>>>0)%5;
         let m=Object.assign({},n);
-        if(_mode===1){ m.midi=_axis[b]-(n.midi-_axis[b]); }
+        if(_mode===1){ /* ★ 2026-12-08 비트 아르프 뒤집기도 거울이면 화음 밖 음(C E G 가 C Ab F). 화음 음이름은 그대로, 축 근처 아래 음만 옥타브 위로 */ if(n.midi<_axis[b]+5) m.midi=n.midi+12; }
         else if(_mode===2){ m.midi=n.midi+12; }
         else if(_mode===3){ if(i%2===1) continue; m.dur=(n.dur||0.25)*1.8; }
-        else if(_mode===4 && !_sw){ m.t=+(n.t+0.5).toFixed(3); }
+        else if(_mode===4 && !_sw){ /* ★ 2026-12-08 화음 칸을 넘는 8분 밀기는 안 함 */ const _cs=(MODEL&&MODEL._cells)||[]; const _ca=function(t){ for(let z=0;z<_cs.length;z++){ const c=_cs[z]; if(t>=c.s-1e-6 && t<c.s+c.d-1e-6) return c; } return null; }; const t2=+(n.t+0.5).toFixed(3), c1=_ca(n.t), c2=_ca(t2); if(!_cs.length || (c1 && c1===c2)){ m.t=t2; if(c1){ const ce=c1.s+c1.d; if(m.t+(m.dur||0.25)>ce-0.01) m.dur=Math.max(0.05,ce-m.t-0.01); } } }
         while(m.midi<48) m.midi+=12; while(m.midi>96) m.midi-=12;
         out.push(m);
       }
@@ -72664,7 +72718,7 @@ window.__songEnd=function(u8, opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
   { let mi=0, ma=0; PIT.forEach(function(t){ t.N.forEach(function(n){ if(isKS(t,n.m)||n.a<F-8*BAR||n.a>=F) return; const iv=((n.m-ton)%12+12)%12; if(iv===3) mi+=n.z-n.a; if(iv===4) ma+=n.z-n.a; }); }); if(mi||ma) minor=mi>ma; }
   /* ★ 2026-12-07 11:44 형 "조성에 맞게 끝나지 않는데? 메이저 마이너 헷갈린거 아냐?": 끝 여덟 마디 음만으로 조를 잡으면 아웃트로가 IV 를 오래 끄는 곡(사극 Cm - F - Cm7 - A#)을 F 장조로 읽었음.
      구간 표지 화음 줄(| 뒤)의 F 앞 마지막 화음 뿌리가 끝 여덟 마디 조 후보(가장 높은 상관에서 0.1 안)에 있으면 그 조로(같은 뿌리 장단이 둘 다 후보면 화음 이름의 m 을 따름) */
-  { let lc=null; C0.forEach(function(e){ if(e.meta!==0x06 || e.t>=F) return; const tx=dec(e.d);
+  { let lc=null; C0.forEach(function(e){ if(e.t>=F) return; if(e.meta!==0x06 && !(e.meta===0x01 && e.d && e.d[0]===0x2A)) return; const tx=dec(e.d);   /* ★ 2026-12-08 밴드는 화음마다 '* Cm' 을 표지(06)가 아니라 글(01)로 적음. 그것도 읽음 */
       const one=tx.match(/^\*\s*([A-G][#b]?[^\s|]*)\s*$/); if(one){ lc=one[1]; return; }
       const br=tx.match(/\[([^\]]+)\]\s*$/); if(br && !/^\*|<<|>>/.test(tx)){ const tk=br[1].split(/\s+/).map(function(x){ return x.replace(/\(.*\)$/,''); }).filter(function(x){ return /^[A-G][#b]?/.test(x); }); if(tk.length){ lc=tk[tk.length-1]; return; } }   /* 플레이 표지 'Outro L1-Seed [Dm G C Dm]' 의 마지막 화음 */   /* ★ 2026-12-07 15:18 찬불가처럼 화음마다 '* Dm' 표지를 다는 곡도 읽음(예전엔 못 읽어 D 단조 곡을 F 장조로 맺었음) */
       if(tx.indexOf('|')<0 || /^\*|<<|>>/.test(tx)) return; const ch=tx.split('|')[1].split(/\s-\s|-(?=[A-G])/).map(function(x){ return x.trim(); }).filter(function(x){ return /^[A-G]/.test(x); }); if(ch.length) lc=ch[ch.length-1].split(/\s/)[0]; });
@@ -72679,10 +72733,28 @@ window.__songEnd=function(u8, opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
         if((has3!==has4) && has5 && Array.from(pcs).every(function(pc){ return [0,3,4,7,10,11,2,9].indexOf(((pc-r0)%12+12)%12)>=0; })){ lc=NMS[r0]+(has3?'m':''); lcFromNotes=held>=2*BEAT?2:1; } } }   /* 두 박 넘게 끈 화음은 작곡이 맺은 화음으로 보고 더 믿음 */
     if(lc){ const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[lc[0]]; if(lc[1]==='#') r=(r+1)%12; if(lc[1]==='b') r=(r+11)%12; const lm=/^[A-G][#b]?m(?!aj)/.test(lc);
       const CK=[]; for(let q=0;q<12;q++){ CK.push({v:corr(MAJ,q),r:q,mi:false}); CK.push({v:corr(MIN,q),r:q,mi:true}); } CK.sort(function(a,b){ return b.v-a.v; });
-      const rel=function(c){ return c.mi!==CK[0].mi && c.r===(CK[0].mi?(CK[0].r+3)%12:(CK[0].r+9)%12); }; const near=CK.filter(function(c){ return c.r===r && (c.v>=CK[0].v-(lcFromNotes===2?0.25:0.1) || rel(c)); });   /* 나란한조(Eb 장조와 c 단조)는 상관이 좀 떨어져도 끝 화음 뿌리를 따름 */ const domV=lcFromNotes && !lm && r===(CK[0].r+7)%12; if(near.length && !domV && (r!==ton || (lcFromNotes && near.some(function(c){ return c.mi===lm; }) && minor!==lm))){ const pick=(near.length>1)?(near.find(function(c){ return c.mi===lm; })||near[0]):near[0]; ton=pick.r; minor=pick.mi; if(!/sus|^[A-G][#b]?5$/.test(lc)) minor=lm;   /* 작곡이 적은 끝 화음의 장단(A 면 장, Am 이면 단)을 따름. sus 처럼 3음 없는 화음만 조 후보의 장단 */ W.__songEndKeyFix=lc+(lcFromNotes?'(음)':''); } } }
+      const rel=function(c){ return c.mi!==CK[0].mi && c.r===(CK[0].mi?(CK[0].r+3)%12:(CK[0].r+9)%12); }; const near=CK.filter(function(c){ return c.r===r && (c.v>=CK[0].v-(lcFromNotes===2?0.25:0.1) || rel(c)); });   /* 나란한조(Eb 장조와 c 단조)는 상관이 좀 떨어져도 끝 화음 뿌리를 따름 */ const domV=lcFromNotes && !lm && r===(CK[0].r+7)%12; if(near.length && !domV && (r!==ton || (lcFromNotes && near.some(function(c){ return c.mi===lm; }) && minor!==lm))){ const pick=(near.length>1)?(near.find(function(c){ return c.mi===lm; })||near[0]):near[0]; ton=pick.r; minor=pick.mi; if(!/sus|^[A-G][#b]?5$/.test(lc)) minor=lm;   /* 작곡이 적은 끝 화음의 장단(A 면 장, Am 이면 단)을 따름. sus 처럼 3음 없는 화음만 조 후보의 장단 */ W.__songEndKeyFix=lc+(lcFromNotes?'(음)':''); } }
+    /* ★ 2026-12-08 22:41 형 "엔딩 브레이크 터짐 전체 점검": 끝 여덟 마디 음 상관만으로 조를 잡으면 116곡 가운데 열댓 곡이 엉뚱한 조로 맺었음(라운지 F 장조 곡을 F#m 과 Am, 재즈 Bb 장조를 Dm, 펑크 Bb 장조를 C, 시네마 Am 곡을 G 와 Bm, 더블하모닉 A 곡을 Em, Bb 도리안 곡을 F). 앱이 적은 조표(FF 59)와 머리글 선법(A dorian, F phrygian dominant)으로 으뜸음 후보를 만들고, 표지의 마지막 화음 뿌리가 그 후보면 그 화음 뿌리를 으뜸음으로. 장단은 끝 화음 이름을 따르고 sus 나 5 화음이면 선법의 장단 */
+    if(lc && !lcFromNotes){ let ks=null; C0.forEach(function(e){ if(e.meta===0x59 && e.t<F && e.d && e.d.length>=2) ks=e; });
+      if(ks){ const sf=ks.d[0]>127?ks.d[0]-256:ks.d[0], kmi=ks.d[1]===1; const M=((sf*7)%12+12)%12; const kr=kmi?(M+9)%12:M;
+        let hd=''; C0.forEach(function(e){ if(!hd && e.meta===0x01 && e.t<=0){ const s=dec(e.d); if(/^[A-G][#b]?\s+[A-Za-z]/.test(s)) hd=s.split('\n')[0]; } });
+        const MODES=[[/phrygian dominant|double harmonic|hijaz/i,(kmi?(M+9)%12:M),7,false],[/dorian/i,M,2,true],[/phrygian/i,M,4,true],[/lydian/i,M,5,false],[/mixolydian/i,M,7,false],[/locrian/i,M,11,true],[/aeolian|minor/i,M,9,true],[/ionian|major/i,M,0,false]];
+        let mr=null, mmi=kmi; for(let i=0;i<MODES.length;i++){ if(MODES[i][0].test(hd.replace(/^[A-G][#b]?\s+/,'').split('/')[0])){ mr=(MODES[i][1]+MODES[i][2])%12; mmi=MODES[i][3]; break; } }
+        const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[lc[0]]; if(lc[1]==='#') r=(r+1)%12; if(lc[1]==='b') r=(r+11)%12; const lm=/^[A-G][#b]?m(?!aj)/.test(lc), no3=/sus|^[A-G][#b]?5$/.test(lc);
+        let hit=null; if(mr!==null && r===mr) hit=no3?mmi:lm; else if(r===kr) hit=no3?kmi:lm;
+        if(hit!==null && (ton!==r || minor!==hit)){ ton=r; minor=hit; W.__songEndKeyFix=lc+'(조표)'; } } } }
   /* ★ 2026-12-07 15:18 형 "전조된 조성에 맞게 끝화음": 작곡이 구간 표지에 조 이름을 적은 곡(국악관현악 'A♭ 장조', '조 옮김 B♭ 단조')은 F 앞 마지막 조 이름을 그대로 따름. 가장 믿을 만한 값 */
   { let kn=null; C0.forEach(function(e){ if(e.meta!==0x06 || e.t>=F) return; const tx=dec(e.d); const re=/([A-G])\s*([♭♯#b]?)\s*(장조|단조|major|minor)/gi; let mm, last=null; while((mm=re.exec(tx))) last=mm; if(last) kn=last; });
     if(kn){ const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[kn[1].toUpperCase()]; if(kn[2]==='♯'||kn[2]==='#') r=(r+1)%12; if(kn[2]==='♭'||kn[2]==='b') r=(r+11)%12; const mi=/단조|minor/i.test(kn[3]); if(r!==ton || mi!==minor){ ton=r; minor=mi; W.__songEndKeyFix=kn[0]+'(표지 조)'; } } }
+  const NNK=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+  /* ★ 2026-12-08 22:41 비트는 '=== SONG SHEET ===' 아래 'KEY: D major' 를 글(01)로 적고 끝까지 조를 안 바꿈(루프 화음이 IV 나 V 로 끝나 화음 표지로는 못 잡음). 표지 조 이름이 없을 때만, 조표(FF 59)와 같으면 그 조로. 러닝 D 장조가 G 로, K팝 D 단조가 Bb 로, 빅룸 B 장조가 E 로 맺던 것 */
+  if(!C0.some(function(e){ return e.meta===0x06 && e.t<F && /([A-G])\s*([♭♯#b]?)\s*(장조|단조|major|minor)/i.test(dec(e.d)); })){ let kt=null, ks=null, kFired=false; C0.forEach(function(e){ if(e.t>=F) return; if(e.meta===0x01 && !kt){ const m=dec(e.d).match(/^KEY:\s*([A-G])([#b]?)\s*(major|minor)/i); if(m) kt=m; } if(e.meta===0x59 && e.d && e.d.length>=2) ks=e; });
+    if(kt && ks){ const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[kt[1]]; if(kt[2]==='#') r=(r+1)%12; if(kt[2]==='b') r=(r+11)%12; const mi=/minor/i.test(kt[3]);
+      const sf=ks.d[0]>127?ks.d[0]-256:ks.d[0], kmi=ks.d[1]===1; const M=((sf*7)%12+12)%12, kr=kmi?(M+9)%12:M;
+      if(r===kr && mi===kmi){ kFired=true; if(ton!==r || minor!==mi){ ton=r; minor=mi; W.__songEndKeyFix=kt[0]+'(시트)'; } } }
+    /* 비트 긴 믹스(러닝 로파이 하우스 신스웨이브 셋)는 시트 조가 첫 곡 것뿐이고 곡마다 조표가 바뀜. 고른 조가 마지막 조표의 조도 그 나란한조도 아니면(딥하우스 셋 A 장조 끝을 E 로) 마지막 조표의 조로 */
+    if(!kFired && app==='beat' && ks){ const sf=ks.d[0]>127?ks.d[0]-256:ks.d[0], kmi=ks.d[1]===1; const M=((sf*7)%12+12)%12, kr=kmi?(M+9)%12:M, rr=kmi?M:(M+9)%12;
+      if(!((ton===kr && minor===kmi) || (ton===rr && minor!==kmi))){ ton=kr; minor=kmi; W.__songEndKeyFix='조표 '+NNK[kr]+(kmi?'m':''); } } }
   const TRI=[ton, (ton+(minor?3:4))%12, (ton+7)%12];
   const SP90=(function(){ const v=[]; PIT.forEach(function(t){ t.N.forEach(function(n){ if(!isKS(t,n.m)) v.push(n.v); }); }); v.sort(function(a,b){ return a-b; }); return v.length?v[Math.floor(v.length*0.9)]:100; })();
   if(STY==='handoff' && !DRM.some(function(t){ return t.N.some(function(n){ return n.a>=F-16*BAR && n.a<F; }); })) STY='button';   /* 넘김은 드럼 굴림으로 끝나므로 드럼 없는 곡은 끊음 */
@@ -108856,7 +108928,7 @@ window.__songEnd=function(u8, opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
   { let mi=0, ma=0; PIT.forEach(function(t){ t.N.forEach(function(n){ if(isKS(t,n.m)||n.a<F-8*BAR||n.a>=F) return; const iv=((n.m-ton)%12+12)%12; if(iv===3) mi+=n.z-n.a; if(iv===4) ma+=n.z-n.a; }); }); if(mi||ma) minor=mi>ma; }
   /* ★ 2026-12-07 11:44 형 "조성에 맞게 끝나지 않는데? 메이저 마이너 헷갈린거 아냐?": 끝 여덟 마디 음만으로 조를 잡으면 아웃트로가 IV 를 오래 끄는 곡(사극 Cm - F - Cm7 - A#)을 F 장조로 읽었음.
      구간 표지 화음 줄(| 뒤)의 F 앞 마지막 화음 뿌리가 끝 여덟 마디 조 후보(가장 높은 상관에서 0.1 안)에 있으면 그 조로(같은 뿌리 장단이 둘 다 후보면 화음 이름의 m 을 따름) */
-  { let lc=null; C0.forEach(function(e){ if(e.meta!==0x06 || e.t>=F) return; const tx=dec(e.d);
+  { let lc=null; C0.forEach(function(e){ if(e.t>=F) return; if(e.meta!==0x06 && !(e.meta===0x01 && e.d && e.d[0]===0x2A)) return; const tx=dec(e.d);   /* ★ 2026-12-08 밴드는 화음마다 '* Cm' 을 표지(06)가 아니라 글(01)로 적음. 그것도 읽음 */
       const one=tx.match(/^\*\s*([A-G][#b]?[^\s|]*)\s*$/); if(one){ lc=one[1]; return; }
       const br=tx.match(/\[([^\]]+)\]\s*$/); if(br && !/^\*|<<|>>/.test(tx)){ const tk=br[1].split(/\s+/).map(function(x){ return x.replace(/\(.*\)$/,''); }).filter(function(x){ return /^[A-G][#b]?/.test(x); }); if(tk.length){ lc=tk[tk.length-1]; return; } }   /* 플레이 표지 'Outro L1-Seed [Dm G C Dm]' 의 마지막 화음 */   /* ★ 2026-12-07 15:18 찬불가처럼 화음마다 '* Dm' 표지를 다는 곡도 읽음(예전엔 못 읽어 D 단조 곡을 F 장조로 맺었음) */
       if(tx.indexOf('|')<0 || /^\*|<<|>>/.test(tx)) return; const ch=tx.split('|')[1].split(/\s-\s|-(?=[A-G])/).map(function(x){ return x.trim(); }).filter(function(x){ return /^[A-G]/.test(x); }); if(ch.length) lc=ch[ch.length-1].split(/\s/)[0]; });
@@ -108871,10 +108943,28 @@ window.__songEnd=function(u8, opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
         if((has3!==has4) && has5 && Array.from(pcs).every(function(pc){ return [0,3,4,7,10,11,2,9].indexOf(((pc-r0)%12+12)%12)>=0; })){ lc=NMS[r0]+(has3?'m':''); lcFromNotes=held>=2*BEAT?2:1; } } }   /* 두 박 넘게 끈 화음은 작곡이 맺은 화음으로 보고 더 믿음 */
     if(lc){ const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[lc[0]]; if(lc[1]==='#') r=(r+1)%12; if(lc[1]==='b') r=(r+11)%12; const lm=/^[A-G][#b]?m(?!aj)/.test(lc);
       const CK=[]; for(let q=0;q<12;q++){ CK.push({v:corr(MAJ,q),r:q,mi:false}); CK.push({v:corr(MIN,q),r:q,mi:true}); } CK.sort(function(a,b){ return b.v-a.v; });
-      const rel=function(c){ return c.mi!==CK[0].mi && c.r===(CK[0].mi?(CK[0].r+3)%12:(CK[0].r+9)%12); }; const near=CK.filter(function(c){ return c.r===r && (c.v>=CK[0].v-(lcFromNotes===2?0.25:0.1) || rel(c)); });   /* 나란한조(Eb 장조와 c 단조)는 상관이 좀 떨어져도 끝 화음 뿌리를 따름 */ const domV=lcFromNotes && !lm && r===(CK[0].r+7)%12; if(near.length && !domV && (r!==ton || (lcFromNotes && near.some(function(c){ return c.mi===lm; }) && minor!==lm))){ const pick=(near.length>1)?(near.find(function(c){ return c.mi===lm; })||near[0]):near[0]; ton=pick.r; minor=pick.mi; if(!/sus|^[A-G][#b]?5$/.test(lc)) minor=lm;   /* 작곡이 적은 끝 화음의 장단(A 면 장, Am 이면 단)을 따름. sus 처럼 3음 없는 화음만 조 후보의 장단 */ W.__songEndKeyFix=lc+(lcFromNotes?'(음)':''); } } }
+      const rel=function(c){ return c.mi!==CK[0].mi && c.r===(CK[0].mi?(CK[0].r+3)%12:(CK[0].r+9)%12); }; const near=CK.filter(function(c){ return c.r===r && (c.v>=CK[0].v-(lcFromNotes===2?0.25:0.1) || rel(c)); });   /* 나란한조(Eb 장조와 c 단조)는 상관이 좀 떨어져도 끝 화음 뿌리를 따름 */ const domV=lcFromNotes && !lm && r===(CK[0].r+7)%12; if(near.length && !domV && (r!==ton || (lcFromNotes && near.some(function(c){ return c.mi===lm; }) && minor!==lm))){ const pick=(near.length>1)?(near.find(function(c){ return c.mi===lm; })||near[0]):near[0]; ton=pick.r; minor=pick.mi; if(!/sus|^[A-G][#b]?5$/.test(lc)) minor=lm;   /* 작곡이 적은 끝 화음의 장단(A 면 장, Am 이면 단)을 따름. sus 처럼 3음 없는 화음만 조 후보의 장단 */ W.__songEndKeyFix=lc+(lcFromNotes?'(음)':''); } }
+    /* ★ 2026-12-08 22:41 형 "엔딩 브레이크 터짐 전체 점검": 끝 여덟 마디 음 상관만으로 조를 잡으면 116곡 가운데 열댓 곡이 엉뚱한 조로 맺었음(라운지 F 장조 곡을 F#m 과 Am, 재즈 Bb 장조를 Dm, 펑크 Bb 장조를 C, 시네마 Am 곡을 G 와 Bm, 더블하모닉 A 곡을 Em, Bb 도리안 곡을 F). 앱이 적은 조표(FF 59)와 머리글 선법(A dorian, F phrygian dominant)으로 으뜸음 후보를 만들고, 표지의 마지막 화음 뿌리가 그 후보면 그 화음 뿌리를 으뜸음으로. 장단은 끝 화음 이름을 따르고 sus 나 5 화음이면 선법의 장단 */
+    if(lc && !lcFromNotes){ let ks=null; C0.forEach(function(e){ if(e.meta===0x59 && e.t<F && e.d && e.d.length>=2) ks=e; });
+      if(ks){ const sf=ks.d[0]>127?ks.d[0]-256:ks.d[0], kmi=ks.d[1]===1; const M=((sf*7)%12+12)%12; const kr=kmi?(M+9)%12:M;
+        let hd=''; C0.forEach(function(e){ if(!hd && e.meta===0x01 && e.t<=0){ const s=dec(e.d); if(/^[A-G][#b]?\s+[A-Za-z]/.test(s)) hd=s.split('\n')[0]; } });
+        const MODES=[[/phrygian dominant|double harmonic|hijaz/i,(kmi?(M+9)%12:M),7,false],[/dorian/i,M,2,true],[/phrygian/i,M,4,true],[/lydian/i,M,5,false],[/mixolydian/i,M,7,false],[/locrian/i,M,11,true],[/aeolian|minor/i,M,9,true],[/ionian|major/i,M,0,false]];
+        let mr=null, mmi=kmi; for(let i=0;i<MODES.length;i++){ if(MODES[i][0].test(hd.replace(/^[A-G][#b]?\s+/,'').split('/')[0])){ mr=(MODES[i][1]+MODES[i][2])%12; mmi=MODES[i][3]; break; } }
+        const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[lc[0]]; if(lc[1]==='#') r=(r+1)%12; if(lc[1]==='b') r=(r+11)%12; const lm=/^[A-G][#b]?m(?!aj)/.test(lc), no3=/sus|^[A-G][#b]?5$/.test(lc);
+        let hit=null; if(mr!==null && r===mr) hit=no3?mmi:lm; else if(r===kr) hit=no3?kmi:lm;
+        if(hit!==null && (ton!==r || minor!==hit)){ ton=r; minor=hit; W.__songEndKeyFix=lc+'(조표)'; } } } }
   /* ★ 2026-12-07 15:18 형 "전조된 조성에 맞게 끝화음": 작곡이 구간 표지에 조 이름을 적은 곡(국악관현악 'A♭ 장조', '조 옮김 B♭ 단조')은 F 앞 마지막 조 이름을 그대로 따름. 가장 믿을 만한 값 */
   { let kn=null; C0.forEach(function(e){ if(e.meta!==0x06 || e.t>=F) return; const tx=dec(e.d); const re=/([A-G])\s*([♭♯#b]?)\s*(장조|단조|major|minor)/gi; let mm, last=null; while((mm=re.exec(tx))) last=mm; if(last) kn=last; });
     if(kn){ const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[kn[1].toUpperCase()]; if(kn[2]==='♯'||kn[2]==='#') r=(r+1)%12; if(kn[2]==='♭'||kn[2]==='b') r=(r+11)%12; const mi=/단조|minor/i.test(kn[3]); if(r!==ton || mi!==minor){ ton=r; minor=mi; W.__songEndKeyFix=kn[0]+'(표지 조)'; } } }
+  const NNK=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+  /* ★ 2026-12-08 22:41 비트는 '=== SONG SHEET ===' 아래 'KEY: D major' 를 글(01)로 적고 끝까지 조를 안 바꿈(루프 화음이 IV 나 V 로 끝나 화음 표지로는 못 잡음). 표지 조 이름이 없을 때만, 조표(FF 59)와 같으면 그 조로. 러닝 D 장조가 G 로, K팝 D 단조가 Bb 로, 빅룸 B 장조가 E 로 맺던 것 */
+  if(!C0.some(function(e){ return e.meta===0x06 && e.t<F && /([A-G])\s*([♭♯#b]?)\s*(장조|단조|major|minor)/i.test(dec(e.d)); })){ let kt=null, ks=null, kFired=false; C0.forEach(function(e){ if(e.t>=F) return; if(e.meta===0x01 && !kt){ const m=dec(e.d).match(/^KEY:\s*([A-G])([#b]?)\s*(major|minor)/i); if(m) kt=m; } if(e.meta===0x59 && e.d && e.d.length>=2) ks=e; });
+    if(kt && ks){ const PCN={C:0,D:2,E:4,F:5,G:7,A:9,B:11}; let r=PCN[kt[1]]; if(kt[2]==='#') r=(r+1)%12; if(kt[2]==='b') r=(r+11)%12; const mi=/minor/i.test(kt[3]);
+      const sf=ks.d[0]>127?ks.d[0]-256:ks.d[0], kmi=ks.d[1]===1; const M=((sf*7)%12+12)%12, kr=kmi?(M+9)%12:M;
+      if(r===kr && mi===kmi){ kFired=true; if(ton!==r || minor!==mi){ ton=r; minor=mi; W.__songEndKeyFix=kt[0]+'(시트)'; } } }
+    /* 비트 긴 믹스(러닝 로파이 하우스 신스웨이브 셋)는 시트 조가 첫 곡 것뿐이고 곡마다 조표가 바뀜. 고른 조가 마지막 조표의 조도 그 나란한조도 아니면(딥하우스 셋 A 장조 끝을 E 로) 마지막 조표의 조로 */
+    if(!kFired && app==='beat' && ks){ const sf=ks.d[0]>127?ks.d[0]-256:ks.d[0], kmi=ks.d[1]===1; const M=((sf*7)%12+12)%12, kr=kmi?(M+9)%12:M, rr=kmi?M:(M+9)%12;
+      if(!((ton===kr && minor===kmi) || (ton===rr && minor!==kmi))){ ton=kr; minor=kmi; W.__songEndKeyFix='조표 '+NNK[kr]+(kmi?'m':''); } } }
   const TRI=[ton, (ton+(minor?3:4))%12, (ton+7)%12];
   const SP90=(function(){ const v=[]; PIT.forEach(function(t){ t.N.forEach(function(n){ if(!isKS(t,n.m)) v.push(n.v); }); }); v.sort(function(a,b){ return a-b; }); return v.length?v[Math.floor(v.length*0.9)]:100; })();
   if(STY==='handoff' && !DRM.some(function(t){ return t.N.some(function(n){ return n.a>=F-16*BAR && n.a<F; }); })) STY='button';   /* 넘김은 드럼 굴림으로 끝나므로 드럼 없는 곡은 끊음 */
