@@ -4479,6 +4479,49 @@ window.__legVel=function(u8){ try{ if(window.__LEGV_OFF) return u8; const b=u8; 
     if(!ev.some(function(e){ return e.meta===0x2F; })) T.push(0,0xFF,0x2F,0);
     out.push(0x4D,0x54,0x72,0x6B,(T.length>>>24)&255,(T.length>>>16)&255,(T.length>>>8)&255,T.length&255); for(let k=0;k<T.length;k++) out.push(T[k]); }
   if(!changed) return u8; window.__legVelN=(window.__legVelN||0)+changed; return new Uint8Array(out); }catch(e){ window.__legVelErr=String(e&&e.stack||e); return u8; } };
+/* ★ 2026-12-09 형 귀로 고른 현 소리(현악기 이어듣기 v3 v4 v5).
+   Cremona(스트라디바리 바이올린, 아마티 비올라, 스트라디바리 첼로): 이어지는 음(앞 음 끝과 1/4박 안, 둘 다 반 박 넘는 음)은 앞 음을 다음 음과 1/16박 겹쳐 손가락 레가토(세기 72, 104 넘으면 포르타멘토라 막음), 첫 음 세기는 78 까지.
+   셈여림 CC1: 프레이즈 첫 음은 바탕-30 에서, 이어지는 음은 바탕-10 에서 0.15박 동안 바탕으로(음 머리가 덜 셈).
+   Studio Double Basses: 음을 다음 음까지 끌고 1/24박 겹침(음 바뀔 때 꺼졌다 다시 오르던 것 없앰), 세기 84 까지, 프레이즈 첫 음만 CC1 바탕-25 에서 들어옴, 2박 넘는 음은 25% 자리부터 85% 자리까지 CC1 바탕+18 로 크레센도.
+   트랙에 이미 그 자리 CC1 이 있으면 손대지 않음. window.__STRSH_OFF=true 면 끔. */
+window.__strShape=function(u8){ try{ if(window.__STRSH_OFF) return u8; const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const dec=new TextDecoder('utf-8'); const ppq=((b[12]<<8)|b[13])||480;
+  const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const out=Array.prototype.slice.call(b,0,p); let changed=0;
+  const vw=function(v,o){ const t=[v&0x7f]; v>>=7; while(v>0){ t.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<t.length;k++) o.push(t[k]); };
+  while(p+8<=b.length){ const len=((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0; const isT=(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B); const s0=p, e0=p+8+len; p=e0;
+    const keep=function(){ for(let q2=s0;q2<e0;q2++) out.push(b[q2]); };
+    if(!isT){ keep(); continue; }
+    const ev=[]; let q=s0+8, st=0, a=0, o=0; const rv=function(){ let v=0; do{ v=(v<<7)|(b[q]&0x7f); }while(b[q++]&0x80); return v; };
+    while(q<e0){ a+=rv(); const x=b[q]; if(x&0x80){ st=x; q++; }
+      if(st===0xFF){ const ty=b[q++]; const n=rv(); ev.push({a:a,o:o++,meta:ty,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; if(ty===0x2F) break; continue; }
+      if(st===0xF0||st===0xF7){ const n=rv(); ev.push({a:a,o:o++,sx:st,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:a,o:o++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
+    const nmE=ev.find(function(e){ return e.meta===3; }); const nm=nmE?dec.decode(new Uint8Array(nmE.d)):''; const pn=nm.split(' | ')[0].replace(/^\s*\[[^\]]*\]\s*/,'');
+    const crB=window.__CR_BASE?window.__CR_BASE(pn):null; const isCR=crB!=null && !/\[피치카토\]|Pizz/i.test(nm); const isCB=/Studio Double Basses$/.test(pn);
+    if(!isCR && !isCB){ keep(); continue; }
+    const KS=isCR?new Set([crB,crB+2,crB+4,crB+5]):new Set(); const N=[]; const op={}; let ch=-1;
+    ev.forEach(function(e){ if(!e.st) return; const h=e.st&0xF0; if(h!==0x80&&h!==0x90) return; const k=(e.st&15)*128+e.d[0];
+      if(h===0x90&&e.d[1]>0){ (op[k]=op[k]||[]).push({on:e,a:e.a}); } else if(op[k]&&op[k].length){ const n=op[k].shift(); n.off=e; n.end=e.a; N.push(n); } });
+    const S=N.filter(function(n){ return !(KS.has(n.on.d[0]) && n.end-n.a<=24); }).sort(function(x,y){ return x.a-y.a; });
+    if(S.length<2){ keep(); continue; } ch=S[0].on.st&15;
+    let ovN=0; for(let i=1;i<S.length;i++) if(S[i].a<S[i-1].end) ovN++; if(ovN>S.length*0.2){ keep(); continue; }   /* 화음 트랙은 그대로 */
+    const C1=ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }).sort(function(x,y){ return x.a-y.a; });
+    const DEF=isCR?100:92; const baseAt=function(t){ let v=DEF; for(let k=0;k<C1.length&&C1[k].a<=t;k++) v=C1[k].d[1]; return v; };
+    const busy=function(t0,t1){ return C1.some(function(e){ return e.a>t0 && e.a<t1; }); };
+    const OVL=isCR?Math.round(ppq/16):Math.round(ppq/24), R=Math.round(ppq*0.15), add=[];
+    S.forEach(function(n,i){ n.len0=n.end-n.a; const nx=S[i+1]; if(!nx) return; const gap=nx.a-n.end;
+      if(nx.a>n.a && gap>=0 && gap<=Math.round(ppq/4) && (isCB || (n.len0>ppq/2 && nx.end-nx.a>ppq/2))){ n.off.a=nx.a+(nx.on.d[0]===n.on.d[0]?0:OVL); n.end=n.off.a; nx.inPh=true; } });
+    S.forEach(function(n,i){ const v=n.on.d[1]; n.on.d[1]=Math.min(v, isCR?(n.inPh?72:78):84);
+      const base=baseAt(n.a); const from=isCR?(n.inPh?base-10:base-30):(n.inPh?null:base-25);
+      if(from!=null && !busy(n.a-1,n.a+R+1)){ for(let k=0;k<=5;k++) add.push({a:n.a+Math.round(R*k/5),o:k?2:-1.2,st:0xB0|ch,d:[1,Math.max(0,Math.min(127,Math.round(from+(base-from)*k/5)))]}); }
+      if(isCB && n.len0>=2*ppq && !busy(n.a+R,n.a+n.len0)){ const top=Math.min(127,base+18), t0=n.a+Math.round(n.len0*0.25), t1=n.a+Math.round(n.len0*0.85); const stp=Math.round(ppq/8);
+        for(let t=t0;t<=t1;t+=stp) add.push({a:t,o:2,st:0xB0|ch,d:[1,Math.round(base+(top-base)*(t-t0)/Math.max(1,t1-t0))]});
+        const nx=S[i+1]; const back=nx&&nx.inPh?nx.a:(n.a+n.len0+2); add.push({a:back,o:-1.3,st:0xB0|ch,d:[1,base]}); } });
+    add.forEach(function(e){ ev.push(e); });
+    const rk=function(e){ return e.meta!=null?0:(e.st&&(e.st&0xF0)===0xB0)?1:(e.o<0?1.5:2); };
+    const eot=ev.find(function(e){ return e.meta===0x2F; }); let eotA=eot?eot.a:a; const ev2=ev.filter(function(e){ return e.meta!==0x2F; }).sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); });
+    const T=[]; let last=0; ev2.forEach(function(e){ vw(e.a-last,T); last=e.a; if(e.meta!=null){ T.push(0xFF,e.meta); vw(e.d.length,T); e.d.forEach(function(x){ T.push(x); }); } else if(e.sx){ T.push(e.sx); vw(e.d.length,T); e.d.forEach(function(x){ T.push(x); }); } else { T.push(e.st); e.d.forEach(function(x){ T.push(x); }); } });
+    vw(Math.max(0,eotA-last),T); T.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(T.length>>>24)&255,(T.length>>>16)&255,(T.length>>>8)&255,T.length&255); for(let k=0;k<T.length;k++) out.push(T[k]); changed++; }
+  if(!changed) return u8; window.__strShapeN=(window.__strShapeN||0)+changed; return new Uint8Array(out); }catch(e){ window.__strShapeErr=String(e&&e.stack||e); return u8; } };
 
 /* ★ 2026-11-23 Cremona 비브라토 서서히(형 맥: 콘탁 왼쪽 Automation 탭 MIDI Automation 에서 CC 14 를 악기 창 Vibrato 손잡이로 끌어다 놓고 SO 콘탁 02 03 04 다시 저장).
    한 박 넘는 음은 처음 35% 곧게(0), 그 뒤 80% 자리까지 45~70(음이 길수록 깊게)으로 차오름. 앞 음과 이어진(레가토) 긴 음은 앞 깊이의 40% 에서 시작해 20% 자리부터 차오름. 짧은 음은 20.
@@ -4651,7 +4694,7 @@ window.__vzFix=function(u8){ try{ const b=u8; if(!b||b.length<14||b[0]!==0x4D||b
     tr.E.forEach(function(e){ vw(e.t-lt,B); lt=e.t; if(e.m!=null){ B.push(0xFF,e.m); vw(e.d.length,B); e.d.forEach(function(v){ B.push(v); }); } else if(e.x!=null){ B.push(e.x); vw(e.d.length,B); e.d.forEach(function(v){ B.push(v); }); } else e.b.forEach(function(v){ B.push(v); }); });
     B.push(0,0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(B.length>>>24)&255,(B.length>>>16)&255,(B.length>>>8)&255,B.length&255); for(let k=0;k<B.length;k++) out.push(B[k]); });
   return new Uint8Array(out); }catch(e){ window.__vzFixErr=String(e&&e.stack||e); return u8; } };
-window.__midiDS=function(u8,dsOpt){ try{ if(window.__sgKS) u8=window.__sgKS(u8); if(window.__strUnify) u8=window.__strUnify(u8); if(window.__kColor) u8=window.__kColor(u8); if(window.__kPerc) u8=window.__kPerc(u8); if(window.__roleFix) u8=window.__roleFix(u8); if(window.__crVib) u8=window.__crVib(u8); if(window.__shVib) u8=window.__shVib(u8); if(window.__legVel) u8=window.__legVel(u8);   /* ★ 2026-11-23 오케 보강(ORCH)이 정리 뒤에 더한 현 트랙도 */ if(window.__swKS) u8=window.__swKS(u8); if(window.__psAR) u8=window.__psAR(u8); if(window.__vzFix) u8=window.__vzFix(u8); if(window.__hpFix && !window.__HP_MERGE) u8=window.__hpFix(u8); if(window.__HP_MERGE && window.__hpMergeKS) u8=window.__hpMergeKS(u8);   /* 전시곡은 형의 실제 판 음으로 앱이 정해 둠(판 맞추기 건너뜀) */ if(window.__tuneFix && !/^carol/.test(String((window.__STAGE_CTX||{}).genre||''))) u8=window.__tuneFix(u8); if(window.__timpFix)   /* ★ 2026-11-02 캐롤 25현 가야금: 부속 딸림 반음계 화음이라 조율 맞추기를 건너뜀(눌러서 냄). 옮긴 음이 현과 반음으로 부딪히던 것 */  u8=window.__timpFix(u8); const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8;
+window.__midiDS=function(u8,dsOpt){ try{ if(window.__sgKS) u8=window.__sgKS(u8); if(window.__strUnify) u8=window.__strUnify(u8); if(window.__kColor) u8=window.__kColor(u8); if(window.__kPerc) u8=window.__kPerc(u8); if(window.__roleFix) u8=window.__roleFix(u8); if(window.__crVib) u8=window.__crVib(u8); if(window.__shVib) u8=window.__shVib(u8); if(window.__legVel) u8=window.__legVel(u8); if(window.__strShape) u8=window.__strShape(u8);   /* ★ 2026-11-23 오케 보강(ORCH)이 정리 뒤에 더한 현 트랙도 */ if(window.__swKS) u8=window.__swKS(u8); if(window.__psAR) u8=window.__psAR(u8); if(window.__vzFix) u8=window.__vzFix(u8); if(window.__hpFix && !window.__HP_MERGE) u8=window.__hpFix(u8); if(window.__HP_MERGE && window.__hpMergeKS) u8=window.__hpMergeKS(u8);   /* 전시곡은 형의 실제 판 음으로 앱이 정해 둠(판 맞추기 건너뜀) */ if(window.__tuneFix && !/^carol/.test(String((window.__STAGE_CTX||{}).genre||''))) u8=window.__tuneFix(u8); if(window.__timpFix)   /* ★ 2026-11-02 캐롤 25현 가야금: 부속 딸림 반음계 화음이라 조율 맞추기를 건너뜀(눌러서 냄). 옮긴 음이 현과 반음으로 부딪히던 것 */  u8=window.__timpFix(u8); const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8;
   const dec=new TextDecoder('utf-8'), enc=new TextEncoder(); const vlq=function(v){ v=Math.max(0,v|0); const o=[v&0x7F]; v>>=7; while(v>0){ o.unshift((v&0x7F)|0x80); v>>=7; } return o; };
   const ppq=(b[12]<<8)|b[13]; const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const out=Array.prototype.slice.call(b,0,p); let changed=false; const rep={};
   const TM=[]; { let q=8+hl; while(q+8<=b.length){ const L=((b[q+4]<<24)|(b[q+5]<<16)|(b[q+6]<<8)|b[q+7])>>>0; const bd=b.subarray(q+8,q+8+L); let i=0,t=0,rs=0;
@@ -17082,6 +17125,49 @@ window.__legVel=function(u8){ try{ if(window.__LEGV_OFF) return u8; const b=u8; 
     if(!ev.some(function(e){ return e.meta===0x2F; })) T.push(0,0xFF,0x2F,0);
     out.push(0x4D,0x54,0x72,0x6B,(T.length>>>24)&255,(T.length>>>16)&255,(T.length>>>8)&255,T.length&255); for(let k=0;k<T.length;k++) out.push(T[k]); }
   if(!changed) return u8; window.__legVelN=(window.__legVelN||0)+changed; return new Uint8Array(out); }catch(e){ window.__legVelErr=String(e&&e.stack||e); return u8; } };
+/* ★ 2026-12-09 형 귀로 고른 현 소리(현악기 이어듣기 v3 v4 v5).
+   Cremona(스트라디바리 바이올린, 아마티 비올라, 스트라디바리 첼로): 이어지는 음(앞 음 끝과 1/4박 안, 둘 다 반 박 넘는 음)은 앞 음을 다음 음과 1/16박 겹쳐 손가락 레가토(세기 72, 104 넘으면 포르타멘토라 막음), 첫 음 세기는 78 까지.
+   셈여림 CC1: 프레이즈 첫 음은 바탕-30 에서, 이어지는 음은 바탕-10 에서 0.15박 동안 바탕으로(음 머리가 덜 셈).
+   Studio Double Basses: 음을 다음 음까지 끌고 1/24박 겹침(음 바뀔 때 꺼졌다 다시 오르던 것 없앰), 세기 84 까지, 프레이즈 첫 음만 CC1 바탕-25 에서 들어옴, 2박 넘는 음은 25% 자리부터 85% 자리까지 CC1 바탕+18 로 크레센도.
+   트랙에 이미 그 자리 CC1 이 있으면 손대지 않음. window.__STRSH_OFF=true 면 끔. */
+window.__strShape=function(u8){ try{ if(window.__STRSH_OFF) return u8; const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const dec=new TextDecoder('utf-8'); const ppq=((b[12]<<8)|b[13])||480;
+  const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const out=Array.prototype.slice.call(b,0,p); let changed=0;
+  const vw=function(v,o){ const t=[v&0x7f]; v>>=7; while(v>0){ t.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<t.length;k++) o.push(t[k]); };
+  while(p+8<=b.length){ const len=((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0; const isT=(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B); const s0=p, e0=p+8+len; p=e0;
+    const keep=function(){ for(let q2=s0;q2<e0;q2++) out.push(b[q2]); };
+    if(!isT){ keep(); continue; }
+    const ev=[]; let q=s0+8, st=0, a=0, o=0; const rv=function(){ let v=0; do{ v=(v<<7)|(b[q]&0x7f); }while(b[q++]&0x80); return v; };
+    while(q<e0){ a+=rv(); const x=b[q]; if(x&0x80){ st=x; q++; }
+      if(st===0xFF){ const ty=b[q++]; const n=rv(); ev.push({a:a,o:o++,meta:ty,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; if(ty===0x2F) break; continue; }
+      if(st===0xF0||st===0xF7){ const n=rv(); ev.push({a:a,o:o++,sx:st,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:a,o:o++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
+    const nmE=ev.find(function(e){ return e.meta===3; }); const nm=nmE?dec.decode(new Uint8Array(nmE.d)):''; const pn=nm.split(' | ')[0].replace(/^\s*\[[^\]]*\]\s*/,'');
+    const crB=window.__CR_BASE?window.__CR_BASE(pn):null; const isCR=crB!=null && !/\[피치카토\]|Pizz/i.test(nm); const isCB=/Studio Double Basses$/.test(pn);
+    if(!isCR && !isCB){ keep(); continue; }
+    const KS=isCR?new Set([crB,crB+2,crB+4,crB+5]):new Set(); const N=[]; const op={}; let ch=-1;
+    ev.forEach(function(e){ if(!e.st) return; const h=e.st&0xF0; if(h!==0x80&&h!==0x90) return; const k=(e.st&15)*128+e.d[0];
+      if(h===0x90&&e.d[1]>0){ (op[k]=op[k]||[]).push({on:e,a:e.a}); } else if(op[k]&&op[k].length){ const n=op[k].shift(); n.off=e; n.end=e.a; N.push(n); } });
+    const S=N.filter(function(n){ return !(KS.has(n.on.d[0]) && n.end-n.a<=24); }).sort(function(x,y){ return x.a-y.a; });
+    if(S.length<2){ keep(); continue; } ch=S[0].on.st&15;
+    let ovN=0; for(let i=1;i<S.length;i++) if(S[i].a<S[i-1].end) ovN++; if(ovN>S.length*0.2){ keep(); continue; }   /* 화음 트랙은 그대로 */
+    const C1=ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }).sort(function(x,y){ return x.a-y.a; });
+    const DEF=isCR?100:92; const baseAt=function(t){ let v=DEF; for(let k=0;k<C1.length&&C1[k].a<=t;k++) v=C1[k].d[1]; return v; };
+    const busy=function(t0,t1){ return C1.some(function(e){ return e.a>t0 && e.a<t1; }); };
+    const OVL=isCR?Math.round(ppq/16):Math.round(ppq/24), R=Math.round(ppq*0.15), add=[];
+    S.forEach(function(n,i){ n.len0=n.end-n.a; const nx=S[i+1]; if(!nx) return; const gap=nx.a-n.end;
+      if(nx.a>n.a && gap>=0 && gap<=Math.round(ppq/4) && (isCB || (n.len0>ppq/2 && nx.end-nx.a>ppq/2))){ n.off.a=nx.a+(nx.on.d[0]===n.on.d[0]?0:OVL); n.end=n.off.a; nx.inPh=true; } });
+    S.forEach(function(n,i){ const v=n.on.d[1]; n.on.d[1]=Math.min(v, isCR?(n.inPh?72:78):84);
+      const base=baseAt(n.a); const from=isCR?(n.inPh?base-10:base-30):(n.inPh?null:base-25);
+      if(from!=null && !busy(n.a-1,n.a+R+1)){ for(let k=0;k<=5;k++) add.push({a:n.a+Math.round(R*k/5),o:k?2:-1.2,st:0xB0|ch,d:[1,Math.max(0,Math.min(127,Math.round(from+(base-from)*k/5)))]}); }
+      if(isCB && n.len0>=2*ppq && !busy(n.a+R,n.a+n.len0)){ const top=Math.min(127,base+18), t0=n.a+Math.round(n.len0*0.25), t1=n.a+Math.round(n.len0*0.85); const stp=Math.round(ppq/8);
+        for(let t=t0;t<=t1;t+=stp) add.push({a:t,o:2,st:0xB0|ch,d:[1,Math.round(base+(top-base)*(t-t0)/Math.max(1,t1-t0))]});
+        const nx=S[i+1]; const back=nx&&nx.inPh?nx.a:(n.a+n.len0+2); add.push({a:back,o:-1.3,st:0xB0|ch,d:[1,base]}); } });
+    add.forEach(function(e){ ev.push(e); });
+    const rk=function(e){ return e.meta!=null?0:(e.st&&(e.st&0xF0)===0xB0)?1:(e.o<0?1.5:2); };
+    const eot=ev.find(function(e){ return e.meta===0x2F; }); let eotA=eot?eot.a:a; const ev2=ev.filter(function(e){ return e.meta!==0x2F; }).sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); });
+    const T=[]; let last=0; ev2.forEach(function(e){ vw(e.a-last,T); last=e.a; if(e.meta!=null){ T.push(0xFF,e.meta); vw(e.d.length,T); e.d.forEach(function(x){ T.push(x); }); } else if(e.sx){ T.push(e.sx); vw(e.d.length,T); e.d.forEach(function(x){ T.push(x); }); } else { T.push(e.st); e.d.forEach(function(x){ T.push(x); }); } });
+    vw(Math.max(0,eotA-last),T); T.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(T.length>>>24)&255,(T.length>>>16)&255,(T.length>>>8)&255,T.length&255); for(let k=0;k<T.length;k++) out.push(T[k]); changed++; }
+  if(!changed) return u8; window.__strShapeN=(window.__strShapeN||0)+changed; return new Uint8Array(out); }catch(e){ window.__strShapeErr=String(e&&e.stack||e); return u8; } };
 
 /* ★ 2026-11-23 Cremona 비브라토 서서히(형 맥: 콘탁 왼쪽 Automation 탭 MIDI Automation 에서 CC 14 를 악기 창 Vibrato 손잡이로 끌어다 놓고 SO 콘탁 02 03 04 다시 저장).
    한 박 넘는 음은 처음 35% 곧게(0), 그 뒤 80% 자리까지 45~70(음이 길수록 깊게)으로 차오름. 앞 음과 이어진(레가토) 긴 음은 앞 깊이의 40% 에서 시작해 20% 자리부터 차오름. 짧은 음은 20.
@@ -17254,7 +17340,7 @@ window.__vzFix=function(u8){ try{ const b=u8; if(!b||b.length<14||b[0]!==0x4D||b
     tr.E.forEach(function(e){ vw(e.t-lt,B); lt=e.t; if(e.m!=null){ B.push(0xFF,e.m); vw(e.d.length,B); e.d.forEach(function(v){ B.push(v); }); } else if(e.x!=null){ B.push(e.x); vw(e.d.length,B); e.d.forEach(function(v){ B.push(v); }); } else e.b.forEach(function(v){ B.push(v); }); });
     B.push(0,0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(B.length>>>24)&255,(B.length>>>16)&255,(B.length>>>8)&255,B.length&255); for(let k=0;k<B.length;k++) out.push(B[k]); });
   return new Uint8Array(out); }catch(e){ window.__vzFixErr=String(e&&e.stack||e); return u8; } };
-window.__midiDS=function(u8,dsOpt){ try{ if(window.__sgKS) u8=window.__sgKS(u8); if(window.__strUnify) u8=window.__strUnify(u8); if(window.__kColor) u8=window.__kColor(u8); if(window.__kPerc) u8=window.__kPerc(u8); if(window.__roleFix) u8=window.__roleFix(u8); if(window.__crVib) u8=window.__crVib(u8); if(window.__shVib) u8=window.__shVib(u8); if(window.__legVel) u8=window.__legVel(u8);   /* ★ 2026-11-23 오케 보강(ORCH)이 정리 뒤에 더한 현 트랙도 */ if(window.__swKS) u8=window.__swKS(u8); if(window.__psAR) u8=window.__psAR(u8); if(window.__vzFix) u8=window.__vzFix(u8); if(window.__hpFix && !window.__HP_MERGE) u8=window.__hpFix(u8); if(window.__HP_MERGE && window.__hpMergeKS) u8=window.__hpMergeKS(u8);   /* 전시곡은 형의 실제 판 음으로 앱이 정해 둠(판 맞추기 건너뜀) */ if(window.__tuneFix && !/^carol/.test(String((window.__STAGE_CTX||{}).genre||''))) u8=window.__tuneFix(u8); if(window.__timpFix)   /* ★ 2026-11-02 캐롤 25현 가야금: 부속 딸림 반음계 화음이라 조율 맞추기를 건너뜀(눌러서 냄). 옮긴 음이 현과 반음으로 부딪히던 것 */  u8=window.__timpFix(u8); const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8;
+window.__midiDS=function(u8,dsOpt){ try{ if(window.__sgKS) u8=window.__sgKS(u8); if(window.__strUnify) u8=window.__strUnify(u8); if(window.__kColor) u8=window.__kColor(u8); if(window.__kPerc) u8=window.__kPerc(u8); if(window.__roleFix) u8=window.__roleFix(u8); if(window.__crVib) u8=window.__crVib(u8); if(window.__shVib) u8=window.__shVib(u8); if(window.__legVel) u8=window.__legVel(u8); if(window.__strShape) u8=window.__strShape(u8);   /* ★ 2026-11-23 오케 보강(ORCH)이 정리 뒤에 더한 현 트랙도 */ if(window.__swKS) u8=window.__swKS(u8); if(window.__psAR) u8=window.__psAR(u8); if(window.__vzFix) u8=window.__vzFix(u8); if(window.__hpFix && !window.__HP_MERGE) u8=window.__hpFix(u8); if(window.__HP_MERGE && window.__hpMergeKS) u8=window.__hpMergeKS(u8);   /* 전시곡은 형의 실제 판 음으로 앱이 정해 둠(판 맞추기 건너뜀) */ if(window.__tuneFix && !/^carol/.test(String((window.__STAGE_CTX||{}).genre||''))) u8=window.__tuneFix(u8); if(window.__timpFix)   /* ★ 2026-11-02 캐롤 25현 가야금: 부속 딸림 반음계 화음이라 조율 맞추기를 건너뜀(눌러서 냄). 옮긴 음이 현과 반음으로 부딪히던 것 */  u8=window.__timpFix(u8); const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8;
   const dec=new TextDecoder('utf-8'), enc=new TextEncoder(); const vlq=function(v){ v=Math.max(0,v|0); const o=[v&0x7F]; v>>=7; while(v>0){ o.unshift((v&0x7F)|0x80); v>>=7; } return o; };
   const ppq=(b[12]<<8)|b[13]; const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const out=Array.prototype.slice.call(b,0,p); let changed=false; const rep={};
   const TM=[]; { let q=8+hl; while(q+8<=b.length){ const L=((b[q+4]<<24)|(b[q+5]<<16)|(b[q+6]<<8)|b[q+7])>>>0; const bd=b.subarray(q+8,q+8+L); let i=0,t=0,rs=0;
@@ -34313,6 +34399,49 @@ window.__legVel=function(u8){ try{ if(window.__LEGV_OFF) return u8; const b=u8; 
     if(!ev.some(function(e){ return e.meta===0x2F; })) T.push(0,0xFF,0x2F,0);
     out.push(0x4D,0x54,0x72,0x6B,(T.length>>>24)&255,(T.length>>>16)&255,(T.length>>>8)&255,T.length&255); for(let k=0;k<T.length;k++) out.push(T[k]); }
   if(!changed) return u8; window.__legVelN=(window.__legVelN||0)+changed; return new Uint8Array(out); }catch(e){ window.__legVelErr=String(e&&e.stack||e); return u8; } };
+/* ★ 2026-12-09 형 귀로 고른 현 소리(현악기 이어듣기 v3 v4 v5).
+   Cremona(스트라디바리 바이올린, 아마티 비올라, 스트라디바리 첼로): 이어지는 음(앞 음 끝과 1/4박 안, 둘 다 반 박 넘는 음)은 앞 음을 다음 음과 1/16박 겹쳐 손가락 레가토(세기 72, 104 넘으면 포르타멘토라 막음), 첫 음 세기는 78 까지.
+   셈여림 CC1: 프레이즈 첫 음은 바탕-30 에서, 이어지는 음은 바탕-10 에서 0.15박 동안 바탕으로(음 머리가 덜 셈).
+   Studio Double Basses: 음을 다음 음까지 끌고 1/24박 겹침(음 바뀔 때 꺼졌다 다시 오르던 것 없앰), 세기 84 까지, 프레이즈 첫 음만 CC1 바탕-25 에서 들어옴, 2박 넘는 음은 25% 자리부터 85% 자리까지 CC1 바탕+18 로 크레센도.
+   트랙에 이미 그 자리 CC1 이 있으면 손대지 않음. window.__STRSH_OFF=true 면 끔. */
+window.__strShape=function(u8){ try{ if(window.__STRSH_OFF) return u8; const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const dec=new TextDecoder('utf-8'); const ppq=((b[12]<<8)|b[13])||480;
+  const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const out=Array.prototype.slice.call(b,0,p); let changed=0;
+  const vw=function(v,o){ const t=[v&0x7f]; v>>=7; while(v>0){ t.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<t.length;k++) o.push(t[k]); };
+  while(p+8<=b.length){ const len=((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0; const isT=(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B); const s0=p, e0=p+8+len; p=e0;
+    const keep=function(){ for(let q2=s0;q2<e0;q2++) out.push(b[q2]); };
+    if(!isT){ keep(); continue; }
+    const ev=[]; let q=s0+8, st=0, a=0, o=0; const rv=function(){ let v=0; do{ v=(v<<7)|(b[q]&0x7f); }while(b[q++]&0x80); return v; };
+    while(q<e0){ a+=rv(); const x=b[q]; if(x&0x80){ st=x; q++; }
+      if(st===0xFF){ const ty=b[q++]; const n=rv(); ev.push({a:a,o:o++,meta:ty,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; if(ty===0x2F) break; continue; }
+      if(st===0xF0||st===0xF7){ const n=rv(); ev.push({a:a,o:o++,sx:st,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:a,o:o++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
+    const nmE=ev.find(function(e){ return e.meta===3; }); const nm=nmE?dec.decode(new Uint8Array(nmE.d)):''; const pn=nm.split(' | ')[0].replace(/^\s*\[[^\]]*\]\s*/,'');
+    const crB=window.__CR_BASE?window.__CR_BASE(pn):null; const isCR=crB!=null && !/\[피치카토\]|Pizz/i.test(nm); const isCB=/Studio Double Basses$/.test(pn);
+    if(!isCR && !isCB){ keep(); continue; }
+    const KS=isCR?new Set([crB,crB+2,crB+4,crB+5]):new Set(); const N=[]; const op={}; let ch=-1;
+    ev.forEach(function(e){ if(!e.st) return; const h=e.st&0xF0; if(h!==0x80&&h!==0x90) return; const k=(e.st&15)*128+e.d[0];
+      if(h===0x90&&e.d[1]>0){ (op[k]=op[k]||[]).push({on:e,a:e.a}); } else if(op[k]&&op[k].length){ const n=op[k].shift(); n.off=e; n.end=e.a; N.push(n); } });
+    const S=N.filter(function(n){ return !(KS.has(n.on.d[0]) && n.end-n.a<=24); }).sort(function(x,y){ return x.a-y.a; });
+    if(S.length<2){ keep(); continue; } ch=S[0].on.st&15;
+    let ovN=0; for(let i=1;i<S.length;i++) if(S[i].a<S[i-1].end) ovN++; if(ovN>S.length*0.2){ keep(); continue; }   /* 화음 트랙은 그대로 */
+    const C1=ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }).sort(function(x,y){ return x.a-y.a; });
+    const DEF=isCR?100:92; const baseAt=function(t){ let v=DEF; for(let k=0;k<C1.length&&C1[k].a<=t;k++) v=C1[k].d[1]; return v; };
+    const busy=function(t0,t1){ return C1.some(function(e){ return e.a>t0 && e.a<t1; }); };
+    const OVL=isCR?Math.round(ppq/16):Math.round(ppq/24), R=Math.round(ppq*0.15), add=[];
+    S.forEach(function(n,i){ n.len0=n.end-n.a; const nx=S[i+1]; if(!nx) return; const gap=nx.a-n.end;
+      if(nx.a>n.a && gap>=0 && gap<=Math.round(ppq/4) && (isCB || (n.len0>ppq/2 && nx.end-nx.a>ppq/2))){ n.off.a=nx.a+(nx.on.d[0]===n.on.d[0]?0:OVL); n.end=n.off.a; nx.inPh=true; } });
+    S.forEach(function(n,i){ const v=n.on.d[1]; n.on.d[1]=Math.min(v, isCR?(n.inPh?72:78):84);
+      const base=baseAt(n.a); const from=isCR?(n.inPh?base-10:base-30):(n.inPh?null:base-25);
+      if(from!=null && !busy(n.a-1,n.a+R+1)){ for(let k=0;k<=5;k++) add.push({a:n.a+Math.round(R*k/5),o:k?2:-1.2,st:0xB0|ch,d:[1,Math.max(0,Math.min(127,Math.round(from+(base-from)*k/5)))]}); }
+      if(isCB && n.len0>=2*ppq && !busy(n.a+R,n.a+n.len0)){ const top=Math.min(127,base+18), t0=n.a+Math.round(n.len0*0.25), t1=n.a+Math.round(n.len0*0.85); const stp=Math.round(ppq/8);
+        for(let t=t0;t<=t1;t+=stp) add.push({a:t,o:2,st:0xB0|ch,d:[1,Math.round(base+(top-base)*(t-t0)/Math.max(1,t1-t0))]});
+        const nx=S[i+1]; const back=nx&&nx.inPh?nx.a:(n.a+n.len0+2); add.push({a:back,o:-1.3,st:0xB0|ch,d:[1,base]}); } });
+    add.forEach(function(e){ ev.push(e); });
+    const rk=function(e){ return e.meta!=null?0:(e.st&&(e.st&0xF0)===0xB0)?1:(e.o<0?1.5:2); };
+    const eot=ev.find(function(e){ return e.meta===0x2F; }); let eotA=eot?eot.a:a; const ev2=ev.filter(function(e){ return e.meta!==0x2F; }).sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); });
+    const T=[]; let last=0; ev2.forEach(function(e){ vw(e.a-last,T); last=e.a; if(e.meta!=null){ T.push(0xFF,e.meta); vw(e.d.length,T); e.d.forEach(function(x){ T.push(x); }); } else if(e.sx){ T.push(e.sx); vw(e.d.length,T); e.d.forEach(function(x){ T.push(x); }); } else { T.push(e.st); e.d.forEach(function(x){ T.push(x); }); } });
+    vw(Math.max(0,eotA-last),T); T.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(T.length>>>24)&255,(T.length>>>16)&255,(T.length>>>8)&255,T.length&255); for(let k=0;k<T.length;k++) out.push(T[k]); changed++; }
+  if(!changed) return u8; window.__strShapeN=(window.__strShapeN||0)+changed; return new Uint8Array(out); }catch(e){ window.__strShapeErr=String(e&&e.stack||e); return u8; } };
 
 /* ★ 2026-11-23 Cremona 비브라토 서서히(형 맥: 콘탁 왼쪽 Automation 탭 MIDI Automation 에서 CC 14 를 악기 창 Vibrato 손잡이로 끌어다 놓고 SO 콘탁 02 03 04 다시 저장).
    한 박 넘는 음은 처음 35% 곧게(0), 그 뒤 80% 자리까지 45~70(음이 길수록 깊게)으로 차오름. 앞 음과 이어진(레가토) 긴 음은 앞 깊이의 40% 에서 시작해 20% 자리부터 차오름. 짧은 음은 20.
@@ -34485,7 +34614,7 @@ window.__vzFix=function(u8){ try{ const b=u8; if(!b||b.length<14||b[0]!==0x4D||b
     tr.E.forEach(function(e){ vw(e.t-lt,B); lt=e.t; if(e.m!=null){ B.push(0xFF,e.m); vw(e.d.length,B); e.d.forEach(function(v){ B.push(v); }); } else if(e.x!=null){ B.push(e.x); vw(e.d.length,B); e.d.forEach(function(v){ B.push(v); }); } else e.b.forEach(function(v){ B.push(v); }); });
     B.push(0,0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(B.length>>>24)&255,(B.length>>>16)&255,(B.length>>>8)&255,B.length&255); for(let k=0;k<B.length;k++) out.push(B[k]); });
   return new Uint8Array(out); }catch(e){ window.__vzFixErr=String(e&&e.stack||e); return u8; } };
-window.__midiDS=function(u8,dsOpt){ try{ if(window.__sgKS) u8=window.__sgKS(u8); if(window.__strUnify) u8=window.__strUnify(u8); if(window.__kColor) u8=window.__kColor(u8); if(window.__kPerc) u8=window.__kPerc(u8); if(window.__roleFix) u8=window.__roleFix(u8); if(window.__crVib) u8=window.__crVib(u8); if(window.__shVib) u8=window.__shVib(u8); if(window.__legVel) u8=window.__legVel(u8);   /* ★ 2026-11-23 오케 보강(ORCH)이 정리 뒤에 더한 현 트랙도 */ if(window.__swKS) u8=window.__swKS(u8); if(window.__psAR) u8=window.__psAR(u8); if(window.__vzFix) u8=window.__vzFix(u8); if(window.__hpFix && !window.__HP_MERGE) u8=window.__hpFix(u8); if(window.__HP_MERGE && window.__hpMergeKS) u8=window.__hpMergeKS(u8);   /* 전시곡은 형의 실제 판 음으로 앱이 정해 둠(판 맞추기 건너뜀) */ if(window.__tuneFix && !/^carol/.test(String((window.__STAGE_CTX||{}).genre||''))) u8=window.__tuneFix(u8); if(window.__timpFix)   /* ★ 2026-11-02 캐롤 25현 가야금: 부속 딸림 반음계 화음이라 조율 맞추기를 건너뜀(눌러서 냄). 옮긴 음이 현과 반음으로 부딪히던 것 */  u8=window.__timpFix(u8); const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8;
+window.__midiDS=function(u8,dsOpt){ try{ if(window.__sgKS) u8=window.__sgKS(u8); if(window.__strUnify) u8=window.__strUnify(u8); if(window.__kColor) u8=window.__kColor(u8); if(window.__kPerc) u8=window.__kPerc(u8); if(window.__roleFix) u8=window.__roleFix(u8); if(window.__crVib) u8=window.__crVib(u8); if(window.__shVib) u8=window.__shVib(u8); if(window.__legVel) u8=window.__legVel(u8); if(window.__strShape) u8=window.__strShape(u8);   /* ★ 2026-11-23 오케 보강(ORCH)이 정리 뒤에 더한 현 트랙도 */ if(window.__swKS) u8=window.__swKS(u8); if(window.__psAR) u8=window.__psAR(u8); if(window.__vzFix) u8=window.__vzFix(u8); if(window.__hpFix && !window.__HP_MERGE) u8=window.__hpFix(u8); if(window.__HP_MERGE && window.__hpMergeKS) u8=window.__hpMergeKS(u8);   /* 전시곡은 형의 실제 판 음으로 앱이 정해 둠(판 맞추기 건너뜀) */ if(window.__tuneFix && !/^carol/.test(String((window.__STAGE_CTX||{}).genre||''))) u8=window.__tuneFix(u8); if(window.__timpFix)   /* ★ 2026-11-02 캐롤 25현 가야금: 부속 딸림 반음계 화음이라 조율 맞추기를 건너뜀(눌러서 냄). 옮긴 음이 현과 반음으로 부딪히던 것 */  u8=window.__timpFix(u8); const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8;
   const dec=new TextDecoder('utf-8'), enc=new TextEncoder(); const vlq=function(v){ v=Math.max(0,v|0); const o=[v&0x7F]; v>>=7; while(v>0){ o.unshift((v&0x7F)|0x80); v>>=7; } return o; };
   const ppq=(b[12]<<8)|b[13]; const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const out=Array.prototype.slice.call(b,0,p); let changed=false; const rep={};
   const TM=[]; { let q=8+hl; while(q+8<=b.length){ const L=((b[q+4]<<24)|(b[q+5]<<16)|(b[q+6]<<8)|b[q+7])>>>0; const bd=b.subarray(q+8,q+8+L); let i=0,t=0,rs=0;
@@ -67435,6 +67564,49 @@ window.__legVel=function(u8){ try{ if(window.__LEGV_OFF) return u8; const b=u8; 
     if(!ev.some(function(e){ return e.meta===0x2F; })) T.push(0,0xFF,0x2F,0);
     out.push(0x4D,0x54,0x72,0x6B,(T.length>>>24)&255,(T.length>>>16)&255,(T.length>>>8)&255,T.length&255); for(let k=0;k<T.length;k++) out.push(T[k]); }
   if(!changed) return u8; window.__legVelN=(window.__legVelN||0)+changed; return new Uint8Array(out); }catch(e){ window.__legVelErr=String(e&&e.stack||e); return u8; } };
+/* ★ 2026-12-09 형 귀로 고른 현 소리(현악기 이어듣기 v3 v4 v5).
+   Cremona(스트라디바리 바이올린, 아마티 비올라, 스트라디바리 첼로): 이어지는 음(앞 음 끝과 1/4박 안, 둘 다 반 박 넘는 음)은 앞 음을 다음 음과 1/16박 겹쳐 손가락 레가토(세기 72, 104 넘으면 포르타멘토라 막음), 첫 음 세기는 78 까지.
+   셈여림 CC1: 프레이즈 첫 음은 바탕-30 에서, 이어지는 음은 바탕-10 에서 0.15박 동안 바탕으로(음 머리가 덜 셈).
+   Studio Double Basses: 음을 다음 음까지 끌고 1/24박 겹침(음 바뀔 때 꺼졌다 다시 오르던 것 없앰), 세기 84 까지, 프레이즈 첫 음만 CC1 바탕-25 에서 들어옴, 2박 넘는 음은 25% 자리부터 85% 자리까지 CC1 바탕+18 로 크레센도.
+   트랙에 이미 그 자리 CC1 이 있으면 손대지 않음. window.__STRSH_OFF=true 면 끔. */
+window.__strShape=function(u8){ try{ if(window.__STRSH_OFF) return u8; const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const dec=new TextDecoder('utf-8'); const ppq=((b[12]<<8)|b[13])||480;
+  const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const out=Array.prototype.slice.call(b,0,p); let changed=0;
+  const vw=function(v,o){ const t=[v&0x7f]; v>>=7; while(v>0){ t.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<t.length;k++) o.push(t[k]); };
+  while(p+8<=b.length){ const len=((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0; const isT=(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B); const s0=p, e0=p+8+len; p=e0;
+    const keep=function(){ for(let q2=s0;q2<e0;q2++) out.push(b[q2]); };
+    if(!isT){ keep(); continue; }
+    const ev=[]; let q=s0+8, st=0, a=0, o=0; const rv=function(){ let v=0; do{ v=(v<<7)|(b[q]&0x7f); }while(b[q++]&0x80); return v; };
+    while(q<e0){ a+=rv(); const x=b[q]; if(x&0x80){ st=x; q++; }
+      if(st===0xFF){ const ty=b[q++]; const n=rv(); ev.push({a:a,o:o++,meta:ty,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; if(ty===0x2F) break; continue; }
+      if(st===0xF0||st===0xF7){ const n=rv(); ev.push({a:a,o:o++,sx:st,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:a,o:o++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
+    const nmE=ev.find(function(e){ return e.meta===3; }); const nm=nmE?dec.decode(new Uint8Array(nmE.d)):''; const pn=nm.split(' | ')[0].replace(/^\s*\[[^\]]*\]\s*/,'');
+    const crB=window.__CR_BASE?window.__CR_BASE(pn):null; const isCR=crB!=null && !/\[피치카토\]|Pizz/i.test(nm); const isCB=/Studio Double Basses$/.test(pn);
+    if(!isCR && !isCB){ keep(); continue; }
+    const KS=isCR?new Set([crB,crB+2,crB+4,crB+5]):new Set(); const N=[]; const op={}; let ch=-1;
+    ev.forEach(function(e){ if(!e.st) return; const h=e.st&0xF0; if(h!==0x80&&h!==0x90) return; const k=(e.st&15)*128+e.d[0];
+      if(h===0x90&&e.d[1]>0){ (op[k]=op[k]||[]).push({on:e,a:e.a}); } else if(op[k]&&op[k].length){ const n=op[k].shift(); n.off=e; n.end=e.a; N.push(n); } });
+    const S=N.filter(function(n){ return !(KS.has(n.on.d[0]) && n.end-n.a<=24); }).sort(function(x,y){ return x.a-y.a; });
+    if(S.length<2){ keep(); continue; } ch=S[0].on.st&15;
+    let ovN=0; for(let i=1;i<S.length;i++) if(S[i].a<S[i-1].end) ovN++; if(ovN>S.length*0.2){ keep(); continue; }   /* 화음 트랙은 그대로 */
+    const C1=ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }).sort(function(x,y){ return x.a-y.a; });
+    const DEF=isCR?100:92; const baseAt=function(t){ let v=DEF; for(let k=0;k<C1.length&&C1[k].a<=t;k++) v=C1[k].d[1]; return v; };
+    const busy=function(t0,t1){ return C1.some(function(e){ return e.a>t0 && e.a<t1; }); };
+    const OVL=isCR?Math.round(ppq/16):Math.round(ppq/24), R=Math.round(ppq*0.15), add=[];
+    S.forEach(function(n,i){ n.len0=n.end-n.a; const nx=S[i+1]; if(!nx) return; const gap=nx.a-n.end;
+      if(nx.a>n.a && gap>=0 && gap<=Math.round(ppq/4) && (isCB || (n.len0>ppq/2 && nx.end-nx.a>ppq/2))){ n.off.a=nx.a+(nx.on.d[0]===n.on.d[0]?0:OVL); n.end=n.off.a; nx.inPh=true; } });
+    S.forEach(function(n,i){ const v=n.on.d[1]; n.on.d[1]=Math.min(v, isCR?(n.inPh?72:78):84);
+      const base=baseAt(n.a); const from=isCR?(n.inPh?base-10:base-30):(n.inPh?null:base-25);
+      if(from!=null && !busy(n.a-1,n.a+R+1)){ for(let k=0;k<=5;k++) add.push({a:n.a+Math.round(R*k/5),o:k?2:-1.2,st:0xB0|ch,d:[1,Math.max(0,Math.min(127,Math.round(from+(base-from)*k/5)))]}); }
+      if(isCB && n.len0>=2*ppq && !busy(n.a+R,n.a+n.len0)){ const top=Math.min(127,base+18), t0=n.a+Math.round(n.len0*0.25), t1=n.a+Math.round(n.len0*0.85); const stp=Math.round(ppq/8);
+        for(let t=t0;t<=t1;t+=stp) add.push({a:t,o:2,st:0xB0|ch,d:[1,Math.round(base+(top-base)*(t-t0)/Math.max(1,t1-t0))]});
+        const nx=S[i+1]; const back=nx&&nx.inPh?nx.a:(n.a+n.len0+2); add.push({a:back,o:-1.3,st:0xB0|ch,d:[1,base]}); } });
+    add.forEach(function(e){ ev.push(e); });
+    const rk=function(e){ return e.meta!=null?0:(e.st&&(e.st&0xF0)===0xB0)?1:(e.o<0?1.5:2); };
+    const eot=ev.find(function(e){ return e.meta===0x2F; }); let eotA=eot?eot.a:a; const ev2=ev.filter(function(e){ return e.meta!==0x2F; }).sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); });
+    const T=[]; let last=0; ev2.forEach(function(e){ vw(e.a-last,T); last=e.a; if(e.meta!=null){ T.push(0xFF,e.meta); vw(e.d.length,T); e.d.forEach(function(x){ T.push(x); }); } else if(e.sx){ T.push(e.sx); vw(e.d.length,T); e.d.forEach(function(x){ T.push(x); }); } else { T.push(e.st); e.d.forEach(function(x){ T.push(x); }); } });
+    vw(Math.max(0,eotA-last),T); T.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(T.length>>>24)&255,(T.length>>>16)&255,(T.length>>>8)&255,T.length&255); for(let k=0;k<T.length;k++) out.push(T[k]); changed++; }
+  if(!changed) return u8; window.__strShapeN=(window.__strShapeN||0)+changed; return new Uint8Array(out); }catch(e){ window.__strShapeErr=String(e&&e.stack||e); return u8; } };
 
 /* ★ 2026-11-23 Cremona 비브라토 서서히(형 맥: 콘탁 왼쪽 Automation 탭 MIDI Automation 에서 CC 14 를 악기 창 Vibrato 손잡이로 끌어다 놓고 SO 콘탁 02 03 04 다시 저장).
    한 박 넘는 음은 처음 35% 곧게(0), 그 뒤 80% 자리까지 45~70(음이 길수록 깊게)으로 차오름. 앞 음과 이어진(레가토) 긴 음은 앞 깊이의 40% 에서 시작해 20% 자리부터 차오름. 짧은 음은 20.
@@ -67607,7 +67779,7 @@ window.__vzFix=function(u8){ try{ const b=u8; if(!b||b.length<14||b[0]!==0x4D||b
     tr.E.forEach(function(e){ vw(e.t-lt,B); lt=e.t; if(e.m!=null){ B.push(0xFF,e.m); vw(e.d.length,B); e.d.forEach(function(v){ B.push(v); }); } else if(e.x!=null){ B.push(e.x); vw(e.d.length,B); e.d.forEach(function(v){ B.push(v); }); } else e.b.forEach(function(v){ B.push(v); }); });
     B.push(0,0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(B.length>>>24)&255,(B.length>>>16)&255,(B.length>>>8)&255,B.length&255); for(let k=0;k<B.length;k++) out.push(B[k]); });
   return new Uint8Array(out); }catch(e){ window.__vzFixErr=String(e&&e.stack||e); return u8; } };
-window.__midiDS=function(u8,dsOpt){ try{ if(window.__sgKS) u8=window.__sgKS(u8); if(window.__strUnify) u8=window.__strUnify(u8); if(window.__kColor) u8=window.__kColor(u8); if(window.__kPerc) u8=window.__kPerc(u8); if(window.__roleFix) u8=window.__roleFix(u8); if(window.__crVib) u8=window.__crVib(u8); if(window.__shVib) u8=window.__shVib(u8); if(window.__legVel) u8=window.__legVel(u8);   /* ★ 2026-11-23 오케 보강(ORCH)이 정리 뒤에 더한 현 트랙도 */ if(window.__swKS) u8=window.__swKS(u8); if(window.__psAR) u8=window.__psAR(u8); if(window.__vzFix) u8=window.__vzFix(u8); if(window.__hpFix && !window.__HP_MERGE) u8=window.__hpFix(u8); if(window.__HP_MERGE && window.__hpMergeKS) u8=window.__hpMergeKS(u8);   /* 전시곡은 형의 실제 판 음으로 앱이 정해 둠(판 맞추기 건너뜀) */ if(window.__tuneFix && !/^carol/.test(String((window.__STAGE_CTX||{}).genre||''))) u8=window.__tuneFix(u8); if(window.__timpFix)   /* ★ 2026-11-02 캐롤 25현 가야금: 부속 딸림 반음계 화음이라 조율 맞추기를 건너뜀(눌러서 냄). 옮긴 음이 현과 반음으로 부딪히던 것 */  u8=window.__timpFix(u8); const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8;
+window.__midiDS=function(u8,dsOpt){ try{ if(window.__sgKS) u8=window.__sgKS(u8); if(window.__strUnify) u8=window.__strUnify(u8); if(window.__kColor) u8=window.__kColor(u8); if(window.__kPerc) u8=window.__kPerc(u8); if(window.__roleFix) u8=window.__roleFix(u8); if(window.__crVib) u8=window.__crVib(u8); if(window.__shVib) u8=window.__shVib(u8); if(window.__legVel) u8=window.__legVel(u8); if(window.__strShape) u8=window.__strShape(u8);   /* ★ 2026-11-23 오케 보강(ORCH)이 정리 뒤에 더한 현 트랙도 */ if(window.__swKS) u8=window.__swKS(u8); if(window.__psAR) u8=window.__psAR(u8); if(window.__vzFix) u8=window.__vzFix(u8); if(window.__hpFix && !window.__HP_MERGE) u8=window.__hpFix(u8); if(window.__HP_MERGE && window.__hpMergeKS) u8=window.__hpMergeKS(u8);   /* 전시곡은 형의 실제 판 음으로 앱이 정해 둠(판 맞추기 건너뜀) */ if(window.__tuneFix && !/^carol/.test(String((window.__STAGE_CTX||{}).genre||''))) u8=window.__tuneFix(u8); if(window.__timpFix)   /* ★ 2026-11-02 캐롤 25현 가야금: 부속 딸림 반음계 화음이라 조율 맞추기를 건너뜀(눌러서 냄). 옮긴 음이 현과 반음으로 부딪히던 것 */  u8=window.__timpFix(u8); const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8;
   const dec=new TextDecoder('utf-8'), enc=new TextEncoder(); const vlq=function(v){ v=Math.max(0,v|0); const o=[v&0x7F]; v>>=7; while(v>0){ o.unshift((v&0x7F)|0x80); v>>=7; } return o; };
   const ppq=(b[12]<<8)|b[13]; const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const out=Array.prototype.slice.call(b,0,p); let changed=false; const rep={};
   const TM=[]; { let q=8+hl; while(q+8<=b.length){ const L=((b[q+4]<<24)|(b[q+5]<<16)|(b[q+6]<<8)|b[q+7])>>>0; const bd=b.subarray(q+8,q+8+L); let i=0,t=0,rs=0;
@@ -103696,6 +103868,49 @@ window.__legVel=function(u8){ try{ if(window.__LEGV_OFF) return u8; const b=u8; 
     if(!ev.some(function(e){ return e.meta===0x2F; })) T.push(0,0xFF,0x2F,0);
     out.push(0x4D,0x54,0x72,0x6B,(T.length>>>24)&255,(T.length>>>16)&255,(T.length>>>8)&255,T.length&255); for(let k=0;k<T.length;k++) out.push(T[k]); }
   if(!changed) return u8; window.__legVelN=(window.__legVelN||0)+changed; return new Uint8Array(out); }catch(e){ window.__legVelErr=String(e&&e.stack||e); return u8; } };
+/* ★ 2026-12-09 형 귀로 고른 현 소리(현악기 이어듣기 v3 v4 v5).
+   Cremona(스트라디바리 바이올린, 아마티 비올라, 스트라디바리 첼로): 이어지는 음(앞 음 끝과 1/4박 안, 둘 다 반 박 넘는 음)은 앞 음을 다음 음과 1/16박 겹쳐 손가락 레가토(세기 72, 104 넘으면 포르타멘토라 막음), 첫 음 세기는 78 까지.
+   셈여림 CC1: 프레이즈 첫 음은 바탕-30 에서, 이어지는 음은 바탕-10 에서 0.15박 동안 바탕으로(음 머리가 덜 셈).
+   Studio Double Basses: 음을 다음 음까지 끌고 1/24박 겹침(음 바뀔 때 꺼졌다 다시 오르던 것 없앰), 세기 84 까지, 프레이즈 첫 음만 CC1 바탕-25 에서 들어옴, 2박 넘는 음은 25% 자리부터 85% 자리까지 CC1 바탕+18 로 크레센도.
+   트랙에 이미 그 자리 CC1 이 있으면 손대지 않음. window.__STRSH_OFF=true 면 끔. */
+window.__strShape=function(u8){ try{ if(window.__STRSH_OFF) return u8; const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const dec=new TextDecoder('utf-8'); const ppq=((b[12]<<8)|b[13])||480;
+  const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const out=Array.prototype.slice.call(b,0,p); let changed=0;
+  const vw=function(v,o){ const t=[v&0x7f]; v>>=7; while(v>0){ t.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<t.length;k++) o.push(t[k]); };
+  while(p+8<=b.length){ const len=((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0; const isT=(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B); const s0=p, e0=p+8+len; p=e0;
+    const keep=function(){ for(let q2=s0;q2<e0;q2++) out.push(b[q2]); };
+    if(!isT){ keep(); continue; }
+    const ev=[]; let q=s0+8, st=0, a=0, o=0; const rv=function(){ let v=0; do{ v=(v<<7)|(b[q]&0x7f); }while(b[q++]&0x80); return v; };
+    while(q<e0){ a+=rv(); const x=b[q]; if(x&0x80){ st=x; q++; }
+      if(st===0xFF){ const ty=b[q++]; const n=rv(); ev.push({a:a,o:o++,meta:ty,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; if(ty===0x2F) break; continue; }
+      if(st===0xF0||st===0xF7){ const n=rv(); ev.push({a:a,o:o++,sx:st,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:a,o:o++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
+    const nmE=ev.find(function(e){ return e.meta===3; }); const nm=nmE?dec.decode(new Uint8Array(nmE.d)):''; const pn=nm.split(' | ')[0].replace(/^\s*\[[^\]]*\]\s*/,'');
+    const crB=window.__CR_BASE?window.__CR_BASE(pn):null; const isCR=crB!=null && !/\[피치카토\]|Pizz/i.test(nm); const isCB=/Studio Double Basses$/.test(pn);
+    if(!isCR && !isCB){ keep(); continue; }
+    const KS=isCR?new Set([crB,crB+2,crB+4,crB+5]):new Set(); const N=[]; const op={}; let ch=-1;
+    ev.forEach(function(e){ if(!e.st) return; const h=e.st&0xF0; if(h!==0x80&&h!==0x90) return; const k=(e.st&15)*128+e.d[0];
+      if(h===0x90&&e.d[1]>0){ (op[k]=op[k]||[]).push({on:e,a:e.a}); } else if(op[k]&&op[k].length){ const n=op[k].shift(); n.off=e; n.end=e.a; N.push(n); } });
+    const S=N.filter(function(n){ return !(KS.has(n.on.d[0]) && n.end-n.a<=24); }).sort(function(x,y){ return x.a-y.a; });
+    if(S.length<2){ keep(); continue; } ch=S[0].on.st&15;
+    let ovN=0; for(let i=1;i<S.length;i++) if(S[i].a<S[i-1].end) ovN++; if(ovN>S.length*0.2){ keep(); continue; }   /* 화음 트랙은 그대로 */
+    const C1=ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }).sort(function(x,y){ return x.a-y.a; });
+    const DEF=isCR?100:92; const baseAt=function(t){ let v=DEF; for(let k=0;k<C1.length&&C1[k].a<=t;k++) v=C1[k].d[1]; return v; };
+    const busy=function(t0,t1){ return C1.some(function(e){ return e.a>t0 && e.a<t1; }); };
+    const OVL=isCR?Math.round(ppq/16):Math.round(ppq/24), R=Math.round(ppq*0.15), add=[];
+    S.forEach(function(n,i){ n.len0=n.end-n.a; const nx=S[i+1]; if(!nx) return; const gap=nx.a-n.end;
+      if(nx.a>n.a && gap>=0 && gap<=Math.round(ppq/4) && (isCB || (n.len0>ppq/2 && nx.end-nx.a>ppq/2))){ n.off.a=nx.a+(nx.on.d[0]===n.on.d[0]?0:OVL); n.end=n.off.a; nx.inPh=true; } });
+    S.forEach(function(n,i){ const v=n.on.d[1]; n.on.d[1]=Math.min(v, isCR?(n.inPh?72:78):84);
+      const base=baseAt(n.a); const from=isCR?(n.inPh?base-10:base-30):(n.inPh?null:base-25);
+      if(from!=null && !busy(n.a-1,n.a+R+1)){ for(let k=0;k<=5;k++) add.push({a:n.a+Math.round(R*k/5),o:k?2:-1.2,st:0xB0|ch,d:[1,Math.max(0,Math.min(127,Math.round(from+(base-from)*k/5)))]}); }
+      if(isCB && n.len0>=2*ppq && !busy(n.a+R,n.a+n.len0)){ const top=Math.min(127,base+18), t0=n.a+Math.round(n.len0*0.25), t1=n.a+Math.round(n.len0*0.85); const stp=Math.round(ppq/8);
+        for(let t=t0;t<=t1;t+=stp) add.push({a:t,o:2,st:0xB0|ch,d:[1,Math.round(base+(top-base)*(t-t0)/Math.max(1,t1-t0))]});
+        const nx=S[i+1]; const back=nx&&nx.inPh?nx.a:(n.a+n.len0+2); add.push({a:back,o:-1.3,st:0xB0|ch,d:[1,base]}); } });
+    add.forEach(function(e){ ev.push(e); });
+    const rk=function(e){ return e.meta!=null?0:(e.st&&(e.st&0xF0)===0xB0)?1:(e.o<0?1.5:2); };
+    const eot=ev.find(function(e){ return e.meta===0x2F; }); let eotA=eot?eot.a:a; const ev2=ev.filter(function(e){ return e.meta!==0x2F; }).sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); });
+    const T=[]; let last=0; ev2.forEach(function(e){ vw(e.a-last,T); last=e.a; if(e.meta!=null){ T.push(0xFF,e.meta); vw(e.d.length,T); e.d.forEach(function(x){ T.push(x); }); } else if(e.sx){ T.push(e.sx); vw(e.d.length,T); e.d.forEach(function(x){ T.push(x); }); } else { T.push(e.st); e.d.forEach(function(x){ T.push(x); }); } });
+    vw(Math.max(0,eotA-last),T); T.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(T.length>>>24)&255,(T.length>>>16)&255,(T.length>>>8)&255,T.length&255); for(let k=0;k<T.length;k++) out.push(T[k]); changed++; }
+  if(!changed) return u8; window.__strShapeN=(window.__strShapeN||0)+changed; return new Uint8Array(out); }catch(e){ window.__strShapeErr=String(e&&e.stack||e); return u8; } };
 
 /* ★ 2026-11-23 Cremona 비브라토 서서히(형 맥: 콘탁 왼쪽 Automation 탭 MIDI Automation 에서 CC 14 를 악기 창 Vibrato 손잡이로 끌어다 놓고 SO 콘탁 02 03 04 다시 저장).
    한 박 넘는 음은 처음 35% 곧게(0), 그 뒤 80% 자리까지 45~70(음이 길수록 깊게)으로 차오름. 앞 음과 이어진(레가토) 긴 음은 앞 깊이의 40% 에서 시작해 20% 자리부터 차오름. 짧은 음은 20.
@@ -103868,7 +104083,7 @@ window.__vzFix=function(u8){ try{ const b=u8; if(!b||b.length<14||b[0]!==0x4D||b
     tr.E.forEach(function(e){ vw(e.t-lt,B); lt=e.t; if(e.m!=null){ B.push(0xFF,e.m); vw(e.d.length,B); e.d.forEach(function(v){ B.push(v); }); } else if(e.x!=null){ B.push(e.x); vw(e.d.length,B); e.d.forEach(function(v){ B.push(v); }); } else e.b.forEach(function(v){ B.push(v); }); });
     B.push(0,0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(B.length>>>24)&255,(B.length>>>16)&255,(B.length>>>8)&255,B.length&255); for(let k=0;k<B.length;k++) out.push(B[k]); });
   return new Uint8Array(out); }catch(e){ window.__vzFixErr=String(e&&e.stack||e); return u8; } };
-window.__midiDS=function(u8,dsOpt){ try{ if(window.__sgKS) u8=window.__sgKS(u8); if(window.__strUnify) u8=window.__strUnify(u8); if(window.__kColor) u8=window.__kColor(u8); if(window.__kPerc) u8=window.__kPerc(u8); if(window.__roleFix) u8=window.__roleFix(u8); if(window.__crVib) u8=window.__crVib(u8); if(window.__shVib) u8=window.__shVib(u8); if(window.__legVel) u8=window.__legVel(u8);   /* ★ 2026-11-23 오케 보강(ORCH)이 정리 뒤에 더한 현 트랙도 */ if(window.__swKS) u8=window.__swKS(u8); if(window.__psAR) u8=window.__psAR(u8); if(window.__vzFix) u8=window.__vzFix(u8); if(window.__hpFix && !window.__HP_MERGE) u8=window.__hpFix(u8); if(window.__HP_MERGE && window.__hpMergeKS) u8=window.__hpMergeKS(u8);   /* 전시곡은 형의 실제 판 음으로 앱이 정해 둠(판 맞추기 건너뜀) */ if(window.__tuneFix && !/^carol/.test(String((window.__STAGE_CTX||{}).genre||''))) u8=window.__tuneFix(u8); if(window.__timpFix)   /* ★ 2026-11-02 캐롤 25현 가야금: 부속 딸림 반음계 화음이라 조율 맞추기를 건너뜀(눌러서 냄). 옮긴 음이 현과 반음으로 부딪히던 것 */  u8=window.__timpFix(u8); const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8;
+window.__midiDS=function(u8,dsOpt){ try{ if(window.__sgKS) u8=window.__sgKS(u8); if(window.__strUnify) u8=window.__strUnify(u8); if(window.__kColor) u8=window.__kColor(u8); if(window.__kPerc) u8=window.__kPerc(u8); if(window.__roleFix) u8=window.__roleFix(u8); if(window.__crVib) u8=window.__crVib(u8); if(window.__shVib) u8=window.__shVib(u8); if(window.__legVel) u8=window.__legVel(u8); if(window.__strShape) u8=window.__strShape(u8);   /* ★ 2026-11-23 오케 보강(ORCH)이 정리 뒤에 더한 현 트랙도 */ if(window.__swKS) u8=window.__swKS(u8); if(window.__psAR) u8=window.__psAR(u8); if(window.__vzFix) u8=window.__vzFix(u8); if(window.__hpFix && !window.__HP_MERGE) u8=window.__hpFix(u8); if(window.__HP_MERGE && window.__hpMergeKS) u8=window.__hpMergeKS(u8);   /* 전시곡은 형의 실제 판 음으로 앱이 정해 둠(판 맞추기 건너뜀) */ if(window.__tuneFix && !/^carol/.test(String((window.__STAGE_CTX||{}).genre||''))) u8=window.__tuneFix(u8); if(window.__timpFix)   /* ★ 2026-11-02 캐롤 25현 가야금: 부속 딸림 반음계 화음이라 조율 맞추기를 건너뜀(눌러서 냄). 옮긴 음이 현과 반음으로 부딪히던 것 */  u8=window.__timpFix(u8); const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8;
   const dec=new TextDecoder('utf-8'), enc=new TextEncoder(); const vlq=function(v){ v=Math.max(0,v|0); const o=[v&0x7F]; v>>=7; while(v>0){ o.unshift((v&0x7F)|0x80); v>>=7; } return o; };
   const ppq=(b[12]<<8)|b[13]; const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const out=Array.prototype.slice.call(b,0,p); let changed=false; const rep={};
   const TM=[]; { let q=8+hl; while(q+8<=b.length){ const L=((b[q+4]<<24)|(b[q+5]<<16)|(b[q+6]<<8)|b[q+7])>>>0; const bd=b.subarray(q+8,q+8+L); let i=0,t=0,rs=0;
@@ -119441,6 +119656,49 @@ window.__legVel=function(u8){ try{ if(window.__LEGV_OFF) return u8; const b=u8; 
     if(!ev.some(function(e){ return e.meta===0x2F; })) T.push(0,0xFF,0x2F,0);
     out.push(0x4D,0x54,0x72,0x6B,(T.length>>>24)&255,(T.length>>>16)&255,(T.length>>>8)&255,T.length&255); for(let k=0;k<T.length;k++) out.push(T[k]); }
   if(!changed) return u8; window.__legVelN=(window.__legVelN||0)+changed; return new Uint8Array(out); }catch(e){ window.__legVelErr=String(e&&e.stack||e); return u8; } };
+/* ★ 2026-12-09 형 귀로 고른 현 소리(현악기 이어듣기 v3 v4 v5).
+   Cremona(스트라디바리 바이올린, 아마티 비올라, 스트라디바리 첼로): 이어지는 음(앞 음 끝과 1/4박 안, 둘 다 반 박 넘는 음)은 앞 음을 다음 음과 1/16박 겹쳐 손가락 레가토(세기 72, 104 넘으면 포르타멘토라 막음), 첫 음 세기는 78 까지.
+   셈여림 CC1: 프레이즈 첫 음은 바탕-30 에서, 이어지는 음은 바탕-10 에서 0.15박 동안 바탕으로(음 머리가 덜 셈).
+   Studio Double Basses: 음을 다음 음까지 끌고 1/24박 겹침(음 바뀔 때 꺼졌다 다시 오르던 것 없앰), 세기 84 까지, 프레이즈 첫 음만 CC1 바탕-25 에서 들어옴, 2박 넘는 음은 25% 자리부터 85% 자리까지 CC1 바탕+18 로 크레센도.
+   트랙에 이미 그 자리 CC1 이 있으면 손대지 않음. window.__STRSH_OFF=true 면 끔. */
+window.__strShape=function(u8){ try{ if(window.__STRSH_OFF) return u8; const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const dec=new TextDecoder('utf-8'); const ppq=((b[12]<<8)|b[13])||480;
+  const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const out=Array.prototype.slice.call(b,0,p); let changed=0;
+  const vw=function(v,o){ const t=[v&0x7f]; v>>=7; while(v>0){ t.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<t.length;k++) o.push(t[k]); };
+  while(p+8<=b.length){ const len=((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0; const isT=(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B); const s0=p, e0=p+8+len; p=e0;
+    const keep=function(){ for(let q2=s0;q2<e0;q2++) out.push(b[q2]); };
+    if(!isT){ keep(); continue; }
+    const ev=[]; let q=s0+8, st=0, a=0, o=0; const rv=function(){ let v=0; do{ v=(v<<7)|(b[q]&0x7f); }while(b[q++]&0x80); return v; };
+    while(q<e0){ a+=rv(); const x=b[q]; if(x&0x80){ st=x; q++; }
+      if(st===0xFF){ const ty=b[q++]; const n=rv(); ev.push({a:a,o:o++,meta:ty,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; if(ty===0x2F) break; continue; }
+      if(st===0xF0||st===0xF7){ const n=rv(); ev.push({a:a,o:o++,sx:st,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:a,o:o++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
+    const nmE=ev.find(function(e){ return e.meta===3; }); const nm=nmE?dec.decode(new Uint8Array(nmE.d)):''; const pn=nm.split(' | ')[0].replace(/^\s*\[[^\]]*\]\s*/,'');
+    const crB=window.__CR_BASE?window.__CR_BASE(pn):null; const isCR=crB!=null && !/\[피치카토\]|Pizz/i.test(nm); const isCB=/Studio Double Basses$/.test(pn);
+    if(!isCR && !isCB){ keep(); continue; }
+    const KS=isCR?new Set([crB,crB+2,crB+4,crB+5]):new Set(); const N=[]; const op={}; let ch=-1;
+    ev.forEach(function(e){ if(!e.st) return; const h=e.st&0xF0; if(h!==0x80&&h!==0x90) return; const k=(e.st&15)*128+e.d[0];
+      if(h===0x90&&e.d[1]>0){ (op[k]=op[k]||[]).push({on:e,a:e.a}); } else if(op[k]&&op[k].length){ const n=op[k].shift(); n.off=e; n.end=e.a; N.push(n); } });
+    const S=N.filter(function(n){ return !(KS.has(n.on.d[0]) && n.end-n.a<=24); }).sort(function(x,y){ return x.a-y.a; });
+    if(S.length<2){ keep(); continue; } ch=S[0].on.st&15;
+    let ovN=0; for(let i=1;i<S.length;i++) if(S[i].a<S[i-1].end) ovN++; if(ovN>S.length*0.2){ keep(); continue; }   /* 화음 트랙은 그대로 */
+    const C1=ev.filter(function(e){ return e.st && (e.st&0xF0)===0xB0 && e.d[0]===1; }).sort(function(x,y){ return x.a-y.a; });
+    const DEF=isCR?100:92; const baseAt=function(t){ let v=DEF; for(let k=0;k<C1.length&&C1[k].a<=t;k++) v=C1[k].d[1]; return v; };
+    const busy=function(t0,t1){ return C1.some(function(e){ return e.a>t0 && e.a<t1; }); };
+    const OVL=isCR?Math.round(ppq/16):Math.round(ppq/24), R=Math.round(ppq*0.15), add=[];
+    S.forEach(function(n,i){ n.len0=n.end-n.a; const nx=S[i+1]; if(!nx) return; const gap=nx.a-n.end;
+      if(nx.a>n.a && gap>=0 && gap<=Math.round(ppq/4) && (isCB || (n.len0>ppq/2 && nx.end-nx.a>ppq/2))){ n.off.a=nx.a+(nx.on.d[0]===n.on.d[0]?0:OVL); n.end=n.off.a; nx.inPh=true; } });
+    S.forEach(function(n,i){ const v=n.on.d[1]; n.on.d[1]=Math.min(v, isCR?(n.inPh?72:78):84);
+      const base=baseAt(n.a); const from=isCR?(n.inPh?base-10:base-30):(n.inPh?null:base-25);
+      if(from!=null && !busy(n.a-1,n.a+R+1)){ for(let k=0;k<=5;k++) add.push({a:n.a+Math.round(R*k/5),o:k?2:-1.2,st:0xB0|ch,d:[1,Math.max(0,Math.min(127,Math.round(from+(base-from)*k/5)))]}); }
+      if(isCB && n.len0>=2*ppq && !busy(n.a+R,n.a+n.len0)){ const top=Math.min(127,base+18), t0=n.a+Math.round(n.len0*0.25), t1=n.a+Math.round(n.len0*0.85); const stp=Math.round(ppq/8);
+        for(let t=t0;t<=t1;t+=stp) add.push({a:t,o:2,st:0xB0|ch,d:[1,Math.round(base+(top-base)*(t-t0)/Math.max(1,t1-t0))]});
+        const nx=S[i+1]; const back=nx&&nx.inPh?nx.a:(n.a+n.len0+2); add.push({a:back,o:-1.3,st:0xB0|ch,d:[1,base]}); } });
+    add.forEach(function(e){ ev.push(e); });
+    const rk=function(e){ return e.meta!=null?0:(e.st&&(e.st&0xF0)===0xB0)?1:(e.o<0?1.5:2); };
+    const eot=ev.find(function(e){ return e.meta===0x2F; }); let eotA=eot?eot.a:a; const ev2=ev.filter(function(e){ return e.meta!==0x2F; }).sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); });
+    const T=[]; let last=0; ev2.forEach(function(e){ vw(e.a-last,T); last=e.a; if(e.meta!=null){ T.push(0xFF,e.meta); vw(e.d.length,T); e.d.forEach(function(x){ T.push(x); }); } else if(e.sx){ T.push(e.sx); vw(e.d.length,T); e.d.forEach(function(x){ T.push(x); }); } else { T.push(e.st); e.d.forEach(function(x){ T.push(x); }); } });
+    vw(Math.max(0,eotA-last),T); T.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(T.length>>>24)&255,(T.length>>>16)&255,(T.length>>>8)&255,T.length&255); for(let k=0;k<T.length;k++) out.push(T[k]); changed++; }
+  if(!changed) return u8; window.__strShapeN=(window.__strShapeN||0)+changed; return new Uint8Array(out); }catch(e){ window.__strShapeErr=String(e&&e.stack||e); return u8; } };
 
 /* ★ 2026-11-23 Cremona 비브라토 서서히(형 맥: 콘탁 왼쪽 Automation 탭 MIDI Automation 에서 CC 14 를 악기 창 Vibrato 손잡이로 끌어다 놓고 SO 콘탁 02 03 04 다시 저장).
    한 박 넘는 음은 처음 35% 곧게(0), 그 뒤 80% 자리까지 45~70(음이 길수록 깊게)으로 차오름. 앞 음과 이어진(레가토) 긴 음은 앞 깊이의 40% 에서 시작해 20% 자리부터 차오름. 짧은 음은 20.
@@ -119613,7 +119871,7 @@ window.__vzFix=function(u8){ try{ const b=u8; if(!b||b.length<14||b[0]!==0x4D||b
     tr.E.forEach(function(e){ vw(e.t-lt,B); lt=e.t; if(e.m!=null){ B.push(0xFF,e.m); vw(e.d.length,B); e.d.forEach(function(v){ B.push(v); }); } else if(e.x!=null){ B.push(e.x); vw(e.d.length,B); e.d.forEach(function(v){ B.push(v); }); } else e.b.forEach(function(v){ B.push(v); }); });
     B.push(0,0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(B.length>>>24)&255,(B.length>>>16)&255,(B.length>>>8)&255,B.length&255); for(let k=0;k<B.length;k++) out.push(B[k]); });
   return new Uint8Array(out); }catch(e){ window.__vzFixErr=String(e&&e.stack||e); return u8; } };
-window.__midiDS=function(u8,dsOpt){ try{ if(window.__sgKS) u8=window.__sgKS(u8); if(window.__strUnify) u8=window.__strUnify(u8); if(window.__kColor) u8=window.__kColor(u8); if(window.__kPerc) u8=window.__kPerc(u8); if(window.__roleFix) u8=window.__roleFix(u8); if(window.__crVib) u8=window.__crVib(u8); if(window.__shVib) u8=window.__shVib(u8); if(window.__legVel) u8=window.__legVel(u8);   /* ★ 2026-11-23 오케 보강(ORCH)이 정리 뒤에 더한 현 트랙도 */ if(window.__swKS) u8=window.__swKS(u8); if(window.__psAR) u8=window.__psAR(u8); if(window.__vzFix) u8=window.__vzFix(u8); if(window.__hpFix && !window.__HP_MERGE) u8=window.__hpFix(u8); if(window.__HP_MERGE && window.__hpMergeKS) u8=window.__hpMergeKS(u8);   /* 전시곡은 형의 실제 판 음으로 앱이 정해 둠(판 맞추기 건너뜀) */ if(window.__tuneFix && !/^carol/.test(String((window.__STAGE_CTX||{}).genre||''))) u8=window.__tuneFix(u8); if(window.__timpFix)   /* ★ 2026-11-02 캐롤 25현 가야금: 부속 딸림 반음계 화음이라 조율 맞추기를 건너뜀(눌러서 냄). 옮긴 음이 현과 반음으로 부딪히던 것 */  u8=window.__timpFix(u8); const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8;
+window.__midiDS=function(u8,dsOpt){ try{ if(window.__sgKS) u8=window.__sgKS(u8); if(window.__strUnify) u8=window.__strUnify(u8); if(window.__kColor) u8=window.__kColor(u8); if(window.__kPerc) u8=window.__kPerc(u8); if(window.__roleFix) u8=window.__roleFix(u8); if(window.__crVib) u8=window.__crVib(u8); if(window.__shVib) u8=window.__shVib(u8); if(window.__legVel) u8=window.__legVel(u8); if(window.__strShape) u8=window.__strShape(u8);   /* ★ 2026-11-23 오케 보강(ORCH)이 정리 뒤에 더한 현 트랙도 */ if(window.__swKS) u8=window.__swKS(u8); if(window.__psAR) u8=window.__psAR(u8); if(window.__vzFix) u8=window.__vzFix(u8); if(window.__hpFix && !window.__HP_MERGE) u8=window.__hpFix(u8); if(window.__HP_MERGE && window.__hpMergeKS) u8=window.__hpMergeKS(u8);   /* 전시곡은 형의 실제 판 음으로 앱이 정해 둠(판 맞추기 건너뜀) */ if(window.__tuneFix && !/^carol/.test(String((window.__STAGE_CTX||{}).genre||''))) u8=window.__tuneFix(u8); if(window.__timpFix)   /* ★ 2026-11-02 캐롤 25현 가야금: 부속 딸림 반음계 화음이라 조율 맞추기를 건너뜀(눌러서 냄). 옮긴 음이 현과 반음으로 부딪히던 것 */  u8=window.__timpFix(u8); const b=u8; if(!b||b.length<14||b[0]!==0x4D) return u8;
   const dec=new TextDecoder('utf-8'), enc=new TextEncoder(); const vlq=function(v){ v=Math.max(0,v|0); const o=[v&0x7F]; v>>=7; while(v>0){ o.unshift((v&0x7F)|0x80); v>>=7; } return o; };
   const ppq=(b[12]<<8)|b[13]; const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const out=Array.prototype.slice.call(b,0,p); let changed=false; const rep={};
   const TM=[]; { let q=8+hl; while(q+8<=b.length){ const L=((b[q+4]<<24)|(b[q+5]<<16)|(b[q+6]<<8)|b[q+7])>>>0; const bd=b.subarray(q+8,q+8+L); let i=0,t=0,rs=0;
