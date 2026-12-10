@@ -7354,8 +7354,12 @@ function eqFor(t, sp, opt){
   if(role==='mel' && !LOWF[fam] && fam!=='vocal'){ if(/^(piano|piano2|keys)$/.test(fam) && !beatX){ tg=80; lcWhy='full'; } else tg=Math.max(tg,120); }   /* ★ 2026-12-04 피아노 풍성함 80~200Hz 살림, 보컬 두께 120~250Hz 살림(보컬은 100) */
   if(fam==='vocal') lcWhy='vox';
   if(fam==='hat' && !beatX){ tg=Math.min(tg,200); lcWhy='hat'; }   /* ★ 2026-12-04 하이햇 금속 울림 200~500Hz 살림. 비트(808 이 빽빽함)는 300 그대로 */
-  if(airy && role!=='bass' && !LOWF[fam] && !drum) tg=Math.max(tg,80);
-  if(drum && /Low Tom|Toms|Frame Drum|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|Bodhran|\bBuk\b|Janggu|장구|북/i.test(t.name)) tg=Math.min(tg,40);   /* ★ 2026-10-18 감사: 낮은 북이 들어간 타악 트랙에 100 Hz 는 몸통을 깎음 */
+  const LOWHIT=/Impact|Boom|Thunder|Sub ?Drop|Heartbeat|심장|Kick|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|\bBuk\b|대북|Daebuk|북/i.test(t.name)||/^(kick|sub|timp|bigdrum)$/.test(fam);
+  if(airy && role!=='bass' && !LOWF[fam] && !drum && !LOWHIT) tg=Math.max(tg,80);
+  if(drum && /Low Tom|Toms|Frame Drum|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|Bodhran|\bBuk\b|Janggu|장구|북/i.test(t.name)) tg=Math.min(tg,40);
+  if(LOWHIT){ tg=Math.min(tg,25); lcWhy='lowhit'; }
+  if(role==='bass' || /^(bass|cb|tuba)$/.test(fam) || (/\b(Bass|Contrabass|Tuba)\b|Low Strings|Celli and Basses/i.test(t.name) && !/Bass Drum|Bass Clarinet/i.test(t.name))){ if(tg>30){ tg=30; lcWhy=lcWhy||'lowhit'; } }   /* 베이스 자리인데 다른 갈래 패치(뮤트 베이스 60, 국악기 150)로 잡혀 40~80 Hz 로 깎이던 것 */
+  if(fam==='drums' && t.lo<=36){ tg=Math.min(tg,30); lcWhy=lcWhy||'lowhit'; }   /* 킥이 든 드럼 킷 트랙(킥 따로 뽑지 않은 곡)은 40 Hz 대신 30 Hz */   /* ★ 2026-12-10 형 "저역 쿵쿵 효과 잘 안 들림, 전체 싹다": 잰 것(설명서 551 저역 트랙) 임팩트 Low Cut 100 Hz 9곡 50 Hz 3곡, 북 장구 큰북 40~60 Hz, 앰비언트 무대 임팩트는 80 Hz 위로 올라감. 쿵 하는 몸통(30~80 Hz)을 깎음 → 킥 서브 팀파니 큰북 북 임팩트 심장 고동은 25 Hz (가장 낮은 음 규칙은 그대로라 음 아래로는 안 감) */   /* ★ 2026-10-18 감사: 낮은 북이 들어간 타악 트랙에 100 Hz 는 몸통을 깎음 */
   let lc=tg; if(!drum && t.lo<128) lc=Math.min(tg, niceFloor(hz(t.lo)*0.8));
   const E=[{b:1, hz:lc, slope:12, why:lcWhy||undefined}];
   const inf=t.info||{};
@@ -8686,7 +8690,7 @@ window.__guideHTML=function(opt){
     const fxl=(t.fx||[]).map(function(f){ return t.pb?R(f.name+' 켬')+' '+Gr('(값 아래)'):Gr(f.name+' 켜기 (아래)'); });
     const panC=(function(){ const P=t.cc10||[]; if(!P.length) return 'Pan '+B('0')+' '+Gr('(가운데)'); const S={}; P.forEach(function(v){ S[v]=1; }); if(Object.keys(S).length>2){ const sg=function(x){ x-=64; return x>0?'+'+x:String(x); }; const mn=Math.min.apply(null,P), mx=Math.max.apply(null,P); return 'Pan '+B('움직임')+' '+Gr('(MIDI 에 그린 흐름, 처음 '+sg(P[0])+', '+sg(mn)+' 에서 '+sg(mx)+' 사이를 오감. 트랙 Pan 노브는 손대지 않음)'); } const v=P[0]-64; return 'Pan '+B(v>0?'+'+v:String(v))+' '+Gr(v===0?'(가운데)':(v<0?'(왼쪽)':'(오른쪽)'))+((WF && v!==0)?WB('<br>'+Gr('(바운스에 담김. 오디오 트랙 노브는 0)')):''); })();   /* ★ 2026-10-29 형: 팬이 설명서에 보이게(값은 MIDI 맨 앞 CC10, 로직 Pan 노브 숫자) */
     const volC=(t.cc7n>2)?'<br>'+Gr('볼륨 흐름은 MIDI CC7 '+(WF?WB('(바운스에 담김)')+WM('(재생할 때 페이더가 움직임)'):'(바운스에 담김)')):'';
-    mrows+=head+'<td>'+(t.v7?('페이더 '+B(t.gain||'0 dB')+'<br>'+Gr((WF?WM('(MIDI CC7, 저절로)')+WB('(MIDI CC7, 바운스에 담김. 오디오 트랙 페이더는 0 dB)'):'(MIDI CC7, 저절로)')+' Gain 0 dB 에서 귀로')):(t.gain?B(t.gain):Gr('0 dB 그대로')))+volC+'</td><td>'+(t.pb?(Gr('패치 그대로')+(t.pb.lcEx?'<br>'+bd(1)+' '+R('Low Cut '+t.pb.lcEx+' Hz')+' '+Gr('(패치 '+((t.pb.eq.find(function(e){ return e.b===1; })||{}).hz)+' Hz 에서 낮춤, '+({full:'피아노 풍성함 80~200 Hz 살림', vox:'보컬 두께 120~250 Hz 살림', hat:'하이햇 금속 울림 200~500 Hz 살림'}[t.pb.lcWhy]||'가장 낮은 음')+')'):'')+t.pb.notch.map(function(e){ return '<br>'+R(eqTxt(e))+(e.why==='notch'?' '+Gr('(이 곡 울림 잡기)'):''); }).join('')):t.eq.map(eqTxt).join('<br>'))+(fxl.length?'<br>'+fxl.join('<br>'):'')+'</td>'+(usesComp?'<td>'+(t.pb?(t.comp?((t.pb.row.compOn && !t.pb.compOwn)?Gr('패치 그대로 (켜짐)'):R('켬')+' '+(t.pb.compOwn?'<br>'+compTxt(t.comp):Gr('(패치 값)')))+(t.info.side?'<br>':''):(t.pb.row.compOn?R('끄기'):(t.info.side?'':Gr('끔 그대로')))):(t.comp?compTxt(t.comp)+(t.info.side?'<br>':''):(t.info.side?'':Gr('끔'))))+(t.info.side?R('사이드체인')+' 킥 '+B(t.info.side+' dB')+' '+Gr('(아래)'):'')+'</td>':'')+'<td>'+panC+'<br>Spread '+(t.pb?Gr('패치 그대로'):B(t.spread.toFixed(2)))+'</td><td>'
+    mrows+=head+'<td>'+(t.v7?('페이더 '+B(t.gain||'0 dB')+'<br>'+Gr((WF?WM('(MIDI CC7, 저절로)')+WB('(MIDI CC7, 바운스에 담김. 오디오 트랙 페이더는 0 dB)'):'(MIDI CC7, 저절로)')+' Gain 0 dB 에서 귀로')):(t.gain?B(t.gain):Gr('0 dB 그대로')))+volC+'</td><td>'+(t.pb?(Gr('패치 그대로')+(t.pb.lcEx?'<br>'+bd(1)+' '+R('Low Cut '+t.pb.lcEx+' Hz')+' '+Gr('(패치 '+((t.pb.eq.find(function(e){ return e.b===1; })||{}).hz)+' Hz 에서 낮춤, '+({full:'피아노 풍성함 80~200 Hz 살림', vox:'보컬 두께 120~250 Hz 살림', hat:'하이햇 금속 울림 200~500 Hz 살림', lowhit:'쿵 하는 몸통 30~80 Hz 살림'}[t.pb.lcWhy]||'가장 낮은 음')+')'):'')+t.pb.notch.map(function(e){ return '<br>'+R(eqTxt(e))+(e.why==='notch'?' '+Gr('(이 곡 울림 잡기)'):''); }).join('')):t.eq.map(eqTxt).join('<br>'))+(fxl.length?'<br>'+fxl.join('<br>'):'')+'</td>'+(usesComp?'<td>'+(t.pb?(t.comp?((t.pb.row.compOn && !t.pb.compOwn)?Gr('패치 그대로 (켜짐)'):R('켬')+' '+(t.pb.compOwn?'<br>'+compTxt(t.comp):Gr('(패치 값)')))+(t.info.side?'<br>':''):(t.pb.row.compOn?R('끄기'):(t.info.side?'':Gr('끔 그대로')))):(t.comp?compTxt(t.comp)+(t.info.side?'<br>':''):(t.info.side?'':Gr('끔'))))+(t.info.side?R('사이드체인')+' 킥 '+B(t.info.side+' dB')+' '+Gr('(아래)'):'')+'</td>':'')+'<td>'+panC+'<br>Spread '+(t.pb?Gr('패치 그대로'):B(t.spread.toFixed(2)))+'</td><td>'
       +(t.space==null?R('Space 끄기'):'Space '+B(t.space+' dB'))+(usesAir?'<br>'+(t.air!=null?'Air '+B(t.air+' dB'):Gr('Air 끔')):'')+(t.space!=null&&t.dist!=null?'<br>'+R('거리 '+t.dist+' dB'):'')+(t.space!=null&&t.msend!=null?'<br>'+R('선율 '+t.msend+' dB'):'')+((opt.__dly && opt.__dly.t===t)?'<br>'+R('딜레이 Bus 5 '+opt.__dly.db+' dB'):'')+'</td></tr>'; });
   /* ★ 2026-11-09 extra 줄: first 는 표 맨 위(MIDI 에 없는 오디오 트랙 같은 것), cells{gain,eq,comp,dm,send} 면 칸마다, pat 는 패치 칸 */
   const exRow=function(e){ return '<tr><td class="c"><input type="checkbox"></td><td>'+esc(e.n||'+')+'</td><td class="t">'+esc(e.ko||'')+(e.tail?'<br>'+Gr(esc(e.tail)):'')+'</td><td>'+(e.rec||'')+(e.alt?'<br>'+Gr('다른 후보: '+esc(e.alt)):'')+(e.set?'<div class="g" style="margin-top:4px">'+e.set+'</div>':'')+'</td>'+(hasP?'<td class="pt">'+(e.pat||'')+'</td>':'')
@@ -9543,7 +9547,7 @@ window.__breathTempo=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.l
     E2.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
     vlqW(Math.max(0,t.eot-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
   return new Uint8Array(out); }catch(e){ window.__breathErr=String(e&&e.stack||e); return u8; } };
-(function(){ const _ca=window.__ccAlign; if(_ca && !_ca.__br){ const f=function(u8,opt){ let r=_ca(u8,opt); if(window.__susFix) r=window.__susFix(r); if(window.__bandLayer) r=window.__bandLayer(r); if(window.__melFix) r=window.__melFix(r); if(window.__arrange) r=window.__arrange(r); if(window.__buildUp) r=window.__buildUp(r); r=window.__breathTempo?window.__breathTempo(r):r; if(window.__soloShape) r=window.__soloShape(r); if(window.__attackLead) r=window.__attackLead(r); r=window.__oeModFill?window.__oeModFill(r):r; return window.__crLegVel?window.__crLegVel(r):r; }; f.__br=true; f.__er=true; f.__gi=true; f.__at=true; f.__dv=true; f.__sc=true; window.__ccAlign=f; } })();
+(function(){ const _ca=window.__ccAlign; if(_ca && !_ca.__br){ const f=function(u8,opt){ let r=_ca(u8,opt); if(window.__susFix) r=window.__susFix(r); if(window.__bandLayer) r=window.__bandLayer(r); if(window.__melFix) r=window.__melFix(r); if(window.__arrange) r=window.__arrange(r); if(window.__buildUp) r=window.__buildUp(r); r=window.__breathTempo?window.__breathTempo(r):r; if(window.__soloShape) r=window.__soloShape(r); if(window.__swingUnify) r=window.__swingUnify(r); if(window.__attackLead) r=window.__attackLead(r); r=window.__oeModFill?window.__oeModFill(r):r; r=window.__crLegVel?window.__crLegVel(r):r; return window.__lowDuck?window.__lowDuck(r):r; }; f.__br=true; f.__er=true; f.__gi=true; f.__at=true; f.__dv=true; f.__sc=true; window.__ccAlign=f; } })();
 
 /* ★ 2026-11-27 11:43 형 "모든 곡을 그래라는 건 아니야. 다채롭게. 그리고 이런 거 다른 앱과 장르 반영해": 후렴 앞 고조(Play 밴드 멜로디 앱).
    구간 표지(Chorus, Highlight, Hook, 후렴, 훅, 절정)로 들어가는 자리 앞 한두 마디(빠르기 110 넘으면 한 마디)에서 반주 트랙만 리듬꼴을 바꿈. 음은 그 트랙이 그때 울리던 음 그대로(화음이 바뀌지 않음), 선율 트랙과 타악은 건드리지 않음.
@@ -9842,6 +9846,112 @@ window.__soloShape=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(!windo
    바이올린 75~90, 소프트 10~105, 버서타일 30~70, 호른 140~255, OE 현 255~465.
    __attackLead(독주곡 solo 장르, 악보 MIDI 는 빼고, 맨 끝): 그 트랙의 음과 CC 와 벤드를 통째로 아래 ms 만큼 앞으로(트랙 딜레이와 같음, 이음 관계 그대로). 0 앞으로는 안 감. */
 /* 22:39 형 "이건 너무 빨라" → 잰 몸통 자리(-10dB)의 반쯤으로 */
+/* ★ 2026-12-10 형 "고치자"(박자 전수 claude/박자_템포_전수_1210.md): 드럼 뒷 8분과 가락 악기 뒷 8분이 장르마다 다른 표(SWING, SWING_G, 곡 스윙, 리듬 sw)에서 와서 33~130ms 어긋남.
+   __swingUnify(맨 끝, 앞당김 __attackLead 앞): x/4 곡이고 드럼(채널 10)이 있으면, 박 안 0.47~0.73 자리(뒷 8분, 스윙 자리)의 음 머리를 모아
+   드럼 가운데값을 그 곡 자리로 정함(가락 악기 반 넘게 곧은 0.50 이면 곡 전체를 곧게, 스윙 장르는 가락 악기 자리로). 트랙마다 그 자리 음 가운데값을 그 곡 자리로 옮김(트랙 안 흩어 치기와 사람 손맛 간격은 그대로, 노트 오프도 같이). 8틱(480 기준) 안 차이는 그대로 */
+window.__swingUnify=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.score||CX.app==='medi'||CX.amb5||CX.wamb||CX.loop||window.__SWU_OFF) return u8;
+  const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const ppq=((b[12]<<8)|b[13])||480;
+  const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const CH=[];
+  while(p+8<=b.length){ const len=((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0; CH.push({trk:(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B), s:p, e:p+8+len}); p+=8+len; }
+  const parse=function(c){ const ev=[]; let q=c.s+8, st=0, abs=0, ord=0, eot=0; const vl=function(){ let v=0; do{ v=(v<<7)|(b[q]&0x7f); }while(b[q++]&0x80); return v; };
+    while(q<c.e){ abs+=vl(); const x=b[q]; if(x&0x80){ st=x; q++; }
+      if(st===0xFF){ const ty=b[q++]; const n=vl(); if(ty===0x2F){ eot=abs; q+=n; break; } ev.push({a:abs,o:ord++,meta:ty,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      if(st===0xF0||st===0xF7){ const n=vl(); ev.push({a:abs,o:ord++,sx:st,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:abs,o:ord++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
+    return {ev:ev, eot:Math.max(eot,abs)}; };
+  const T=CH.map(function(c){ if(!c.trk) return {raw:c}; const P=parse(c); return {ev:P.ev, eot:P.eot}; });
+  const tr=T.filter(function(t){ return t.ev; });
+  let comp=false; tr.forEach(function(t){ t.ev.forEach(function(e){ if(e.meta===0x58 && e.d.length>=2 && e.d[1]!==2) comp=true; }); }); if(comp) return u8;
+  const lo=Math.round(ppq*0.47), hi=Math.round(ppq*0.73), E8=Math.round(ppq/2);
+  const isOn=function(e){ return e.st!=null && (e.st&0xF0)===0x90 && e.d[1]>0; };
+  const inW=function(a){ const r=a%ppq; return r>=lo && r<=hi; };
+  const med=function(A){ const s=A.slice().sort(function(x,y){ return x-y; }); return s.length?s[Math.floor(s.length/2)]:null; };
+  const dr=[], pi=[]; tr.forEach(function(t){ t.ev.forEach(function(e){ if(!isOn(e) || !inW(e.a)) return; if((e.st&0x0F)===9) dr.push(e.a%ppq); else if(e.d[0]>=24) pi.push(e.a%ppq); }); });
+  if(dr.length<8) return u8;
+  let tgt=med(dr); const straightP=pi.filter(function(r){ return Math.abs(r-E8)<=6; }).length; if(pi.length>=8 && straightP>=pi.length*0.5) tgt=E8; { const g=String(CX.genre||CX.style||''); if(/^(jazz|ambjazz|bigband|blues|gypsy|swing)$/.test(g) && pi.length>=8){ const pm=med(pi); if(pm>=ppq*0.55) tgt=pm; } }   /* 스윙이 어법인 장르는 가락 악기 스윙 자리로 드럼을 맞춤(빅밴드 드럼이 곧게 나와 곡 전체가 곧아지던 것) */
+  const done=[];
+  tr.forEach(function(t,ti){ const W=t.ev.filter(function(e){ return isOn(e) && inW(e.a); }); if(W.length<3) return;
+    const isDr=W.every(function(e){ return (e.st&0x0F)===9; });
+    /* 자리 묶음: 한 트랙 안에도 곧은 0.50 과 스윙 0.56 이 섞여 있어(헝가리안 베이스) 15틱 넘게 벌어진 자리마다 따로 묶고, 묶음마다 가운데값을 곡 자리로(묶음 안 흩어 치기는 그대로) */
+    const ps=W.map(function(e){ return e.a%ppq; }).sort(function(x,y){ return x-y; }); const GAP=Math.round(ppq*15/480); const CL=[]; ps.forEach(function(v){ const c=CL[CL.length-1]; if(c && v-c[c.length-1]<=GAP) c.push(v); else CL.push([v]); });
+    const tri=t.ev.filter(function(e){ if(!isOn(e)) return false; const r=e.a%ppq; return r>=ppq*0.31 && r<=ppq*0.355; }).length;   /* 셋잇단(1/3 자리)과 같이 오는 2/3 자리는 셋잇단이라 옮기지 않음 */
+    const shOf=function(pos){ const c=CL.find(function(c){ return pos>=c[0] && pos<=c[c.length-1]; }); if(!c || c.length<3) return 0; { const cm=c[Math.floor(c.length/2)]; if(cm>=ppq*0.64 && cm<=ppq*0.69 && tri>=c.length*0.5) return 0; } const sh=tgt-c[Math.floor(c.length/2)]; return Math.abs(sh)<=8?0:sh; };
+    if(!ps.some(function(v){ return shOf(v)!==0; })) return; let nsh=0;
+    const open={}; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(e.st==null) return; const h=e.st&0xF0; const k=(e.st&0x0F)+':'+e.d[0];
+      if(h===0x90 && e.d[1]>0){ const sh=inW(e.a)?shOf(e.a%ppq):0; if(sh){ e.a=Math.max(0,e.a+sh); nsh++; } (open[k]=open[k]||[]).push(sh); return; }
+      if(h===0x80 || (h===0x90 && e.d[1]===0)){ const L=open[k]; const s2=(L&&L.length)?L.shift():0; if(s2) e.a=Math.max(0,e.a+s2); } });
+    done.push((isDr?'dr ':'')+ti+' '+nsh); });
+  /* 곡 자리가 스윙이면 16분 뒷박(0.25 0.75)에 곧게 앉은 묶음도 드럼(16분 뒷박은 8분 뒷박 미는 만큼의 반)과 같이 반만 밂. 0.75 가 곧게 남으면 0.6 뒤 0.75 가 붙어 절뚝거림 */
+  if(tgt>E8+8){ const d16=Math.round((tgt-E8)/2), q1=Math.round(ppq/4), q3=Math.round(ppq*3/4); tr.forEach(function(t,ti){ const W=t.ev.filter(function(e){ if(!isOn(e)) return false; const r=e.a%ppq; return Math.abs(r-q1)<=6 || Math.abs(r-q3)<=6; }); if(W.length<3) return;
+    const tri=t.ev.filter(function(e){ if(!isOn(e)) return false; const r=e.a%ppq; return r>=ppq*0.31 && r<=ppq*0.355; }).length; if(tri>=W.length*0.5) return;
+    const open={}; let k16=0; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(e.st==null) return; const h=e.st&0xF0; const k=(e.st&0x0F)+':'+e.d[0];
+      if(h===0x90 && e.d[1]>0){ const r=e.a%ppq; const sh=(Math.abs(r-q1)<=6 || Math.abs(r-q3)<=6)?d16:0; if(sh){ e.a+=sh; k16++; } (open[k]=open[k]||[]).push(sh); return; }
+      if(h===0x80 || (h===0x90 && e.d[1]===0)){ const L=open[k]; const s2=(L&&L.length)?L.shift():0; if(s2) e.a=e.a+s2; } });
+    if(k16) done.push(ti+' 16th '+k16); }); }
+  window.__swingUnifyLast={tgt:tgt, dr:med(dr), n:done};
+  if(!done.length) return u8;
+  const out=Array.prototype.slice.call(b,0,8+hl); const vlqW=function(v,o){ const tt=[v&0x7f]; v>>=7; while(v>0){ tt.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<tt.length;k++) o.push(tt[k]); };
+  T.forEach(function(t){ if(t.raw){ for(let q=t.raw.s;q<t.raw.e;q++) out.push(b[q]); return; }
+    const rk=function(e){ if(e.meta!=null) return 0; if(e.st&&(e.st&0xF0)===0xB0) return 1; if(e.st&&((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0))) return 1.5; return 2; };
+    const E2=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0;
+    E2.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
+    vlqW(Math.max(0,t.eot-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
+  return new Uint8Array(out); }catch(e){ window.__swingUnifyErr=String(e&&e.stack||e); return u8; } };
+/* ★ 2026-12-10 형 "괴물에서 밑에 저역대가 잘 안 들리는데 쿵쿵 이런거나 효과들이", "저역 문제는 전체 다 고쳐야, 아예 싹다".
+   잰 것(괴물 A B 전체 mp3, 맞대어 친 순간 대역 크기 오름): 심장 팀파니 0.0 dB(안 들림), 북 60~120 Hz +1.9 dB, 임팩트 30~60 Hz -1.4 dB. 리미터 눌림 0.014% 라 리미터 탓 아님.
+   북 팀파니 임팩트가 칠 때 펄스 베이스 저음 현 서브 드론 같은 길게 깔린 낮은 소리가 그 자리(40~150 Hz)를 덮음.
+   __lowDuck(맨 끝, 악보 MIDI 와 명상 앰비언트 루프 빼고 모든 앱):
+   1) 큰 저역 타격 트랙(Impact Boom Thunder Heartbeat Taiko Gran Cassa Bass Drum Surdo Buk 대북, 팀파니 hits)의 치는 음 세기 15% 올림(127 까지). 롤(0.2초 안 넷 넘게 이어짐)은 첫 타만 셈.
+   2) 같은 때 울리고 있는 낮은 트랙(드럼 아님, 음 가운데가 G3 아래이고 한 박 넘게 길거나, E3 아래)의 CC11 을 그 타격 자리에서 -3 dB, 0.11초 -1.4 dB, 0.24초 제자리(사이드체인과 같은 결).
+   window.__LOWDUCK_OFF 로 끔 */
+window.__lowDuck=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.score||CX.app==='medi'||CX.amb5||CX.wamb||CX.loop||window.__LOWDUCK_OFF) return u8;
+  const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const ppq=((b[12]<<8)|b[13])||480; const dec=new TextDecoder('utf-8');
+  const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const CH=[];
+  while(p+8<=b.length){ const len=((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0; CH.push({trk:(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B), s:p, e:p+8+len}); p+=8+len; }
+  const parse=function(c){ const ev=[]; let q=c.s+8, st=0, abs=0, ord=0, eot=0; const vl=function(){ let v=0; do{ v=(v<<7)|(b[q]&0x7f); }while(b[q++]&0x80); return v; };
+    while(q<c.e){ abs+=vl(); const x=b[q]; if(x&0x80){ st=x; q++; }
+      if(st===0xFF){ const ty=b[q++]; const n=vl(); if(ty===0x2F){ eot=abs; q+=n; break; } ev.push({a:abs,o:ord++,meta:ty,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      if(st===0xF0||st===0xF7){ const n=vl(); ev.push({a:abs,o:ord++,sx:st,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:abs,o:ord++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
+    return {ev:ev, eot:Math.max(eot,abs)}; };
+  const T=CH.map(function(c){ if(!c.trk) return {raw:c}; const P=parse(c); const nE=P.ev.find(function(e){ return e.meta===3; }); return {ev:P.ev, eot:P.eot, nm:nE?dec.decode(new Uint8Array(nE.d)):''}; });
+  const tr=T.filter(function(t){ return t.ev; });
+  const TM=[]; tr.forEach(function(t){ t.ev.forEach(function(e){ if(e.meta===0x51 && e.d.length===3) TM.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2]}); }); }); TM.sort(function(x,y){ return x.a-y.a; }); if(!TM.length||TM[0].a>0) TM.unshift({a:0,us:500000});
+  const SG=[]; { let s=0, a=0, us=TM[0].us; TM.forEach(function(m){ s+=(m.a-a)*us/ppq/1e6; a=m.a; us=m.us; SG.push({a:a,s:s,us:us}); }); }
+  const sec=function(tk){ let g=SG[0]; for(let k=0;k<SG.length && SG[k].a<=tk;k++) g=SG[k]; return g.s+(tk-g.a)*g.us/ppq/1e6; };
+  const tick=function(sc){ let g=SG[0]; for(let k=0;k<SG.length && SG[k].s<=sc;k++) g=SG[k]; return Math.round(g.a+(sc-g.s)*1e6*ppq/g.us); };
+  const HIT=/Impact|Boom|Thunder|Heartbeat|Taiko|Gran Cassa|Bass Drum|Surdo|\bBuk\b|대북|Daebuk|Timpani hits/i, NOHIT=/Tremolo|Riser|Downlifter|먹먹|Muffle/i;
+  const isOn=function(e){ return e.st!=null && (e.st&0xF0)===0x90 && e.d[1]>0; };
+  const notesOf=function(t){ const N=[], open={}; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(e.st==null) return; const h=e.st&0xF0, k=(e.st&15)+':'+e.d[0];
+      if(h===0x90&&e.d[1]>0){ (open[k]=open[k]||[]).push(e); } else if(h===0x80||(h===0x90&&e.d[1]===0)){ const L=open[k]; if(L&&L.length){ const on=L.shift(); N.push({on:on, a:on.a, z:e.a, m:on.d[0], ch:on.st&15}); } } }); return N; };
+  const hits=[]; const hitT=[];
+  tr.forEach(function(t){ if(!HIT.test(t.nm) || NOHIT.test(t.nm)) return; const N=notesOf(t).filter(function(n){ return n.ch!==9 || /Taiko|Gran Cassa|Bass Drum|Surdo|Buk|대북/i.test(t.nm); }).sort(function(x,y){ return x.a-y.a; }); if(!N.length) return;
+    let lastS=-9, run=0; N.forEach(function(n){ const s=sec(n.a); if(s-lastS<0.2) run++; else run=0; lastS=s; if(run>=1) return;   /* 롤과 붙은 타는 첫 타만 */
+      n.on.d[1]=/Heartbeat|심장/i.test(t.nm)?Math.min(110, n.on.d[1]+30):Math.min(127, Math.max(n.on.d[1], Math.round(n.on.d[1]*1.15))); if(n.on.d[1]>=64) hits.push(s); });   /* 심장 고동은 세기 46~75 로 들리지 않았음(잰 것 0.0 dB): +30, 110 까지 */
+    hitT.push(t); });
+  if(!hits.length) return u8;
+  hits.sort(function(x,y){ return x-y; }); const H=hits.filter(function(s,i){ return i===0 || s-hits[i-1]>=0.18; });
+  const med=function(A){ const s=A.slice().sort(function(x,y){ return x-y; }); return s.length?s[Math.floor(s.length/2)]:0; };
+  const done=[];
+  tr.forEach(function(t){ if(hitT.indexOf(t)>=0) return; const N=notesOf(t); if(N.length<2) return; if(N.every(function(n){ return n.ch===9; })) return;
+    if(/Drum|Kit|Perc|Samulnori|Jing|Bak|Janggu|Hat|Cymbal|Riser|Impact|Downlifter|Crack|Beer Can|Conductor|Voice|Vocal|Choir|Geomungo|Gayageum|Yanggeum|Piano|Harp|Guitar|Marimba|Vibraphone|Celesta|Glock/i.test(t.nm)) return;   /* 뜯고 치는 악기는 CC11 로 소리가 꺾이니 뺌 */
+    { const mp=med(N.map(function(n){ return n.m; })), md=med(N.map(function(n){ return n.z-n.a; })); if(!(mp<52 || (mp<55 && md>=ppq))) return; }   /* 길게 깔린 낮은 소리, 또는 G#2 아래를 도는 베이스(펄스 베이스) */
+    const ch=N[0].ch; const C11=t.ev.filter(function(e){ return e.st!=null && (e.st&0xF0)===0xB0 && e.d[0]===11; }).sort(function(x,y){ return x.a-y.a; });
+    const at=function(tk){ let v=127; for(let k=0;k<C11.length && C11[k].a<=tk;k++) v=C11[k].d[1]; return v; };
+    const add=[]; let o=1e6;
+    H.forEach(function(s){ const a0=tick(s); if(!N.some(function(n){ return n.a<a0-ppq/8 && n.z>a0; })) return;
+      const a1=tick(s+0.11), a2=tick(s+0.24); const v0=at(a0), v2=at(a2);
+      if(C11.some(function(e){ return e.a>a0 && e.a<a2; })) return;   /* 이미 CC11 이 움직이는 자리는 그대로 */
+      add.push({a:a0,o:o++,st:0xB0|ch,d:[11,Math.max(1,Math.round(v0*0.708))]}); add.push({a:a1,o:o++,st:0xB0|ch,d:[11,Math.max(1,Math.round(v0*0.85))]}); add.push({a:a2,o:o++,st:0xB0|ch,d:[11,v2]}); });
+    if(add.length){ add.forEach(function(e){ t.ev.push(e); }); done.push(t.nm.split('|').pop().trim()+' '+(add.length/3)); } });
+  window.__lowDuckLast={hits:H.length, hitTracks:hitT.map(function(t){ return t.nm.split('|').pop().trim(); }), duck:done};
+  const out=Array.prototype.slice.call(b,0,8+hl); const vlqW=function(v,o){ const tt=[v&0x7f]; v>>=7; while(v>0){ tt.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<tt.length;k++) o.push(tt[k]); };
+  T.forEach(function(t){ if(t.raw){ for(let q=t.raw.s;q<t.raw.e;q++) out.push(b[q]); return; }
+    const rk=function(e){ if(e.meta!=null) return 0; if(e.st&&(e.st&0xF0)===0xB0) return 1; if(e.st&&((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0))) return 1.5; return 2; };
+    const E2=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0;
+    E2.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
+    vlqW(Math.max(0,t.eot-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
+  return new Uint8Array(out); }catch(e){ window.__lowDuckErr=String(e&&e.stack||e); return u8; } };
 window.__ATK_LEAD=[[/Stradivari Cello/i,65],[/Amati Viola/i,55],[/Stradivari Violin/i,40],[/Tenor Sax - Legato Soft/i,25],[/Tenor Sax - Legato Versatile/i,20],[/Solo Horn sustain/i,70],[/Orchestral Essentials\/1 Strings Arco/i,75]];
 window.__attackLead=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(!window.__shapeOn(CX) || CX.score) return u8;
   const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const ppq=((b[12]<<8)|b[13])||480; const dec=new TextDecoder('utf-8');
@@ -20004,8 +20114,12 @@ function eqFor(t, sp, opt){
   if(role==='mel' && !LOWF[fam] && fam!=='vocal'){ if(/^(piano|piano2|keys)$/.test(fam) && !beatX){ tg=80; lcWhy='full'; } else tg=Math.max(tg,120); }   /* ★ 2026-12-04 피아노 풍성함 80~200Hz 살림, 보컬 두께 120~250Hz 살림(보컬은 100) */
   if(fam==='vocal') lcWhy='vox';
   if(fam==='hat' && !beatX){ tg=Math.min(tg,200); lcWhy='hat'; }   /* ★ 2026-12-04 하이햇 금속 울림 200~500Hz 살림. 비트(808 이 빽빽함)는 300 그대로 */
-  if(airy && role!=='bass' && !LOWF[fam] && !drum) tg=Math.max(tg,80);
-  if(drum && /Low Tom|Toms|Frame Drum|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|Bodhran|\bBuk\b|Janggu|장구|북/i.test(t.name)) tg=Math.min(tg,40);   /* ★ 2026-10-18 감사: 낮은 북이 들어간 타악 트랙에 100 Hz 는 몸통을 깎음 */
+  const LOWHIT=/Impact|Boom|Thunder|Sub ?Drop|Heartbeat|심장|Kick|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|\bBuk\b|대북|Daebuk|북/i.test(t.name)||/^(kick|sub|timp|bigdrum)$/.test(fam);
+  if(airy && role!=='bass' && !LOWF[fam] && !drum && !LOWHIT) tg=Math.max(tg,80);
+  if(drum && /Low Tom|Toms|Frame Drum|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|Bodhran|\bBuk\b|Janggu|장구|북/i.test(t.name)) tg=Math.min(tg,40);
+  if(LOWHIT){ tg=Math.min(tg,25); lcWhy='lowhit'; }
+  if(role==='bass' || /^(bass|cb|tuba)$/.test(fam) || (/\b(Bass|Contrabass|Tuba)\b|Low Strings|Celli and Basses/i.test(t.name) && !/Bass Drum|Bass Clarinet/i.test(t.name))){ if(tg>30){ tg=30; lcWhy=lcWhy||'lowhit'; } }   /* 베이스 자리인데 다른 갈래 패치(뮤트 베이스 60, 국악기 150)로 잡혀 40~80 Hz 로 깎이던 것 */
+  if(fam==='drums' && t.lo<=36){ tg=Math.min(tg,30); lcWhy=lcWhy||'lowhit'; }   /* 킥이 든 드럼 킷 트랙(킥 따로 뽑지 않은 곡)은 40 Hz 대신 30 Hz */   /* ★ 2026-12-10 형 "저역 쿵쿵 효과 잘 안 들림, 전체 싹다": 잰 것(설명서 551 저역 트랙) 임팩트 Low Cut 100 Hz 9곡 50 Hz 3곡, 북 장구 큰북 40~60 Hz, 앰비언트 무대 임팩트는 80 Hz 위로 올라감. 쿵 하는 몸통(30~80 Hz)을 깎음 → 킥 서브 팀파니 큰북 북 임팩트 심장 고동은 25 Hz (가장 낮은 음 규칙은 그대로라 음 아래로는 안 감) */   /* ★ 2026-10-18 감사: 낮은 북이 들어간 타악 트랙에 100 Hz 는 몸통을 깎음 */
   let lc=tg; if(!drum && t.lo<128) lc=Math.min(tg, niceFloor(hz(t.lo)*0.8));
   const E=[{b:1, hz:lc, slope:12, why:lcWhy||undefined}];
   const inf=t.info||{};
@@ -21336,7 +21450,7 @@ window.__guideHTML=function(opt){
     const fxl=(t.fx||[]).map(function(f){ return t.pb?R(f.name+' 켬')+' '+Gr('(값 아래)'):Gr(f.name+' 켜기 (아래)'); });
     const panC=(function(){ const P=t.cc10||[]; if(!P.length) return 'Pan '+B('0')+' '+Gr('(가운데)'); const S={}; P.forEach(function(v){ S[v]=1; }); if(Object.keys(S).length>2){ const sg=function(x){ x-=64; return x>0?'+'+x:String(x); }; const mn=Math.min.apply(null,P), mx=Math.max.apply(null,P); return 'Pan '+B('움직임')+' '+Gr('(MIDI 에 그린 흐름, 처음 '+sg(P[0])+', '+sg(mn)+' 에서 '+sg(mx)+' 사이를 오감. 트랙 Pan 노브는 손대지 않음)'); } const v=P[0]-64; return 'Pan '+B(v>0?'+'+v:String(v))+' '+Gr(v===0?'(가운데)':(v<0?'(왼쪽)':'(오른쪽)'))+((WF && v!==0)?WB('<br>'+Gr('(바운스에 담김. 오디오 트랙 노브는 0)')):''); })();   /* ★ 2026-10-29 형: 팬이 설명서에 보이게(값은 MIDI 맨 앞 CC10, 로직 Pan 노브 숫자) */
     const volC=(t.cc7n>2)?'<br>'+Gr('볼륨 흐름은 MIDI CC7 '+(WF?WB('(바운스에 담김)')+WM('(재생할 때 페이더가 움직임)'):'(바운스에 담김)')):'';
-    mrows+=head+'<td>'+(t.v7?('페이더 '+B(t.gain||'0 dB')+'<br>'+Gr((WF?WM('(MIDI CC7, 저절로)')+WB('(MIDI CC7, 바운스에 담김. 오디오 트랙 페이더는 0 dB)'):'(MIDI CC7, 저절로)')+' Gain 0 dB 에서 귀로')):(t.gain?B(t.gain):Gr('0 dB 그대로')))+volC+'</td><td>'+(t.pb?(Gr('패치 그대로')+(t.pb.lcEx?'<br>'+bd(1)+' '+R('Low Cut '+t.pb.lcEx+' Hz')+' '+Gr('(패치 '+((t.pb.eq.find(function(e){ return e.b===1; })||{}).hz)+' Hz 에서 낮춤, '+({full:'피아노 풍성함 80~200 Hz 살림', vox:'보컬 두께 120~250 Hz 살림', hat:'하이햇 금속 울림 200~500 Hz 살림'}[t.pb.lcWhy]||'가장 낮은 음')+')'):'')+t.pb.notch.map(function(e){ return '<br>'+R(eqTxt(e))+(e.why==='notch'?' '+Gr('(이 곡 울림 잡기)'):''); }).join('')):t.eq.map(eqTxt).join('<br>'))+(fxl.length?'<br>'+fxl.join('<br>'):'')+'</td>'+(usesComp?'<td>'+(t.pb?(t.comp?((t.pb.row.compOn && !t.pb.compOwn)?Gr('패치 그대로 (켜짐)'):R('켬')+' '+(t.pb.compOwn?'<br>'+compTxt(t.comp):Gr('(패치 값)')))+(t.info.side?'<br>':''):(t.pb.row.compOn?R('끄기'):(t.info.side?'':Gr('끔 그대로')))):(t.comp?compTxt(t.comp)+(t.info.side?'<br>':''):(t.info.side?'':Gr('끔'))))+(t.info.side?R('사이드체인')+' 킥 '+B(t.info.side+' dB')+' '+Gr('(아래)'):'')+'</td>':'')+'<td>'+panC+'<br>Spread '+(t.pb?Gr('패치 그대로'):B(t.spread.toFixed(2)))+'</td><td>'
+    mrows+=head+'<td>'+(t.v7?('페이더 '+B(t.gain||'0 dB')+'<br>'+Gr((WF?WM('(MIDI CC7, 저절로)')+WB('(MIDI CC7, 바운스에 담김. 오디오 트랙 페이더는 0 dB)'):'(MIDI CC7, 저절로)')+' Gain 0 dB 에서 귀로')):(t.gain?B(t.gain):Gr('0 dB 그대로')))+volC+'</td><td>'+(t.pb?(Gr('패치 그대로')+(t.pb.lcEx?'<br>'+bd(1)+' '+R('Low Cut '+t.pb.lcEx+' Hz')+' '+Gr('(패치 '+((t.pb.eq.find(function(e){ return e.b===1; })||{}).hz)+' Hz 에서 낮춤, '+({full:'피아노 풍성함 80~200 Hz 살림', vox:'보컬 두께 120~250 Hz 살림', hat:'하이햇 금속 울림 200~500 Hz 살림', lowhit:'쿵 하는 몸통 30~80 Hz 살림'}[t.pb.lcWhy]||'가장 낮은 음')+')'):'')+t.pb.notch.map(function(e){ return '<br>'+R(eqTxt(e))+(e.why==='notch'?' '+Gr('(이 곡 울림 잡기)'):''); }).join('')):t.eq.map(eqTxt).join('<br>'))+(fxl.length?'<br>'+fxl.join('<br>'):'')+'</td>'+(usesComp?'<td>'+(t.pb?(t.comp?((t.pb.row.compOn && !t.pb.compOwn)?Gr('패치 그대로 (켜짐)'):R('켬')+' '+(t.pb.compOwn?'<br>'+compTxt(t.comp):Gr('(패치 값)')))+(t.info.side?'<br>':''):(t.pb.row.compOn?R('끄기'):(t.info.side?'':Gr('끔 그대로')))):(t.comp?compTxt(t.comp)+(t.info.side?'<br>':''):(t.info.side?'':Gr('끔'))))+(t.info.side?R('사이드체인')+' 킥 '+B(t.info.side+' dB')+' '+Gr('(아래)'):'')+'</td>':'')+'<td>'+panC+'<br>Spread '+(t.pb?Gr('패치 그대로'):B(t.spread.toFixed(2)))+'</td><td>'
       +(t.space==null?R('Space 끄기'):'Space '+B(t.space+' dB'))+(usesAir?'<br>'+(t.air!=null?'Air '+B(t.air+' dB'):Gr('Air 끔')):'')+(t.space!=null&&t.dist!=null?'<br>'+R('거리 '+t.dist+' dB'):'')+(t.space!=null&&t.msend!=null?'<br>'+R('선율 '+t.msend+' dB'):'')+((opt.__dly && opt.__dly.t===t)?'<br>'+R('딜레이 Bus 5 '+opt.__dly.db+' dB'):'')+'</td></tr>'; });
   /* ★ 2026-11-09 extra 줄: first 는 표 맨 위(MIDI 에 없는 오디오 트랙 같은 것), cells{gain,eq,comp,dm,send} 면 칸마다, pat 는 패치 칸 */
   const exRow=function(e){ return '<tr><td class="c"><input type="checkbox"></td><td>'+esc(e.n||'+')+'</td><td class="t">'+esc(e.ko||'')+(e.tail?'<br>'+Gr(esc(e.tail)):'')+'</td><td>'+(e.rec||'')+(e.alt?'<br>'+Gr('다른 후보: '+esc(e.alt)):'')+(e.set?'<div class="g" style="margin-top:4px">'+e.set+'</div>':'')+'</td>'+(hasP?'<td class="pt">'+(e.pat||'')+'</td>':'')
@@ -22193,7 +22307,7 @@ window.__breathTempo=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.l
     E2.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
     vlqW(Math.max(0,t.eot-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
   return new Uint8Array(out); }catch(e){ window.__breathErr=String(e&&e.stack||e); return u8; } };
-(function(){ const _ca=window.__ccAlign; if(_ca && !_ca.__br){ const f=function(u8,opt){ let r=_ca(u8,opt); if(window.__susFix) r=window.__susFix(r); if(window.__bandLayer) r=window.__bandLayer(r); if(window.__melFix) r=window.__melFix(r); if(window.__arrange) r=window.__arrange(r); if(window.__buildUp) r=window.__buildUp(r); r=window.__breathTempo?window.__breathTempo(r):r; if(window.__soloShape) r=window.__soloShape(r); if(window.__attackLead) r=window.__attackLead(r); r=window.__oeModFill?window.__oeModFill(r):r; return window.__crLegVel?window.__crLegVel(r):r; }; f.__br=true; f.__er=true; f.__gi=true; f.__at=true; f.__dv=true; f.__sc=true; window.__ccAlign=f; } })();
+(function(){ const _ca=window.__ccAlign; if(_ca && !_ca.__br){ const f=function(u8,opt){ let r=_ca(u8,opt); if(window.__susFix) r=window.__susFix(r); if(window.__bandLayer) r=window.__bandLayer(r); if(window.__melFix) r=window.__melFix(r); if(window.__arrange) r=window.__arrange(r); if(window.__buildUp) r=window.__buildUp(r); r=window.__breathTempo?window.__breathTempo(r):r; if(window.__soloShape) r=window.__soloShape(r); if(window.__swingUnify) r=window.__swingUnify(r); if(window.__attackLead) r=window.__attackLead(r); r=window.__oeModFill?window.__oeModFill(r):r; r=window.__crLegVel?window.__crLegVel(r):r; return window.__lowDuck?window.__lowDuck(r):r; }; f.__br=true; f.__er=true; f.__gi=true; f.__at=true; f.__dv=true; f.__sc=true; window.__ccAlign=f; } })();
 
 /* ★ 2026-11-27 11:43 형 "모든 곡을 그래라는 건 아니야. 다채롭게. 그리고 이런 거 다른 앱과 장르 반영해": 후렴 앞 고조(Play 밴드 멜로디 앱).
    구간 표지(Chorus, Highlight, Hook, 후렴, 훅, 절정)로 들어가는 자리 앞 한두 마디(빠르기 110 넘으면 한 마디)에서 반주 트랙만 리듬꼴을 바꿈. 음은 그 트랙이 그때 울리던 음 그대로(화음이 바뀌지 않음), 선율 트랙과 타악은 건드리지 않음.
@@ -22492,6 +22606,112 @@ window.__soloShape=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(!windo
    바이올린 75~90, 소프트 10~105, 버서타일 30~70, 호른 140~255, OE 현 255~465.
    __attackLead(독주곡 solo 장르, 악보 MIDI 는 빼고, 맨 끝): 그 트랙의 음과 CC 와 벤드를 통째로 아래 ms 만큼 앞으로(트랙 딜레이와 같음, 이음 관계 그대로). 0 앞으로는 안 감. */
 /* 22:39 형 "이건 너무 빨라" → 잰 몸통 자리(-10dB)의 반쯤으로 */
+/* ★ 2026-12-10 형 "고치자"(박자 전수 claude/박자_템포_전수_1210.md): 드럼 뒷 8분과 가락 악기 뒷 8분이 장르마다 다른 표(SWING, SWING_G, 곡 스윙, 리듬 sw)에서 와서 33~130ms 어긋남.
+   __swingUnify(맨 끝, 앞당김 __attackLead 앞): x/4 곡이고 드럼(채널 10)이 있으면, 박 안 0.47~0.73 자리(뒷 8분, 스윙 자리)의 음 머리를 모아
+   드럼 가운데값을 그 곡 자리로 정함(가락 악기 반 넘게 곧은 0.50 이면 곡 전체를 곧게, 스윙 장르는 가락 악기 자리로). 트랙마다 그 자리 음 가운데값을 그 곡 자리로 옮김(트랙 안 흩어 치기와 사람 손맛 간격은 그대로, 노트 오프도 같이). 8틱(480 기준) 안 차이는 그대로 */
+window.__swingUnify=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.score||CX.app==='medi'||CX.amb5||CX.wamb||CX.loop||window.__SWU_OFF) return u8;
+  const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const ppq=((b[12]<<8)|b[13])||480;
+  const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const CH=[];
+  while(p+8<=b.length){ const len=((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0; CH.push({trk:(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B), s:p, e:p+8+len}); p+=8+len; }
+  const parse=function(c){ const ev=[]; let q=c.s+8, st=0, abs=0, ord=0, eot=0; const vl=function(){ let v=0; do{ v=(v<<7)|(b[q]&0x7f); }while(b[q++]&0x80); return v; };
+    while(q<c.e){ abs+=vl(); const x=b[q]; if(x&0x80){ st=x; q++; }
+      if(st===0xFF){ const ty=b[q++]; const n=vl(); if(ty===0x2F){ eot=abs; q+=n; break; } ev.push({a:abs,o:ord++,meta:ty,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      if(st===0xF0||st===0xF7){ const n=vl(); ev.push({a:abs,o:ord++,sx:st,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:abs,o:ord++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
+    return {ev:ev, eot:Math.max(eot,abs)}; };
+  const T=CH.map(function(c){ if(!c.trk) return {raw:c}; const P=parse(c); return {ev:P.ev, eot:P.eot}; });
+  const tr=T.filter(function(t){ return t.ev; });
+  let comp=false; tr.forEach(function(t){ t.ev.forEach(function(e){ if(e.meta===0x58 && e.d.length>=2 && e.d[1]!==2) comp=true; }); }); if(comp) return u8;
+  const lo=Math.round(ppq*0.47), hi=Math.round(ppq*0.73), E8=Math.round(ppq/2);
+  const isOn=function(e){ return e.st!=null && (e.st&0xF0)===0x90 && e.d[1]>0; };
+  const inW=function(a){ const r=a%ppq; return r>=lo && r<=hi; };
+  const med=function(A){ const s=A.slice().sort(function(x,y){ return x-y; }); return s.length?s[Math.floor(s.length/2)]:null; };
+  const dr=[], pi=[]; tr.forEach(function(t){ t.ev.forEach(function(e){ if(!isOn(e) || !inW(e.a)) return; if((e.st&0x0F)===9) dr.push(e.a%ppq); else if(e.d[0]>=24) pi.push(e.a%ppq); }); });
+  if(dr.length<8) return u8;
+  let tgt=med(dr); const straightP=pi.filter(function(r){ return Math.abs(r-E8)<=6; }).length; if(pi.length>=8 && straightP>=pi.length*0.5) tgt=E8; { const g=String(CX.genre||CX.style||''); if(/^(jazz|ambjazz|bigband|blues|gypsy|swing)$/.test(g) && pi.length>=8){ const pm=med(pi); if(pm>=ppq*0.55) tgt=pm; } }   /* 스윙이 어법인 장르는 가락 악기 스윙 자리로 드럼을 맞춤(빅밴드 드럼이 곧게 나와 곡 전체가 곧아지던 것) */
+  const done=[];
+  tr.forEach(function(t,ti){ const W=t.ev.filter(function(e){ return isOn(e) && inW(e.a); }); if(W.length<3) return;
+    const isDr=W.every(function(e){ return (e.st&0x0F)===9; });
+    /* 자리 묶음: 한 트랙 안에도 곧은 0.50 과 스윙 0.56 이 섞여 있어(헝가리안 베이스) 15틱 넘게 벌어진 자리마다 따로 묶고, 묶음마다 가운데값을 곡 자리로(묶음 안 흩어 치기는 그대로) */
+    const ps=W.map(function(e){ return e.a%ppq; }).sort(function(x,y){ return x-y; }); const GAP=Math.round(ppq*15/480); const CL=[]; ps.forEach(function(v){ const c=CL[CL.length-1]; if(c && v-c[c.length-1]<=GAP) c.push(v); else CL.push([v]); });
+    const tri=t.ev.filter(function(e){ if(!isOn(e)) return false; const r=e.a%ppq; return r>=ppq*0.31 && r<=ppq*0.355; }).length;   /* 셋잇단(1/3 자리)과 같이 오는 2/3 자리는 셋잇단이라 옮기지 않음 */
+    const shOf=function(pos){ const c=CL.find(function(c){ return pos>=c[0] && pos<=c[c.length-1]; }); if(!c || c.length<3) return 0; { const cm=c[Math.floor(c.length/2)]; if(cm>=ppq*0.64 && cm<=ppq*0.69 && tri>=c.length*0.5) return 0; } const sh=tgt-c[Math.floor(c.length/2)]; return Math.abs(sh)<=8?0:sh; };
+    if(!ps.some(function(v){ return shOf(v)!==0; })) return; let nsh=0;
+    const open={}; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(e.st==null) return; const h=e.st&0xF0; const k=(e.st&0x0F)+':'+e.d[0];
+      if(h===0x90 && e.d[1]>0){ const sh=inW(e.a)?shOf(e.a%ppq):0; if(sh){ e.a=Math.max(0,e.a+sh); nsh++; } (open[k]=open[k]||[]).push(sh); return; }
+      if(h===0x80 || (h===0x90 && e.d[1]===0)){ const L=open[k]; const s2=(L&&L.length)?L.shift():0; if(s2) e.a=Math.max(0,e.a+s2); } });
+    done.push((isDr?'dr ':'')+ti+' '+nsh); });
+  /* 곡 자리가 스윙이면 16분 뒷박(0.25 0.75)에 곧게 앉은 묶음도 드럼(16분 뒷박은 8분 뒷박 미는 만큼의 반)과 같이 반만 밂. 0.75 가 곧게 남으면 0.6 뒤 0.75 가 붙어 절뚝거림 */
+  if(tgt>E8+8){ const d16=Math.round((tgt-E8)/2), q1=Math.round(ppq/4), q3=Math.round(ppq*3/4); tr.forEach(function(t,ti){ const W=t.ev.filter(function(e){ if(!isOn(e)) return false; const r=e.a%ppq; return Math.abs(r-q1)<=6 || Math.abs(r-q3)<=6; }); if(W.length<3) return;
+    const tri=t.ev.filter(function(e){ if(!isOn(e)) return false; const r=e.a%ppq; return r>=ppq*0.31 && r<=ppq*0.355; }).length; if(tri>=W.length*0.5) return;
+    const open={}; let k16=0; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(e.st==null) return; const h=e.st&0xF0; const k=(e.st&0x0F)+':'+e.d[0];
+      if(h===0x90 && e.d[1]>0){ const r=e.a%ppq; const sh=(Math.abs(r-q1)<=6 || Math.abs(r-q3)<=6)?d16:0; if(sh){ e.a+=sh; k16++; } (open[k]=open[k]||[]).push(sh); return; }
+      if(h===0x80 || (h===0x90 && e.d[1]===0)){ const L=open[k]; const s2=(L&&L.length)?L.shift():0; if(s2) e.a=e.a+s2; } });
+    if(k16) done.push(ti+' 16th '+k16); }); }
+  window.__swingUnifyLast={tgt:tgt, dr:med(dr), n:done};
+  if(!done.length) return u8;
+  const out=Array.prototype.slice.call(b,0,8+hl); const vlqW=function(v,o){ const tt=[v&0x7f]; v>>=7; while(v>0){ tt.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<tt.length;k++) o.push(tt[k]); };
+  T.forEach(function(t){ if(t.raw){ for(let q=t.raw.s;q<t.raw.e;q++) out.push(b[q]); return; }
+    const rk=function(e){ if(e.meta!=null) return 0; if(e.st&&(e.st&0xF0)===0xB0) return 1; if(e.st&&((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0))) return 1.5; return 2; };
+    const E2=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0;
+    E2.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
+    vlqW(Math.max(0,t.eot-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
+  return new Uint8Array(out); }catch(e){ window.__swingUnifyErr=String(e&&e.stack||e); return u8; } };
+/* ★ 2026-12-10 형 "괴물에서 밑에 저역대가 잘 안 들리는데 쿵쿵 이런거나 효과들이", "저역 문제는 전체 다 고쳐야, 아예 싹다".
+   잰 것(괴물 A B 전체 mp3, 맞대어 친 순간 대역 크기 오름): 심장 팀파니 0.0 dB(안 들림), 북 60~120 Hz +1.9 dB, 임팩트 30~60 Hz -1.4 dB. 리미터 눌림 0.014% 라 리미터 탓 아님.
+   북 팀파니 임팩트가 칠 때 펄스 베이스 저음 현 서브 드론 같은 길게 깔린 낮은 소리가 그 자리(40~150 Hz)를 덮음.
+   __lowDuck(맨 끝, 악보 MIDI 와 명상 앰비언트 루프 빼고 모든 앱):
+   1) 큰 저역 타격 트랙(Impact Boom Thunder Heartbeat Taiko Gran Cassa Bass Drum Surdo Buk 대북, 팀파니 hits)의 치는 음 세기 15% 올림(127 까지). 롤(0.2초 안 넷 넘게 이어짐)은 첫 타만 셈.
+   2) 같은 때 울리고 있는 낮은 트랙(드럼 아님, 음 가운데가 G3 아래이고 한 박 넘게 길거나, E3 아래)의 CC11 을 그 타격 자리에서 -3 dB, 0.11초 -1.4 dB, 0.24초 제자리(사이드체인과 같은 결).
+   window.__LOWDUCK_OFF 로 끔 */
+window.__lowDuck=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.score||CX.app==='medi'||CX.amb5||CX.wamb||CX.loop||window.__LOWDUCK_OFF) return u8;
+  const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const ppq=((b[12]<<8)|b[13])||480; const dec=new TextDecoder('utf-8');
+  const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const CH=[];
+  while(p+8<=b.length){ const len=((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0; CH.push({trk:(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B), s:p, e:p+8+len}); p+=8+len; }
+  const parse=function(c){ const ev=[]; let q=c.s+8, st=0, abs=0, ord=0, eot=0; const vl=function(){ let v=0; do{ v=(v<<7)|(b[q]&0x7f); }while(b[q++]&0x80); return v; };
+    while(q<c.e){ abs+=vl(); const x=b[q]; if(x&0x80){ st=x; q++; }
+      if(st===0xFF){ const ty=b[q++]; const n=vl(); if(ty===0x2F){ eot=abs; q+=n; break; } ev.push({a:abs,o:ord++,meta:ty,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      if(st===0xF0||st===0xF7){ const n=vl(); ev.push({a:abs,o:ord++,sx:st,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:abs,o:ord++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
+    return {ev:ev, eot:Math.max(eot,abs)}; };
+  const T=CH.map(function(c){ if(!c.trk) return {raw:c}; const P=parse(c); const nE=P.ev.find(function(e){ return e.meta===3; }); return {ev:P.ev, eot:P.eot, nm:nE?dec.decode(new Uint8Array(nE.d)):''}; });
+  const tr=T.filter(function(t){ return t.ev; });
+  const TM=[]; tr.forEach(function(t){ t.ev.forEach(function(e){ if(e.meta===0x51 && e.d.length===3) TM.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2]}); }); }); TM.sort(function(x,y){ return x.a-y.a; }); if(!TM.length||TM[0].a>0) TM.unshift({a:0,us:500000});
+  const SG=[]; { let s=0, a=0, us=TM[0].us; TM.forEach(function(m){ s+=(m.a-a)*us/ppq/1e6; a=m.a; us=m.us; SG.push({a:a,s:s,us:us}); }); }
+  const sec=function(tk){ let g=SG[0]; for(let k=0;k<SG.length && SG[k].a<=tk;k++) g=SG[k]; return g.s+(tk-g.a)*g.us/ppq/1e6; };
+  const tick=function(sc){ let g=SG[0]; for(let k=0;k<SG.length && SG[k].s<=sc;k++) g=SG[k]; return Math.round(g.a+(sc-g.s)*1e6*ppq/g.us); };
+  const HIT=/Impact|Boom|Thunder|Heartbeat|Taiko|Gran Cassa|Bass Drum|Surdo|\bBuk\b|대북|Daebuk|Timpani hits/i, NOHIT=/Tremolo|Riser|Downlifter|먹먹|Muffle/i;
+  const isOn=function(e){ return e.st!=null && (e.st&0xF0)===0x90 && e.d[1]>0; };
+  const notesOf=function(t){ const N=[], open={}; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(e.st==null) return; const h=e.st&0xF0, k=(e.st&15)+':'+e.d[0];
+      if(h===0x90&&e.d[1]>0){ (open[k]=open[k]||[]).push(e); } else if(h===0x80||(h===0x90&&e.d[1]===0)){ const L=open[k]; if(L&&L.length){ const on=L.shift(); N.push({on:on, a:on.a, z:e.a, m:on.d[0], ch:on.st&15}); } } }); return N; };
+  const hits=[]; const hitT=[];
+  tr.forEach(function(t){ if(!HIT.test(t.nm) || NOHIT.test(t.nm)) return; const N=notesOf(t).filter(function(n){ return n.ch!==9 || /Taiko|Gran Cassa|Bass Drum|Surdo|Buk|대북/i.test(t.nm); }).sort(function(x,y){ return x.a-y.a; }); if(!N.length) return;
+    let lastS=-9, run=0; N.forEach(function(n){ const s=sec(n.a); if(s-lastS<0.2) run++; else run=0; lastS=s; if(run>=1) return;   /* 롤과 붙은 타는 첫 타만 */
+      n.on.d[1]=/Heartbeat|심장/i.test(t.nm)?Math.min(110, n.on.d[1]+30):Math.min(127, Math.max(n.on.d[1], Math.round(n.on.d[1]*1.15))); if(n.on.d[1]>=64) hits.push(s); });   /* 심장 고동은 세기 46~75 로 들리지 않았음(잰 것 0.0 dB): +30, 110 까지 */
+    hitT.push(t); });
+  if(!hits.length) return u8;
+  hits.sort(function(x,y){ return x-y; }); const H=hits.filter(function(s,i){ return i===0 || s-hits[i-1]>=0.18; });
+  const med=function(A){ const s=A.slice().sort(function(x,y){ return x-y; }); return s.length?s[Math.floor(s.length/2)]:0; };
+  const done=[];
+  tr.forEach(function(t){ if(hitT.indexOf(t)>=0) return; const N=notesOf(t); if(N.length<2) return; if(N.every(function(n){ return n.ch===9; })) return;
+    if(/Drum|Kit|Perc|Samulnori|Jing|Bak|Janggu|Hat|Cymbal|Riser|Impact|Downlifter|Crack|Beer Can|Conductor|Voice|Vocal|Choir|Geomungo|Gayageum|Yanggeum|Piano|Harp|Guitar|Marimba|Vibraphone|Celesta|Glock/i.test(t.nm)) return;   /* 뜯고 치는 악기는 CC11 로 소리가 꺾이니 뺌 */
+    { const mp=med(N.map(function(n){ return n.m; })), md=med(N.map(function(n){ return n.z-n.a; })); if(!(mp<52 || (mp<55 && md>=ppq))) return; }   /* 길게 깔린 낮은 소리, 또는 G#2 아래를 도는 베이스(펄스 베이스) */
+    const ch=N[0].ch; const C11=t.ev.filter(function(e){ return e.st!=null && (e.st&0xF0)===0xB0 && e.d[0]===11; }).sort(function(x,y){ return x.a-y.a; });
+    const at=function(tk){ let v=127; for(let k=0;k<C11.length && C11[k].a<=tk;k++) v=C11[k].d[1]; return v; };
+    const add=[]; let o=1e6;
+    H.forEach(function(s){ const a0=tick(s); if(!N.some(function(n){ return n.a<a0-ppq/8 && n.z>a0; })) return;
+      const a1=tick(s+0.11), a2=tick(s+0.24); const v0=at(a0), v2=at(a2);
+      if(C11.some(function(e){ return e.a>a0 && e.a<a2; })) return;   /* 이미 CC11 이 움직이는 자리는 그대로 */
+      add.push({a:a0,o:o++,st:0xB0|ch,d:[11,Math.max(1,Math.round(v0*0.708))]}); add.push({a:a1,o:o++,st:0xB0|ch,d:[11,Math.max(1,Math.round(v0*0.85))]}); add.push({a:a2,o:o++,st:0xB0|ch,d:[11,v2]}); });
+    if(add.length){ add.forEach(function(e){ t.ev.push(e); }); done.push(t.nm.split('|').pop().trim()+' '+(add.length/3)); } });
+  window.__lowDuckLast={hits:H.length, hitTracks:hitT.map(function(t){ return t.nm.split('|').pop().trim(); }), duck:done};
+  const out=Array.prototype.slice.call(b,0,8+hl); const vlqW=function(v,o){ const tt=[v&0x7f]; v>>=7; while(v>0){ tt.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<tt.length;k++) o.push(tt[k]); };
+  T.forEach(function(t){ if(t.raw){ for(let q=t.raw.s;q<t.raw.e;q++) out.push(b[q]); return; }
+    const rk=function(e){ if(e.meta!=null) return 0; if(e.st&&(e.st&0xF0)===0xB0) return 1; if(e.st&&((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0))) return 1.5; return 2; };
+    const E2=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0;
+    E2.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
+    vlqW(Math.max(0,t.eot-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
+  return new Uint8Array(out); }catch(e){ window.__lowDuckErr=String(e&&e.stack||e); return u8; } };
 window.__ATK_LEAD=[[/Stradivari Cello/i,65],[/Amati Viola/i,55],[/Stradivari Violin/i,40],[/Tenor Sax - Legato Soft/i,25],[/Tenor Sax - Legato Versatile/i,20],[/Solo Horn sustain/i,70],[/Orchestral Essentials\/1 Strings Arco/i,75]];
 window.__attackLead=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(!window.__shapeOn(CX) || CX.score) return u8;
   const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const ppq=((b[12]<<8)|b[13])||480; const dec=new TextDecoder('utf-8');
@@ -37282,8 +37502,12 @@ function eqFor(t, sp, opt){
   if(role==='mel' && !LOWF[fam] && fam!=='vocal'){ if(/^(piano|piano2|keys)$/.test(fam) && !beatX){ tg=80; lcWhy='full'; } else tg=Math.max(tg,120); }   /* ★ 2026-12-04 피아노 풍성함 80~200Hz 살림, 보컬 두께 120~250Hz 살림(보컬은 100) */
   if(fam==='vocal') lcWhy='vox';
   if(fam==='hat' && !beatX){ tg=Math.min(tg,200); lcWhy='hat'; }   /* ★ 2026-12-04 하이햇 금속 울림 200~500Hz 살림. 비트(808 이 빽빽함)는 300 그대로 */
-  if(airy && role!=='bass' && !LOWF[fam] && !drum) tg=Math.max(tg,80);
-  if(drum && /Low Tom|Toms|Frame Drum|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|Bodhran|\bBuk\b|Janggu|장구|북/i.test(t.name)) tg=Math.min(tg,40);   /* ★ 2026-10-18 감사: 낮은 북이 들어간 타악 트랙에 100 Hz 는 몸통을 깎음 */
+  const LOWHIT=/Impact|Boom|Thunder|Sub ?Drop|Heartbeat|심장|Kick|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|\bBuk\b|대북|Daebuk|북/i.test(t.name)||/^(kick|sub|timp|bigdrum)$/.test(fam);
+  if(airy && role!=='bass' && !LOWF[fam] && !drum && !LOWHIT) tg=Math.max(tg,80);
+  if(drum && /Low Tom|Toms|Frame Drum|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|Bodhran|\bBuk\b|Janggu|장구|북/i.test(t.name)) tg=Math.min(tg,40);
+  if(LOWHIT){ tg=Math.min(tg,25); lcWhy='lowhit'; }
+  if(role==='bass' || /^(bass|cb|tuba)$/.test(fam) || (/\b(Bass|Contrabass|Tuba)\b|Low Strings|Celli and Basses/i.test(t.name) && !/Bass Drum|Bass Clarinet/i.test(t.name))){ if(tg>30){ tg=30; lcWhy=lcWhy||'lowhit'; } }   /* 베이스 자리인데 다른 갈래 패치(뮤트 베이스 60, 국악기 150)로 잡혀 40~80 Hz 로 깎이던 것 */
+  if(fam==='drums' && t.lo<=36){ tg=Math.min(tg,30); lcWhy=lcWhy||'lowhit'; }   /* 킥이 든 드럼 킷 트랙(킥 따로 뽑지 않은 곡)은 40 Hz 대신 30 Hz */   /* ★ 2026-12-10 형 "저역 쿵쿵 효과 잘 안 들림, 전체 싹다": 잰 것(설명서 551 저역 트랙) 임팩트 Low Cut 100 Hz 9곡 50 Hz 3곡, 북 장구 큰북 40~60 Hz, 앰비언트 무대 임팩트는 80 Hz 위로 올라감. 쿵 하는 몸통(30~80 Hz)을 깎음 → 킥 서브 팀파니 큰북 북 임팩트 심장 고동은 25 Hz (가장 낮은 음 규칙은 그대로라 음 아래로는 안 감) */   /* ★ 2026-10-18 감사: 낮은 북이 들어간 타악 트랙에 100 Hz 는 몸통을 깎음 */
   let lc=tg; if(!drum && t.lo<128) lc=Math.min(tg, niceFloor(hz(t.lo)*0.8));
   const E=[{b:1, hz:lc, slope:12, why:lcWhy||undefined}];
   const inf=t.info||{};
@@ -38614,7 +38838,7 @@ window.__guideHTML=function(opt){
     const fxl=(t.fx||[]).map(function(f){ return t.pb?R(f.name+' 켬')+' '+Gr('(값 아래)'):Gr(f.name+' 켜기 (아래)'); });
     const panC=(function(){ const P=t.cc10||[]; if(!P.length) return 'Pan '+B('0')+' '+Gr('(가운데)'); const S={}; P.forEach(function(v){ S[v]=1; }); if(Object.keys(S).length>2){ const sg=function(x){ x-=64; return x>0?'+'+x:String(x); }; const mn=Math.min.apply(null,P), mx=Math.max.apply(null,P); return 'Pan '+B('움직임')+' '+Gr('(MIDI 에 그린 흐름, 처음 '+sg(P[0])+', '+sg(mn)+' 에서 '+sg(mx)+' 사이를 오감. 트랙 Pan 노브는 손대지 않음)'); } const v=P[0]-64; return 'Pan '+B(v>0?'+'+v:String(v))+' '+Gr(v===0?'(가운데)':(v<0?'(왼쪽)':'(오른쪽)'))+((WF && v!==0)?WB('<br>'+Gr('(바운스에 담김. 오디오 트랙 노브는 0)')):''); })();   /* ★ 2026-10-29 형: 팬이 설명서에 보이게(값은 MIDI 맨 앞 CC10, 로직 Pan 노브 숫자) */
     const volC=(t.cc7n>2)?'<br>'+Gr('볼륨 흐름은 MIDI CC7 '+(WF?WB('(바운스에 담김)')+WM('(재생할 때 페이더가 움직임)'):'(바운스에 담김)')):'';
-    mrows+=head+'<td>'+(t.v7?('페이더 '+B(t.gain||'0 dB')+'<br>'+Gr((WF?WM('(MIDI CC7, 저절로)')+WB('(MIDI CC7, 바운스에 담김. 오디오 트랙 페이더는 0 dB)'):'(MIDI CC7, 저절로)')+' Gain 0 dB 에서 귀로')):(t.gain?B(t.gain):Gr('0 dB 그대로')))+volC+'</td><td>'+(t.pb?(Gr('패치 그대로')+(t.pb.lcEx?'<br>'+bd(1)+' '+R('Low Cut '+t.pb.lcEx+' Hz')+' '+Gr('(패치 '+((t.pb.eq.find(function(e){ return e.b===1; })||{}).hz)+' Hz 에서 낮춤, '+({full:'피아노 풍성함 80~200 Hz 살림', vox:'보컬 두께 120~250 Hz 살림', hat:'하이햇 금속 울림 200~500 Hz 살림'}[t.pb.lcWhy]||'가장 낮은 음')+')'):'')+t.pb.notch.map(function(e){ return '<br>'+R(eqTxt(e))+(e.why==='notch'?' '+Gr('(이 곡 울림 잡기)'):''); }).join('')):t.eq.map(eqTxt).join('<br>'))+(fxl.length?'<br>'+fxl.join('<br>'):'')+'</td>'+(usesComp?'<td>'+(t.pb?(t.comp?((t.pb.row.compOn && !t.pb.compOwn)?Gr('패치 그대로 (켜짐)'):R('켬')+' '+(t.pb.compOwn?'<br>'+compTxt(t.comp):Gr('(패치 값)')))+(t.info.side?'<br>':''):(t.pb.row.compOn?R('끄기'):(t.info.side?'':Gr('끔 그대로')))):(t.comp?compTxt(t.comp)+(t.info.side?'<br>':''):(t.info.side?'':Gr('끔'))))+(t.info.side?R('사이드체인')+' 킥 '+B(t.info.side+' dB')+' '+Gr('(아래)'):'')+'</td>':'')+'<td>'+panC+'<br>Spread '+(t.pb?Gr('패치 그대로'):B(t.spread.toFixed(2)))+'</td><td>'
+    mrows+=head+'<td>'+(t.v7?('페이더 '+B(t.gain||'0 dB')+'<br>'+Gr((WF?WM('(MIDI CC7, 저절로)')+WB('(MIDI CC7, 바운스에 담김. 오디오 트랙 페이더는 0 dB)'):'(MIDI CC7, 저절로)')+' Gain 0 dB 에서 귀로')):(t.gain?B(t.gain):Gr('0 dB 그대로')))+volC+'</td><td>'+(t.pb?(Gr('패치 그대로')+(t.pb.lcEx?'<br>'+bd(1)+' '+R('Low Cut '+t.pb.lcEx+' Hz')+' '+Gr('(패치 '+((t.pb.eq.find(function(e){ return e.b===1; })||{}).hz)+' Hz 에서 낮춤, '+({full:'피아노 풍성함 80~200 Hz 살림', vox:'보컬 두께 120~250 Hz 살림', hat:'하이햇 금속 울림 200~500 Hz 살림', lowhit:'쿵 하는 몸통 30~80 Hz 살림'}[t.pb.lcWhy]||'가장 낮은 음')+')'):'')+t.pb.notch.map(function(e){ return '<br>'+R(eqTxt(e))+(e.why==='notch'?' '+Gr('(이 곡 울림 잡기)'):''); }).join('')):t.eq.map(eqTxt).join('<br>'))+(fxl.length?'<br>'+fxl.join('<br>'):'')+'</td>'+(usesComp?'<td>'+(t.pb?(t.comp?((t.pb.row.compOn && !t.pb.compOwn)?Gr('패치 그대로 (켜짐)'):R('켬')+' '+(t.pb.compOwn?'<br>'+compTxt(t.comp):Gr('(패치 값)')))+(t.info.side?'<br>':''):(t.pb.row.compOn?R('끄기'):(t.info.side?'':Gr('끔 그대로')))):(t.comp?compTxt(t.comp)+(t.info.side?'<br>':''):(t.info.side?'':Gr('끔'))))+(t.info.side?R('사이드체인')+' 킥 '+B(t.info.side+' dB')+' '+Gr('(아래)'):'')+'</td>':'')+'<td>'+panC+'<br>Spread '+(t.pb?Gr('패치 그대로'):B(t.spread.toFixed(2)))+'</td><td>'
       +(t.space==null?R('Space 끄기'):'Space '+B(t.space+' dB'))+(usesAir?'<br>'+(t.air!=null?'Air '+B(t.air+' dB'):Gr('Air 끔')):'')+(t.space!=null&&t.dist!=null?'<br>'+R('거리 '+t.dist+' dB'):'')+(t.space!=null&&t.msend!=null?'<br>'+R('선율 '+t.msend+' dB'):'')+((opt.__dly && opt.__dly.t===t)?'<br>'+R('딜레이 Bus 5 '+opt.__dly.db+' dB'):'')+'</td></tr>'; });
   /* ★ 2026-11-09 extra 줄: first 는 표 맨 위(MIDI 에 없는 오디오 트랙 같은 것), cells{gain,eq,comp,dm,send} 면 칸마다, pat 는 패치 칸 */
   const exRow=function(e){ return '<tr><td class="c"><input type="checkbox"></td><td>'+esc(e.n||'+')+'</td><td class="t">'+esc(e.ko||'')+(e.tail?'<br>'+Gr(esc(e.tail)):'')+'</td><td>'+(e.rec||'')+(e.alt?'<br>'+Gr('다른 후보: '+esc(e.alt)):'')+(e.set?'<div class="g" style="margin-top:4px">'+e.set+'</div>':'')+'</td>'+(hasP?'<td class="pt">'+(e.pat||'')+'</td>':'')
@@ -39471,7 +39695,7 @@ window.__breathTempo=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.l
     E2.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
     vlqW(Math.max(0,t.eot-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
   return new Uint8Array(out); }catch(e){ window.__breathErr=String(e&&e.stack||e); return u8; } };
-(function(){ const _ca=window.__ccAlign; if(_ca && !_ca.__br){ const f=function(u8,opt){ let r=_ca(u8,opt); if(window.__susFix) r=window.__susFix(r); if(window.__bandLayer) r=window.__bandLayer(r); if(window.__melFix) r=window.__melFix(r); if(window.__arrange) r=window.__arrange(r); if(window.__buildUp) r=window.__buildUp(r); r=window.__breathTempo?window.__breathTempo(r):r; if(window.__soloShape) r=window.__soloShape(r); if(window.__attackLead) r=window.__attackLead(r); r=window.__oeModFill?window.__oeModFill(r):r; return window.__crLegVel?window.__crLegVel(r):r; }; f.__br=true; f.__er=true; f.__gi=true; f.__at=true; f.__dv=true; f.__sc=true; window.__ccAlign=f; } })();
+(function(){ const _ca=window.__ccAlign; if(_ca && !_ca.__br){ const f=function(u8,opt){ let r=_ca(u8,opt); if(window.__susFix) r=window.__susFix(r); if(window.__bandLayer) r=window.__bandLayer(r); if(window.__melFix) r=window.__melFix(r); if(window.__arrange) r=window.__arrange(r); if(window.__buildUp) r=window.__buildUp(r); r=window.__breathTempo?window.__breathTempo(r):r; if(window.__soloShape) r=window.__soloShape(r); if(window.__swingUnify) r=window.__swingUnify(r); if(window.__attackLead) r=window.__attackLead(r); r=window.__oeModFill?window.__oeModFill(r):r; r=window.__crLegVel?window.__crLegVel(r):r; return window.__lowDuck?window.__lowDuck(r):r; }; f.__br=true; f.__er=true; f.__gi=true; f.__at=true; f.__dv=true; f.__sc=true; window.__ccAlign=f; } })();
 
 /* ★ 2026-11-27 11:43 형 "모든 곡을 그래라는 건 아니야. 다채롭게. 그리고 이런 거 다른 앱과 장르 반영해": 후렴 앞 고조(Play 밴드 멜로디 앱).
    구간 표지(Chorus, Highlight, Hook, 후렴, 훅, 절정)로 들어가는 자리 앞 한두 마디(빠르기 110 넘으면 한 마디)에서 반주 트랙만 리듬꼴을 바꿈. 음은 그 트랙이 그때 울리던 음 그대로(화음이 바뀌지 않음), 선율 트랙과 타악은 건드리지 않음.
@@ -39770,6 +39994,112 @@ window.__soloShape=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(!windo
    바이올린 75~90, 소프트 10~105, 버서타일 30~70, 호른 140~255, OE 현 255~465.
    __attackLead(독주곡 solo 장르, 악보 MIDI 는 빼고, 맨 끝): 그 트랙의 음과 CC 와 벤드를 통째로 아래 ms 만큼 앞으로(트랙 딜레이와 같음, 이음 관계 그대로). 0 앞으로는 안 감. */
 /* 22:39 형 "이건 너무 빨라" → 잰 몸통 자리(-10dB)의 반쯤으로 */
+/* ★ 2026-12-10 형 "고치자"(박자 전수 claude/박자_템포_전수_1210.md): 드럼 뒷 8분과 가락 악기 뒷 8분이 장르마다 다른 표(SWING, SWING_G, 곡 스윙, 리듬 sw)에서 와서 33~130ms 어긋남.
+   __swingUnify(맨 끝, 앞당김 __attackLead 앞): x/4 곡이고 드럼(채널 10)이 있으면, 박 안 0.47~0.73 자리(뒷 8분, 스윙 자리)의 음 머리를 모아
+   드럼 가운데값을 그 곡 자리로 정함(가락 악기 반 넘게 곧은 0.50 이면 곡 전체를 곧게, 스윙 장르는 가락 악기 자리로). 트랙마다 그 자리 음 가운데값을 그 곡 자리로 옮김(트랙 안 흩어 치기와 사람 손맛 간격은 그대로, 노트 오프도 같이). 8틱(480 기준) 안 차이는 그대로 */
+window.__swingUnify=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.score||CX.app==='medi'||CX.amb5||CX.wamb||CX.loop||window.__SWU_OFF) return u8;
+  const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const ppq=((b[12]<<8)|b[13])||480;
+  const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const CH=[];
+  while(p+8<=b.length){ const len=((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0; CH.push({trk:(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B), s:p, e:p+8+len}); p+=8+len; }
+  const parse=function(c){ const ev=[]; let q=c.s+8, st=0, abs=0, ord=0, eot=0; const vl=function(){ let v=0; do{ v=(v<<7)|(b[q]&0x7f); }while(b[q++]&0x80); return v; };
+    while(q<c.e){ abs+=vl(); const x=b[q]; if(x&0x80){ st=x; q++; }
+      if(st===0xFF){ const ty=b[q++]; const n=vl(); if(ty===0x2F){ eot=abs; q+=n; break; } ev.push({a:abs,o:ord++,meta:ty,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      if(st===0xF0||st===0xF7){ const n=vl(); ev.push({a:abs,o:ord++,sx:st,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:abs,o:ord++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
+    return {ev:ev, eot:Math.max(eot,abs)}; };
+  const T=CH.map(function(c){ if(!c.trk) return {raw:c}; const P=parse(c); return {ev:P.ev, eot:P.eot}; });
+  const tr=T.filter(function(t){ return t.ev; });
+  let comp=false; tr.forEach(function(t){ t.ev.forEach(function(e){ if(e.meta===0x58 && e.d.length>=2 && e.d[1]!==2) comp=true; }); }); if(comp) return u8;
+  const lo=Math.round(ppq*0.47), hi=Math.round(ppq*0.73), E8=Math.round(ppq/2);
+  const isOn=function(e){ return e.st!=null && (e.st&0xF0)===0x90 && e.d[1]>0; };
+  const inW=function(a){ const r=a%ppq; return r>=lo && r<=hi; };
+  const med=function(A){ const s=A.slice().sort(function(x,y){ return x-y; }); return s.length?s[Math.floor(s.length/2)]:null; };
+  const dr=[], pi=[]; tr.forEach(function(t){ t.ev.forEach(function(e){ if(!isOn(e) || !inW(e.a)) return; if((e.st&0x0F)===9) dr.push(e.a%ppq); else if(e.d[0]>=24) pi.push(e.a%ppq); }); });
+  if(dr.length<8) return u8;
+  let tgt=med(dr); const straightP=pi.filter(function(r){ return Math.abs(r-E8)<=6; }).length; if(pi.length>=8 && straightP>=pi.length*0.5) tgt=E8; { const g=String(CX.genre||CX.style||''); if(/^(jazz|ambjazz|bigband|blues|gypsy|swing)$/.test(g) && pi.length>=8){ const pm=med(pi); if(pm>=ppq*0.55) tgt=pm; } }   /* 스윙이 어법인 장르는 가락 악기 스윙 자리로 드럼을 맞춤(빅밴드 드럼이 곧게 나와 곡 전체가 곧아지던 것) */
+  const done=[];
+  tr.forEach(function(t,ti){ const W=t.ev.filter(function(e){ return isOn(e) && inW(e.a); }); if(W.length<3) return;
+    const isDr=W.every(function(e){ return (e.st&0x0F)===9; });
+    /* 자리 묶음: 한 트랙 안에도 곧은 0.50 과 스윙 0.56 이 섞여 있어(헝가리안 베이스) 15틱 넘게 벌어진 자리마다 따로 묶고, 묶음마다 가운데값을 곡 자리로(묶음 안 흩어 치기는 그대로) */
+    const ps=W.map(function(e){ return e.a%ppq; }).sort(function(x,y){ return x-y; }); const GAP=Math.round(ppq*15/480); const CL=[]; ps.forEach(function(v){ const c=CL[CL.length-1]; if(c && v-c[c.length-1]<=GAP) c.push(v); else CL.push([v]); });
+    const tri=t.ev.filter(function(e){ if(!isOn(e)) return false; const r=e.a%ppq; return r>=ppq*0.31 && r<=ppq*0.355; }).length;   /* 셋잇단(1/3 자리)과 같이 오는 2/3 자리는 셋잇단이라 옮기지 않음 */
+    const shOf=function(pos){ const c=CL.find(function(c){ return pos>=c[0] && pos<=c[c.length-1]; }); if(!c || c.length<3) return 0; { const cm=c[Math.floor(c.length/2)]; if(cm>=ppq*0.64 && cm<=ppq*0.69 && tri>=c.length*0.5) return 0; } const sh=tgt-c[Math.floor(c.length/2)]; return Math.abs(sh)<=8?0:sh; };
+    if(!ps.some(function(v){ return shOf(v)!==0; })) return; let nsh=0;
+    const open={}; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(e.st==null) return; const h=e.st&0xF0; const k=(e.st&0x0F)+':'+e.d[0];
+      if(h===0x90 && e.d[1]>0){ const sh=inW(e.a)?shOf(e.a%ppq):0; if(sh){ e.a=Math.max(0,e.a+sh); nsh++; } (open[k]=open[k]||[]).push(sh); return; }
+      if(h===0x80 || (h===0x90 && e.d[1]===0)){ const L=open[k]; const s2=(L&&L.length)?L.shift():0; if(s2) e.a=Math.max(0,e.a+s2); } });
+    done.push((isDr?'dr ':'')+ti+' '+nsh); });
+  /* 곡 자리가 스윙이면 16분 뒷박(0.25 0.75)에 곧게 앉은 묶음도 드럼(16분 뒷박은 8분 뒷박 미는 만큼의 반)과 같이 반만 밂. 0.75 가 곧게 남으면 0.6 뒤 0.75 가 붙어 절뚝거림 */
+  if(tgt>E8+8){ const d16=Math.round((tgt-E8)/2), q1=Math.round(ppq/4), q3=Math.round(ppq*3/4); tr.forEach(function(t,ti){ const W=t.ev.filter(function(e){ if(!isOn(e)) return false; const r=e.a%ppq; return Math.abs(r-q1)<=6 || Math.abs(r-q3)<=6; }); if(W.length<3) return;
+    const tri=t.ev.filter(function(e){ if(!isOn(e)) return false; const r=e.a%ppq; return r>=ppq*0.31 && r<=ppq*0.355; }).length; if(tri>=W.length*0.5) return;
+    const open={}; let k16=0; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(e.st==null) return; const h=e.st&0xF0; const k=(e.st&0x0F)+':'+e.d[0];
+      if(h===0x90 && e.d[1]>0){ const r=e.a%ppq; const sh=(Math.abs(r-q1)<=6 || Math.abs(r-q3)<=6)?d16:0; if(sh){ e.a+=sh; k16++; } (open[k]=open[k]||[]).push(sh); return; }
+      if(h===0x80 || (h===0x90 && e.d[1]===0)){ const L=open[k]; const s2=(L&&L.length)?L.shift():0; if(s2) e.a=e.a+s2; } });
+    if(k16) done.push(ti+' 16th '+k16); }); }
+  window.__swingUnifyLast={tgt:tgt, dr:med(dr), n:done};
+  if(!done.length) return u8;
+  const out=Array.prototype.slice.call(b,0,8+hl); const vlqW=function(v,o){ const tt=[v&0x7f]; v>>=7; while(v>0){ tt.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<tt.length;k++) o.push(tt[k]); };
+  T.forEach(function(t){ if(t.raw){ for(let q=t.raw.s;q<t.raw.e;q++) out.push(b[q]); return; }
+    const rk=function(e){ if(e.meta!=null) return 0; if(e.st&&(e.st&0xF0)===0xB0) return 1; if(e.st&&((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0))) return 1.5; return 2; };
+    const E2=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0;
+    E2.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
+    vlqW(Math.max(0,t.eot-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
+  return new Uint8Array(out); }catch(e){ window.__swingUnifyErr=String(e&&e.stack||e); return u8; } };
+/* ★ 2026-12-10 형 "괴물에서 밑에 저역대가 잘 안 들리는데 쿵쿵 이런거나 효과들이", "저역 문제는 전체 다 고쳐야, 아예 싹다".
+   잰 것(괴물 A B 전체 mp3, 맞대어 친 순간 대역 크기 오름): 심장 팀파니 0.0 dB(안 들림), 북 60~120 Hz +1.9 dB, 임팩트 30~60 Hz -1.4 dB. 리미터 눌림 0.014% 라 리미터 탓 아님.
+   북 팀파니 임팩트가 칠 때 펄스 베이스 저음 현 서브 드론 같은 길게 깔린 낮은 소리가 그 자리(40~150 Hz)를 덮음.
+   __lowDuck(맨 끝, 악보 MIDI 와 명상 앰비언트 루프 빼고 모든 앱):
+   1) 큰 저역 타격 트랙(Impact Boom Thunder Heartbeat Taiko Gran Cassa Bass Drum Surdo Buk 대북, 팀파니 hits)의 치는 음 세기 15% 올림(127 까지). 롤(0.2초 안 넷 넘게 이어짐)은 첫 타만 셈.
+   2) 같은 때 울리고 있는 낮은 트랙(드럼 아님, 음 가운데가 G3 아래이고 한 박 넘게 길거나, E3 아래)의 CC11 을 그 타격 자리에서 -3 dB, 0.11초 -1.4 dB, 0.24초 제자리(사이드체인과 같은 결).
+   window.__LOWDUCK_OFF 로 끔 */
+window.__lowDuck=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.score||CX.app==='medi'||CX.amb5||CX.wamb||CX.loop||window.__LOWDUCK_OFF) return u8;
+  const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const ppq=((b[12]<<8)|b[13])||480; const dec=new TextDecoder('utf-8');
+  const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const CH=[];
+  while(p+8<=b.length){ const len=((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0; CH.push({trk:(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B), s:p, e:p+8+len}); p+=8+len; }
+  const parse=function(c){ const ev=[]; let q=c.s+8, st=0, abs=0, ord=0, eot=0; const vl=function(){ let v=0; do{ v=(v<<7)|(b[q]&0x7f); }while(b[q++]&0x80); return v; };
+    while(q<c.e){ abs+=vl(); const x=b[q]; if(x&0x80){ st=x; q++; }
+      if(st===0xFF){ const ty=b[q++]; const n=vl(); if(ty===0x2F){ eot=abs; q+=n; break; } ev.push({a:abs,o:ord++,meta:ty,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      if(st===0xF0||st===0xF7){ const n=vl(); ev.push({a:abs,o:ord++,sx:st,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:abs,o:ord++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
+    return {ev:ev, eot:Math.max(eot,abs)}; };
+  const T=CH.map(function(c){ if(!c.trk) return {raw:c}; const P=parse(c); const nE=P.ev.find(function(e){ return e.meta===3; }); return {ev:P.ev, eot:P.eot, nm:nE?dec.decode(new Uint8Array(nE.d)):''}; });
+  const tr=T.filter(function(t){ return t.ev; });
+  const TM=[]; tr.forEach(function(t){ t.ev.forEach(function(e){ if(e.meta===0x51 && e.d.length===3) TM.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2]}); }); }); TM.sort(function(x,y){ return x.a-y.a; }); if(!TM.length||TM[0].a>0) TM.unshift({a:0,us:500000});
+  const SG=[]; { let s=0, a=0, us=TM[0].us; TM.forEach(function(m){ s+=(m.a-a)*us/ppq/1e6; a=m.a; us=m.us; SG.push({a:a,s:s,us:us}); }); }
+  const sec=function(tk){ let g=SG[0]; for(let k=0;k<SG.length && SG[k].a<=tk;k++) g=SG[k]; return g.s+(tk-g.a)*g.us/ppq/1e6; };
+  const tick=function(sc){ let g=SG[0]; for(let k=0;k<SG.length && SG[k].s<=sc;k++) g=SG[k]; return Math.round(g.a+(sc-g.s)*1e6*ppq/g.us); };
+  const HIT=/Impact|Boom|Thunder|Heartbeat|Taiko|Gran Cassa|Bass Drum|Surdo|\bBuk\b|대북|Daebuk|Timpani hits/i, NOHIT=/Tremolo|Riser|Downlifter|먹먹|Muffle/i;
+  const isOn=function(e){ return e.st!=null && (e.st&0xF0)===0x90 && e.d[1]>0; };
+  const notesOf=function(t){ const N=[], open={}; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(e.st==null) return; const h=e.st&0xF0, k=(e.st&15)+':'+e.d[0];
+      if(h===0x90&&e.d[1]>0){ (open[k]=open[k]||[]).push(e); } else if(h===0x80||(h===0x90&&e.d[1]===0)){ const L=open[k]; if(L&&L.length){ const on=L.shift(); N.push({on:on, a:on.a, z:e.a, m:on.d[0], ch:on.st&15}); } } }); return N; };
+  const hits=[]; const hitT=[];
+  tr.forEach(function(t){ if(!HIT.test(t.nm) || NOHIT.test(t.nm)) return; const N=notesOf(t).filter(function(n){ return n.ch!==9 || /Taiko|Gran Cassa|Bass Drum|Surdo|Buk|대북/i.test(t.nm); }).sort(function(x,y){ return x.a-y.a; }); if(!N.length) return;
+    let lastS=-9, run=0; N.forEach(function(n){ const s=sec(n.a); if(s-lastS<0.2) run++; else run=0; lastS=s; if(run>=1) return;   /* 롤과 붙은 타는 첫 타만 */
+      n.on.d[1]=/Heartbeat|심장/i.test(t.nm)?Math.min(110, n.on.d[1]+30):Math.min(127, Math.max(n.on.d[1], Math.round(n.on.d[1]*1.15))); if(n.on.d[1]>=64) hits.push(s); });   /* 심장 고동은 세기 46~75 로 들리지 않았음(잰 것 0.0 dB): +30, 110 까지 */
+    hitT.push(t); });
+  if(!hits.length) return u8;
+  hits.sort(function(x,y){ return x-y; }); const H=hits.filter(function(s,i){ return i===0 || s-hits[i-1]>=0.18; });
+  const med=function(A){ const s=A.slice().sort(function(x,y){ return x-y; }); return s.length?s[Math.floor(s.length/2)]:0; };
+  const done=[];
+  tr.forEach(function(t){ if(hitT.indexOf(t)>=0) return; const N=notesOf(t); if(N.length<2) return; if(N.every(function(n){ return n.ch===9; })) return;
+    if(/Drum|Kit|Perc|Samulnori|Jing|Bak|Janggu|Hat|Cymbal|Riser|Impact|Downlifter|Crack|Beer Can|Conductor|Voice|Vocal|Choir|Geomungo|Gayageum|Yanggeum|Piano|Harp|Guitar|Marimba|Vibraphone|Celesta|Glock/i.test(t.nm)) return;   /* 뜯고 치는 악기는 CC11 로 소리가 꺾이니 뺌 */
+    { const mp=med(N.map(function(n){ return n.m; })), md=med(N.map(function(n){ return n.z-n.a; })); if(!(mp<52 || (mp<55 && md>=ppq))) return; }   /* 길게 깔린 낮은 소리, 또는 G#2 아래를 도는 베이스(펄스 베이스) */
+    const ch=N[0].ch; const C11=t.ev.filter(function(e){ return e.st!=null && (e.st&0xF0)===0xB0 && e.d[0]===11; }).sort(function(x,y){ return x.a-y.a; });
+    const at=function(tk){ let v=127; for(let k=0;k<C11.length && C11[k].a<=tk;k++) v=C11[k].d[1]; return v; };
+    const add=[]; let o=1e6;
+    H.forEach(function(s){ const a0=tick(s); if(!N.some(function(n){ return n.a<a0-ppq/8 && n.z>a0; })) return;
+      const a1=tick(s+0.11), a2=tick(s+0.24); const v0=at(a0), v2=at(a2);
+      if(C11.some(function(e){ return e.a>a0 && e.a<a2; })) return;   /* 이미 CC11 이 움직이는 자리는 그대로 */
+      add.push({a:a0,o:o++,st:0xB0|ch,d:[11,Math.max(1,Math.round(v0*0.708))]}); add.push({a:a1,o:o++,st:0xB0|ch,d:[11,Math.max(1,Math.round(v0*0.85))]}); add.push({a:a2,o:o++,st:0xB0|ch,d:[11,v2]}); });
+    if(add.length){ add.forEach(function(e){ t.ev.push(e); }); done.push(t.nm.split('|').pop().trim()+' '+(add.length/3)); } });
+  window.__lowDuckLast={hits:H.length, hitTracks:hitT.map(function(t){ return t.nm.split('|').pop().trim(); }), duck:done};
+  const out=Array.prototype.slice.call(b,0,8+hl); const vlqW=function(v,o){ const tt=[v&0x7f]; v>>=7; while(v>0){ tt.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<tt.length;k++) o.push(tt[k]); };
+  T.forEach(function(t){ if(t.raw){ for(let q=t.raw.s;q<t.raw.e;q++) out.push(b[q]); return; }
+    const rk=function(e){ if(e.meta!=null) return 0; if(e.st&&(e.st&0xF0)===0xB0) return 1; if(e.st&&((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0))) return 1.5; return 2; };
+    const E2=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0;
+    E2.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
+    vlqW(Math.max(0,t.eot-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
+  return new Uint8Array(out); }catch(e){ window.__lowDuckErr=String(e&&e.stack||e); return u8; } };
 window.__ATK_LEAD=[[/Stradivari Cello/i,65],[/Amati Viola/i,55],[/Stradivari Violin/i,40],[/Tenor Sax - Legato Soft/i,25],[/Tenor Sax - Legato Versatile/i,20],[/Solo Horn sustain/i,70],[/Orchestral Essentials\/1 Strings Arco/i,75]];
 window.__attackLead=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(!window.__shapeOn(CX) || CX.score) return u8;
   const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const ppq=((b[12]<<8)|b[13])||480; const dec=new TextDecoder('utf-8');
@@ -70451,8 +70781,12 @@ function eqFor(t, sp, opt){
   if(role==='mel' && !LOWF[fam] && fam!=='vocal'){ if(/^(piano|piano2|keys)$/.test(fam) && !beatX){ tg=80; lcWhy='full'; } else tg=Math.max(tg,120); }   /* ★ 2026-12-04 피아노 풍성함 80~200Hz 살림, 보컬 두께 120~250Hz 살림(보컬은 100) */
   if(fam==='vocal') lcWhy='vox';
   if(fam==='hat' && !beatX){ tg=Math.min(tg,200); lcWhy='hat'; }   /* ★ 2026-12-04 하이햇 금속 울림 200~500Hz 살림. 비트(808 이 빽빽함)는 300 그대로 */
-  if(airy && role!=='bass' && !LOWF[fam] && !drum) tg=Math.max(tg,80);
-  if(drum && /Low Tom|Toms|Frame Drum|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|Bodhran|\bBuk\b|Janggu|장구|북/i.test(t.name)) tg=Math.min(tg,40);   /* ★ 2026-10-18 감사: 낮은 북이 들어간 타악 트랙에 100 Hz 는 몸통을 깎음 */
+  const LOWHIT=/Impact|Boom|Thunder|Sub ?Drop|Heartbeat|심장|Kick|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|\bBuk\b|대북|Daebuk|북/i.test(t.name)||/^(kick|sub|timp|bigdrum)$/.test(fam);
+  if(airy && role!=='bass' && !LOWF[fam] && !drum && !LOWHIT) tg=Math.max(tg,80);
+  if(drum && /Low Tom|Toms|Frame Drum|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|Bodhran|\bBuk\b|Janggu|장구|북/i.test(t.name)) tg=Math.min(tg,40);
+  if(LOWHIT){ tg=Math.min(tg,25); lcWhy='lowhit'; }
+  if(role==='bass' || /^(bass|cb|tuba)$/.test(fam) || (/\b(Bass|Contrabass|Tuba)\b|Low Strings|Celli and Basses/i.test(t.name) && !/Bass Drum|Bass Clarinet/i.test(t.name))){ if(tg>30){ tg=30; lcWhy=lcWhy||'lowhit'; } }   /* 베이스 자리인데 다른 갈래 패치(뮤트 베이스 60, 국악기 150)로 잡혀 40~80 Hz 로 깎이던 것 */
+  if(fam==='drums' && t.lo<=36){ tg=Math.min(tg,30); lcWhy=lcWhy||'lowhit'; }   /* 킥이 든 드럼 킷 트랙(킥 따로 뽑지 않은 곡)은 40 Hz 대신 30 Hz */   /* ★ 2026-12-10 형 "저역 쿵쿵 효과 잘 안 들림, 전체 싹다": 잰 것(설명서 551 저역 트랙) 임팩트 Low Cut 100 Hz 9곡 50 Hz 3곡, 북 장구 큰북 40~60 Hz, 앰비언트 무대 임팩트는 80 Hz 위로 올라감. 쿵 하는 몸통(30~80 Hz)을 깎음 → 킥 서브 팀파니 큰북 북 임팩트 심장 고동은 25 Hz (가장 낮은 음 규칙은 그대로라 음 아래로는 안 감) */   /* ★ 2026-10-18 감사: 낮은 북이 들어간 타악 트랙에 100 Hz 는 몸통을 깎음 */
   let lc=tg; if(!drum && t.lo<128) lc=Math.min(tg, niceFloor(hz(t.lo)*0.8));
   const E=[{b:1, hz:lc, slope:12, why:lcWhy||undefined}];
   const inf=t.info||{};
@@ -71783,7 +72117,7 @@ window.__guideHTML=function(opt){
     const fxl=(t.fx||[]).map(function(f){ return t.pb?R(f.name+' 켬')+' '+Gr('(값 아래)'):Gr(f.name+' 켜기 (아래)'); });
     const panC=(function(){ const P=t.cc10||[]; if(!P.length) return 'Pan '+B('0')+' '+Gr('(가운데)'); const S={}; P.forEach(function(v){ S[v]=1; }); if(Object.keys(S).length>2){ const sg=function(x){ x-=64; return x>0?'+'+x:String(x); }; const mn=Math.min.apply(null,P), mx=Math.max.apply(null,P); return 'Pan '+B('움직임')+' '+Gr('(MIDI 에 그린 흐름, 처음 '+sg(P[0])+', '+sg(mn)+' 에서 '+sg(mx)+' 사이를 오감. 트랙 Pan 노브는 손대지 않음)'); } const v=P[0]-64; return 'Pan '+B(v>0?'+'+v:String(v))+' '+Gr(v===0?'(가운데)':(v<0?'(왼쪽)':'(오른쪽)'))+((WF && v!==0)?WB('<br>'+Gr('(바운스에 담김. 오디오 트랙 노브는 0)')):''); })();   /* ★ 2026-10-29 형: 팬이 설명서에 보이게(값은 MIDI 맨 앞 CC10, 로직 Pan 노브 숫자) */
     const volC=(t.cc7n>2)?'<br>'+Gr('볼륨 흐름은 MIDI CC7 '+(WF?WB('(바운스에 담김)')+WM('(재생할 때 페이더가 움직임)'):'(바운스에 담김)')):'';
-    mrows+=head+'<td>'+(t.v7?('페이더 '+B(t.gain||'0 dB')+'<br>'+Gr((WF?WM('(MIDI CC7, 저절로)')+WB('(MIDI CC7, 바운스에 담김. 오디오 트랙 페이더는 0 dB)'):'(MIDI CC7, 저절로)')+' Gain 0 dB 에서 귀로')):(t.gain?B(t.gain):Gr('0 dB 그대로')))+volC+'</td><td>'+(t.pb?(Gr('패치 그대로')+(t.pb.lcEx?'<br>'+bd(1)+' '+R('Low Cut '+t.pb.lcEx+' Hz')+' '+Gr('(패치 '+((t.pb.eq.find(function(e){ return e.b===1; })||{}).hz)+' Hz 에서 낮춤, '+({full:'피아노 풍성함 80~200 Hz 살림', vox:'보컬 두께 120~250 Hz 살림', hat:'하이햇 금속 울림 200~500 Hz 살림'}[t.pb.lcWhy]||'가장 낮은 음')+')'):'')+t.pb.notch.map(function(e){ return '<br>'+R(eqTxt(e))+(e.why==='notch'?' '+Gr('(이 곡 울림 잡기)'):''); }).join('')):t.eq.map(eqTxt).join('<br>'))+(fxl.length?'<br>'+fxl.join('<br>'):'')+'</td>'+(usesComp?'<td>'+(t.pb?(t.comp?((t.pb.row.compOn && !t.pb.compOwn)?Gr('패치 그대로 (켜짐)'):R('켬')+' '+(t.pb.compOwn?'<br>'+compTxt(t.comp):Gr('(패치 값)')))+(t.info.side?'<br>':''):(t.pb.row.compOn?R('끄기'):(t.info.side?'':Gr('끔 그대로')))):(t.comp?compTxt(t.comp)+(t.info.side?'<br>':''):(t.info.side?'':Gr('끔'))))+(t.info.side?R('사이드체인')+' 킥 '+B(t.info.side+' dB')+' '+Gr('(아래)'):'')+'</td>':'')+'<td>'+panC+'<br>Spread '+(t.pb?Gr('패치 그대로'):B(t.spread.toFixed(2)))+'</td><td>'
+    mrows+=head+'<td>'+(t.v7?('페이더 '+B(t.gain||'0 dB')+'<br>'+Gr((WF?WM('(MIDI CC7, 저절로)')+WB('(MIDI CC7, 바운스에 담김. 오디오 트랙 페이더는 0 dB)'):'(MIDI CC7, 저절로)')+' Gain 0 dB 에서 귀로')):(t.gain?B(t.gain):Gr('0 dB 그대로')))+volC+'</td><td>'+(t.pb?(Gr('패치 그대로')+(t.pb.lcEx?'<br>'+bd(1)+' '+R('Low Cut '+t.pb.lcEx+' Hz')+' '+Gr('(패치 '+((t.pb.eq.find(function(e){ return e.b===1; })||{}).hz)+' Hz 에서 낮춤, '+({full:'피아노 풍성함 80~200 Hz 살림', vox:'보컬 두께 120~250 Hz 살림', hat:'하이햇 금속 울림 200~500 Hz 살림', lowhit:'쿵 하는 몸통 30~80 Hz 살림'}[t.pb.lcWhy]||'가장 낮은 음')+')'):'')+t.pb.notch.map(function(e){ return '<br>'+R(eqTxt(e))+(e.why==='notch'?' '+Gr('(이 곡 울림 잡기)'):''); }).join('')):t.eq.map(eqTxt).join('<br>'))+(fxl.length?'<br>'+fxl.join('<br>'):'')+'</td>'+(usesComp?'<td>'+(t.pb?(t.comp?((t.pb.row.compOn && !t.pb.compOwn)?Gr('패치 그대로 (켜짐)'):R('켬')+' '+(t.pb.compOwn?'<br>'+compTxt(t.comp):Gr('(패치 값)')))+(t.info.side?'<br>':''):(t.pb.row.compOn?R('끄기'):(t.info.side?'':Gr('끔 그대로')))):(t.comp?compTxt(t.comp)+(t.info.side?'<br>':''):(t.info.side?'':Gr('끔'))))+(t.info.side?R('사이드체인')+' 킥 '+B(t.info.side+' dB')+' '+Gr('(아래)'):'')+'</td>':'')+'<td>'+panC+'<br>Spread '+(t.pb?Gr('패치 그대로'):B(t.spread.toFixed(2)))+'</td><td>'
       +(t.space==null?R('Space 끄기'):'Space '+B(t.space+' dB'))+(usesAir?'<br>'+(t.air!=null?'Air '+B(t.air+' dB'):Gr('Air 끔')):'')+(t.space!=null&&t.dist!=null?'<br>'+R('거리 '+t.dist+' dB'):'')+(t.space!=null&&t.msend!=null?'<br>'+R('선율 '+t.msend+' dB'):'')+((opt.__dly && opt.__dly.t===t)?'<br>'+R('딜레이 Bus 5 '+opt.__dly.db+' dB'):'')+'</td></tr>'; });
   /* ★ 2026-11-09 extra 줄: first 는 표 맨 위(MIDI 에 없는 오디오 트랙 같은 것), cells{gain,eq,comp,dm,send} 면 칸마다, pat 는 패치 칸 */
   const exRow=function(e){ return '<tr><td class="c"><input type="checkbox"></td><td>'+esc(e.n||'+')+'</td><td class="t">'+esc(e.ko||'')+(e.tail?'<br>'+Gr(esc(e.tail)):'')+'</td><td>'+(e.rec||'')+(e.alt?'<br>'+Gr('다른 후보: '+esc(e.alt)):'')+(e.set?'<div class="g" style="margin-top:4px">'+e.set+'</div>':'')+'</td>'+(hasP?'<td class="pt">'+(e.pat||'')+'</td>':'')
@@ -72640,7 +72974,7 @@ window.__breathTempo=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.l
     E2.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
     vlqW(Math.max(0,t.eot-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
   return new Uint8Array(out); }catch(e){ window.__breathErr=String(e&&e.stack||e); return u8; } };
-(function(){ const _ca=window.__ccAlign; if(_ca && !_ca.__br){ const f=function(u8,opt){ let r=_ca(u8,opt); if(window.__susFix) r=window.__susFix(r); if(window.__bandLayer) r=window.__bandLayer(r); if(window.__melFix) r=window.__melFix(r); if(window.__arrange) r=window.__arrange(r); if(window.__buildUp) r=window.__buildUp(r); r=window.__breathTempo?window.__breathTempo(r):r; if(window.__soloShape) r=window.__soloShape(r); if(window.__attackLead) r=window.__attackLead(r); r=window.__oeModFill?window.__oeModFill(r):r; return window.__crLegVel?window.__crLegVel(r):r; }; f.__br=true; f.__er=true; f.__gi=true; f.__at=true; f.__dv=true; f.__sc=true; window.__ccAlign=f; } })();
+(function(){ const _ca=window.__ccAlign; if(_ca && !_ca.__br){ const f=function(u8,opt){ let r=_ca(u8,opt); if(window.__susFix) r=window.__susFix(r); if(window.__bandLayer) r=window.__bandLayer(r); if(window.__melFix) r=window.__melFix(r); if(window.__arrange) r=window.__arrange(r); if(window.__buildUp) r=window.__buildUp(r); r=window.__breathTempo?window.__breathTempo(r):r; if(window.__soloShape) r=window.__soloShape(r); if(window.__swingUnify) r=window.__swingUnify(r); if(window.__attackLead) r=window.__attackLead(r); r=window.__oeModFill?window.__oeModFill(r):r; r=window.__crLegVel?window.__crLegVel(r):r; return window.__lowDuck?window.__lowDuck(r):r; }; f.__br=true; f.__er=true; f.__gi=true; f.__at=true; f.__dv=true; f.__sc=true; window.__ccAlign=f; } })();
 
 /* ★ 2026-11-27 11:43 형 "모든 곡을 그래라는 건 아니야. 다채롭게. 그리고 이런 거 다른 앱과 장르 반영해": 후렴 앞 고조(Play 밴드 멜로디 앱).
    구간 표지(Chorus, Highlight, Hook, 후렴, 훅, 절정)로 들어가는 자리 앞 한두 마디(빠르기 110 넘으면 한 마디)에서 반주 트랙만 리듬꼴을 바꿈. 음은 그 트랙이 그때 울리던 음 그대로(화음이 바뀌지 않음), 선율 트랙과 타악은 건드리지 않음.
@@ -72939,6 +73273,112 @@ window.__soloShape=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(!windo
    바이올린 75~90, 소프트 10~105, 버서타일 30~70, 호른 140~255, OE 현 255~465.
    __attackLead(독주곡 solo 장르, 악보 MIDI 는 빼고, 맨 끝): 그 트랙의 음과 CC 와 벤드를 통째로 아래 ms 만큼 앞으로(트랙 딜레이와 같음, 이음 관계 그대로). 0 앞으로는 안 감. */
 /* 22:39 형 "이건 너무 빨라" → 잰 몸통 자리(-10dB)의 반쯤으로 */
+/* ★ 2026-12-10 형 "고치자"(박자 전수 claude/박자_템포_전수_1210.md): 드럼 뒷 8분과 가락 악기 뒷 8분이 장르마다 다른 표(SWING, SWING_G, 곡 스윙, 리듬 sw)에서 와서 33~130ms 어긋남.
+   __swingUnify(맨 끝, 앞당김 __attackLead 앞): x/4 곡이고 드럼(채널 10)이 있으면, 박 안 0.47~0.73 자리(뒷 8분, 스윙 자리)의 음 머리를 모아
+   드럼 가운데값을 그 곡 자리로 정함(가락 악기 반 넘게 곧은 0.50 이면 곡 전체를 곧게, 스윙 장르는 가락 악기 자리로). 트랙마다 그 자리 음 가운데값을 그 곡 자리로 옮김(트랙 안 흩어 치기와 사람 손맛 간격은 그대로, 노트 오프도 같이). 8틱(480 기준) 안 차이는 그대로 */
+window.__swingUnify=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.score||CX.app==='medi'||CX.amb5||CX.wamb||CX.loop||window.__SWU_OFF) return u8;
+  const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const ppq=((b[12]<<8)|b[13])||480;
+  const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const CH=[];
+  while(p+8<=b.length){ const len=((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0; CH.push({trk:(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B), s:p, e:p+8+len}); p+=8+len; }
+  const parse=function(c){ const ev=[]; let q=c.s+8, st=0, abs=0, ord=0, eot=0; const vl=function(){ let v=0; do{ v=(v<<7)|(b[q]&0x7f); }while(b[q++]&0x80); return v; };
+    while(q<c.e){ abs+=vl(); const x=b[q]; if(x&0x80){ st=x; q++; }
+      if(st===0xFF){ const ty=b[q++]; const n=vl(); if(ty===0x2F){ eot=abs; q+=n; break; } ev.push({a:abs,o:ord++,meta:ty,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      if(st===0xF0||st===0xF7){ const n=vl(); ev.push({a:abs,o:ord++,sx:st,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:abs,o:ord++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
+    return {ev:ev, eot:Math.max(eot,abs)}; };
+  const T=CH.map(function(c){ if(!c.trk) return {raw:c}; const P=parse(c); return {ev:P.ev, eot:P.eot}; });
+  const tr=T.filter(function(t){ return t.ev; });
+  let comp=false; tr.forEach(function(t){ t.ev.forEach(function(e){ if(e.meta===0x58 && e.d.length>=2 && e.d[1]!==2) comp=true; }); }); if(comp) return u8;
+  const lo=Math.round(ppq*0.47), hi=Math.round(ppq*0.73), E8=Math.round(ppq/2);
+  const isOn=function(e){ return e.st!=null && (e.st&0xF0)===0x90 && e.d[1]>0; };
+  const inW=function(a){ const r=a%ppq; return r>=lo && r<=hi; };
+  const med=function(A){ const s=A.slice().sort(function(x,y){ return x-y; }); return s.length?s[Math.floor(s.length/2)]:null; };
+  const dr=[], pi=[]; tr.forEach(function(t){ t.ev.forEach(function(e){ if(!isOn(e) || !inW(e.a)) return; if((e.st&0x0F)===9) dr.push(e.a%ppq); else if(e.d[0]>=24) pi.push(e.a%ppq); }); });
+  if(dr.length<8) return u8;
+  let tgt=med(dr); const straightP=pi.filter(function(r){ return Math.abs(r-E8)<=6; }).length; if(pi.length>=8 && straightP>=pi.length*0.5) tgt=E8; { const g=String(CX.genre||CX.style||''); if(/^(jazz|ambjazz|bigband|blues|gypsy|swing)$/.test(g) && pi.length>=8){ const pm=med(pi); if(pm>=ppq*0.55) tgt=pm; } }   /* 스윙이 어법인 장르는 가락 악기 스윙 자리로 드럼을 맞춤(빅밴드 드럼이 곧게 나와 곡 전체가 곧아지던 것) */
+  const done=[];
+  tr.forEach(function(t,ti){ const W=t.ev.filter(function(e){ return isOn(e) && inW(e.a); }); if(W.length<3) return;
+    const isDr=W.every(function(e){ return (e.st&0x0F)===9; });
+    /* 자리 묶음: 한 트랙 안에도 곧은 0.50 과 스윙 0.56 이 섞여 있어(헝가리안 베이스) 15틱 넘게 벌어진 자리마다 따로 묶고, 묶음마다 가운데값을 곡 자리로(묶음 안 흩어 치기는 그대로) */
+    const ps=W.map(function(e){ return e.a%ppq; }).sort(function(x,y){ return x-y; }); const GAP=Math.round(ppq*15/480); const CL=[]; ps.forEach(function(v){ const c=CL[CL.length-1]; if(c && v-c[c.length-1]<=GAP) c.push(v); else CL.push([v]); });
+    const tri=t.ev.filter(function(e){ if(!isOn(e)) return false; const r=e.a%ppq; return r>=ppq*0.31 && r<=ppq*0.355; }).length;   /* 셋잇단(1/3 자리)과 같이 오는 2/3 자리는 셋잇단이라 옮기지 않음 */
+    const shOf=function(pos){ const c=CL.find(function(c){ return pos>=c[0] && pos<=c[c.length-1]; }); if(!c || c.length<3) return 0; { const cm=c[Math.floor(c.length/2)]; if(cm>=ppq*0.64 && cm<=ppq*0.69 && tri>=c.length*0.5) return 0; } const sh=tgt-c[Math.floor(c.length/2)]; return Math.abs(sh)<=8?0:sh; };
+    if(!ps.some(function(v){ return shOf(v)!==0; })) return; let nsh=0;
+    const open={}; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(e.st==null) return; const h=e.st&0xF0; const k=(e.st&0x0F)+':'+e.d[0];
+      if(h===0x90 && e.d[1]>0){ const sh=inW(e.a)?shOf(e.a%ppq):0; if(sh){ e.a=Math.max(0,e.a+sh); nsh++; } (open[k]=open[k]||[]).push(sh); return; }
+      if(h===0x80 || (h===0x90 && e.d[1]===0)){ const L=open[k]; const s2=(L&&L.length)?L.shift():0; if(s2) e.a=Math.max(0,e.a+s2); } });
+    done.push((isDr?'dr ':'')+ti+' '+nsh); });
+  /* 곡 자리가 스윙이면 16분 뒷박(0.25 0.75)에 곧게 앉은 묶음도 드럼(16분 뒷박은 8분 뒷박 미는 만큼의 반)과 같이 반만 밂. 0.75 가 곧게 남으면 0.6 뒤 0.75 가 붙어 절뚝거림 */
+  if(tgt>E8+8){ const d16=Math.round((tgt-E8)/2), q1=Math.round(ppq/4), q3=Math.round(ppq*3/4); tr.forEach(function(t,ti){ const W=t.ev.filter(function(e){ if(!isOn(e)) return false; const r=e.a%ppq; return Math.abs(r-q1)<=6 || Math.abs(r-q3)<=6; }); if(W.length<3) return;
+    const tri=t.ev.filter(function(e){ if(!isOn(e)) return false; const r=e.a%ppq; return r>=ppq*0.31 && r<=ppq*0.355; }).length; if(tri>=W.length*0.5) return;
+    const open={}; let k16=0; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(e.st==null) return; const h=e.st&0xF0; const k=(e.st&0x0F)+':'+e.d[0];
+      if(h===0x90 && e.d[1]>0){ const r=e.a%ppq; const sh=(Math.abs(r-q1)<=6 || Math.abs(r-q3)<=6)?d16:0; if(sh){ e.a+=sh; k16++; } (open[k]=open[k]||[]).push(sh); return; }
+      if(h===0x80 || (h===0x90 && e.d[1]===0)){ const L=open[k]; const s2=(L&&L.length)?L.shift():0; if(s2) e.a=e.a+s2; } });
+    if(k16) done.push(ti+' 16th '+k16); }); }
+  window.__swingUnifyLast={tgt:tgt, dr:med(dr), n:done};
+  if(!done.length) return u8;
+  const out=Array.prototype.slice.call(b,0,8+hl); const vlqW=function(v,o){ const tt=[v&0x7f]; v>>=7; while(v>0){ tt.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<tt.length;k++) o.push(tt[k]); };
+  T.forEach(function(t){ if(t.raw){ for(let q=t.raw.s;q<t.raw.e;q++) out.push(b[q]); return; }
+    const rk=function(e){ if(e.meta!=null) return 0; if(e.st&&(e.st&0xF0)===0xB0) return 1; if(e.st&&((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0))) return 1.5; return 2; };
+    const E2=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0;
+    E2.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
+    vlqW(Math.max(0,t.eot-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
+  return new Uint8Array(out); }catch(e){ window.__swingUnifyErr=String(e&&e.stack||e); return u8; } };
+/* ★ 2026-12-10 형 "괴물에서 밑에 저역대가 잘 안 들리는데 쿵쿵 이런거나 효과들이", "저역 문제는 전체 다 고쳐야, 아예 싹다".
+   잰 것(괴물 A B 전체 mp3, 맞대어 친 순간 대역 크기 오름): 심장 팀파니 0.0 dB(안 들림), 북 60~120 Hz +1.9 dB, 임팩트 30~60 Hz -1.4 dB. 리미터 눌림 0.014% 라 리미터 탓 아님.
+   북 팀파니 임팩트가 칠 때 펄스 베이스 저음 현 서브 드론 같은 길게 깔린 낮은 소리가 그 자리(40~150 Hz)를 덮음.
+   __lowDuck(맨 끝, 악보 MIDI 와 명상 앰비언트 루프 빼고 모든 앱):
+   1) 큰 저역 타격 트랙(Impact Boom Thunder Heartbeat Taiko Gran Cassa Bass Drum Surdo Buk 대북, 팀파니 hits)의 치는 음 세기 15% 올림(127 까지). 롤(0.2초 안 넷 넘게 이어짐)은 첫 타만 셈.
+   2) 같은 때 울리고 있는 낮은 트랙(드럼 아님, 음 가운데가 G3 아래이고 한 박 넘게 길거나, E3 아래)의 CC11 을 그 타격 자리에서 -3 dB, 0.11초 -1.4 dB, 0.24초 제자리(사이드체인과 같은 결).
+   window.__LOWDUCK_OFF 로 끔 */
+window.__lowDuck=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.score||CX.app==='medi'||CX.amb5||CX.wamb||CX.loop||window.__LOWDUCK_OFF) return u8;
+  const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const ppq=((b[12]<<8)|b[13])||480; const dec=new TextDecoder('utf-8');
+  const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const CH=[];
+  while(p+8<=b.length){ const len=((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0; CH.push({trk:(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B), s:p, e:p+8+len}); p+=8+len; }
+  const parse=function(c){ const ev=[]; let q=c.s+8, st=0, abs=0, ord=0, eot=0; const vl=function(){ let v=0; do{ v=(v<<7)|(b[q]&0x7f); }while(b[q++]&0x80); return v; };
+    while(q<c.e){ abs+=vl(); const x=b[q]; if(x&0x80){ st=x; q++; }
+      if(st===0xFF){ const ty=b[q++]; const n=vl(); if(ty===0x2F){ eot=abs; q+=n; break; } ev.push({a:abs,o:ord++,meta:ty,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      if(st===0xF0||st===0xF7){ const n=vl(); ev.push({a:abs,o:ord++,sx:st,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:abs,o:ord++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
+    return {ev:ev, eot:Math.max(eot,abs)}; };
+  const T=CH.map(function(c){ if(!c.trk) return {raw:c}; const P=parse(c); const nE=P.ev.find(function(e){ return e.meta===3; }); return {ev:P.ev, eot:P.eot, nm:nE?dec.decode(new Uint8Array(nE.d)):''}; });
+  const tr=T.filter(function(t){ return t.ev; });
+  const TM=[]; tr.forEach(function(t){ t.ev.forEach(function(e){ if(e.meta===0x51 && e.d.length===3) TM.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2]}); }); }); TM.sort(function(x,y){ return x.a-y.a; }); if(!TM.length||TM[0].a>0) TM.unshift({a:0,us:500000});
+  const SG=[]; { let s=0, a=0, us=TM[0].us; TM.forEach(function(m){ s+=(m.a-a)*us/ppq/1e6; a=m.a; us=m.us; SG.push({a:a,s:s,us:us}); }); }
+  const sec=function(tk){ let g=SG[0]; for(let k=0;k<SG.length && SG[k].a<=tk;k++) g=SG[k]; return g.s+(tk-g.a)*g.us/ppq/1e6; };
+  const tick=function(sc){ let g=SG[0]; for(let k=0;k<SG.length && SG[k].s<=sc;k++) g=SG[k]; return Math.round(g.a+(sc-g.s)*1e6*ppq/g.us); };
+  const HIT=/Impact|Boom|Thunder|Heartbeat|Taiko|Gran Cassa|Bass Drum|Surdo|\bBuk\b|대북|Daebuk|Timpani hits/i, NOHIT=/Tremolo|Riser|Downlifter|먹먹|Muffle/i;
+  const isOn=function(e){ return e.st!=null && (e.st&0xF0)===0x90 && e.d[1]>0; };
+  const notesOf=function(t){ const N=[], open={}; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(e.st==null) return; const h=e.st&0xF0, k=(e.st&15)+':'+e.d[0];
+      if(h===0x90&&e.d[1]>0){ (open[k]=open[k]||[]).push(e); } else if(h===0x80||(h===0x90&&e.d[1]===0)){ const L=open[k]; if(L&&L.length){ const on=L.shift(); N.push({on:on, a:on.a, z:e.a, m:on.d[0], ch:on.st&15}); } } }); return N; };
+  const hits=[]; const hitT=[];
+  tr.forEach(function(t){ if(!HIT.test(t.nm) || NOHIT.test(t.nm)) return; const N=notesOf(t).filter(function(n){ return n.ch!==9 || /Taiko|Gran Cassa|Bass Drum|Surdo|Buk|대북/i.test(t.nm); }).sort(function(x,y){ return x.a-y.a; }); if(!N.length) return;
+    let lastS=-9, run=0; N.forEach(function(n){ const s=sec(n.a); if(s-lastS<0.2) run++; else run=0; lastS=s; if(run>=1) return;   /* 롤과 붙은 타는 첫 타만 */
+      n.on.d[1]=/Heartbeat|심장/i.test(t.nm)?Math.min(110, n.on.d[1]+30):Math.min(127, Math.max(n.on.d[1], Math.round(n.on.d[1]*1.15))); if(n.on.d[1]>=64) hits.push(s); });   /* 심장 고동은 세기 46~75 로 들리지 않았음(잰 것 0.0 dB): +30, 110 까지 */
+    hitT.push(t); });
+  if(!hits.length) return u8;
+  hits.sort(function(x,y){ return x-y; }); const H=hits.filter(function(s,i){ return i===0 || s-hits[i-1]>=0.18; });
+  const med=function(A){ const s=A.slice().sort(function(x,y){ return x-y; }); return s.length?s[Math.floor(s.length/2)]:0; };
+  const done=[];
+  tr.forEach(function(t){ if(hitT.indexOf(t)>=0) return; const N=notesOf(t); if(N.length<2) return; if(N.every(function(n){ return n.ch===9; })) return;
+    if(/Drum|Kit|Perc|Samulnori|Jing|Bak|Janggu|Hat|Cymbal|Riser|Impact|Downlifter|Crack|Beer Can|Conductor|Voice|Vocal|Choir|Geomungo|Gayageum|Yanggeum|Piano|Harp|Guitar|Marimba|Vibraphone|Celesta|Glock/i.test(t.nm)) return;   /* 뜯고 치는 악기는 CC11 로 소리가 꺾이니 뺌 */
+    { const mp=med(N.map(function(n){ return n.m; })), md=med(N.map(function(n){ return n.z-n.a; })); if(!(mp<52 || (mp<55 && md>=ppq))) return; }   /* 길게 깔린 낮은 소리, 또는 G#2 아래를 도는 베이스(펄스 베이스) */
+    const ch=N[0].ch; const C11=t.ev.filter(function(e){ return e.st!=null && (e.st&0xF0)===0xB0 && e.d[0]===11; }).sort(function(x,y){ return x.a-y.a; });
+    const at=function(tk){ let v=127; for(let k=0;k<C11.length && C11[k].a<=tk;k++) v=C11[k].d[1]; return v; };
+    const add=[]; let o=1e6;
+    H.forEach(function(s){ const a0=tick(s); if(!N.some(function(n){ return n.a<a0-ppq/8 && n.z>a0; })) return;
+      const a1=tick(s+0.11), a2=tick(s+0.24); const v0=at(a0), v2=at(a2);
+      if(C11.some(function(e){ return e.a>a0 && e.a<a2; })) return;   /* 이미 CC11 이 움직이는 자리는 그대로 */
+      add.push({a:a0,o:o++,st:0xB0|ch,d:[11,Math.max(1,Math.round(v0*0.708))]}); add.push({a:a1,o:o++,st:0xB0|ch,d:[11,Math.max(1,Math.round(v0*0.85))]}); add.push({a:a2,o:o++,st:0xB0|ch,d:[11,v2]}); });
+    if(add.length){ add.forEach(function(e){ t.ev.push(e); }); done.push(t.nm.split('|').pop().trim()+' '+(add.length/3)); } });
+  window.__lowDuckLast={hits:H.length, hitTracks:hitT.map(function(t){ return t.nm.split('|').pop().trim(); }), duck:done};
+  const out=Array.prototype.slice.call(b,0,8+hl); const vlqW=function(v,o){ const tt=[v&0x7f]; v>>=7; while(v>0){ tt.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<tt.length;k++) o.push(tt[k]); };
+  T.forEach(function(t){ if(t.raw){ for(let q=t.raw.s;q<t.raw.e;q++) out.push(b[q]); return; }
+    const rk=function(e){ if(e.meta!=null) return 0; if(e.st&&(e.st&0xF0)===0xB0) return 1; if(e.st&&((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0))) return 1.5; return 2; };
+    const E2=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0;
+    E2.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
+    vlqW(Math.max(0,t.eot-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
+  return new Uint8Array(out); }catch(e){ window.__lowDuckErr=String(e&&e.stack||e); return u8; } };
 window.__ATK_LEAD=[[/Stradivari Cello/i,65],[/Amati Viola/i,55],[/Stradivari Violin/i,40],[/Tenor Sax - Legato Soft/i,25],[/Tenor Sax - Legato Versatile/i,20],[/Solo Horn sustain/i,70],[/Orchestral Essentials\/1 Strings Arco/i,75]];
 window.__attackLead=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(!window.__shapeOn(CX) || CX.score) return u8;
   const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const ppq=((b[12]<<8)|b[13])||480; const dec=new TextDecoder('utf-8');
@@ -91472,7 +91912,7 @@ function __smoothCCEvents(list, getT, getCC, getVal, getCh, make, maxGapTicks, s
               } else { const dr=(_rhD.drums&&(_rhD.drums.kick||_rhD.drums.snare||_rhD.drums.hat||_rhD.drums.hatOpen))?_rhD.drums:(DRUMS[gsel]||{});
                 /* ★ 곡마다 스윙을 새로 뽑는다(__songSwing) — 장르 고정이면 여섯 곡이 전부 같은 결이 된다.
          곡 리듬 자체가 셔플이면(rh.sw) 그것이 우선. */
-    const six=measure/16; const sw=(/\/8(\s|$)/.test(String((typeof currentSig!=='undefined'&&currentSig)||''))?0:(rh.sw!=null?rh.sw:((window.__songSwing!=null)?window.__songSwing:(SWING[gsel]||0))));   /* 2026-09-26 겹박자는 0. 곡이 정박(0)으로 뽑혔으면 드럼도 정박 (반주와 같은 규칙, GRIDCHK neosoul jazz) */ const swingG=(sw>0) && !(sw<1 && sw<=0.52);   /* ★ 2026-09-26 비율 값 0.5 는 정박이다 (드럼이 0.5 를 스윙으로 알고 하이햇을 밀었다, 꾸러미 neosoul) */
+    const six=measure/16; const _swR=(/\/8(\s|$)/.test(String((typeof currentSig!=='undefined'&&currentSig)||''))?0:(function(){ const cv=function(v){ return (v>0&&v<0.5)?0.5+v/4:(v||0); }; const a=window.__songSwing; if(a>0) return a; if(rh.sw>0) return cv(rh.sw); return (a==null)?cv(SWING[gsel]||0):0; })()); const sw=(_swR>0.5)?(_swR-0.5)*4:0;   /* ★ 2026-12-10 형 "고치자"(박자 전수): 드럼이 스윙 비율(0.56 0.59 0.6 등)을 16분 미는 배수로 써서 뒷 8분이 0.64~0.65 에 앉고 가락 악기(비율 그대로, (비율-0.5)*4)와 33~130ms 어긋남(시티팝 도리안 알앤비 레게 네오소울 헝가리안). 가락 쪽과 같은 차례(곡 스윙 > 리듬 > 장르)로 비율을 얻어 같은 눈금으로 바꿈. 0.5 아래 값(0.3 0.35 0.4)은 예전 배수라 비율로 옮김 */   /* 2026-09-26 겹박자는 0. 곡이 정박(0)으로 뽑혔으면 드럼도 정박 (반주와 같은 규칙, GRIDCHK neosoul jazz) */ const swingG=(_swR>0.52);   /* ★ 2026-09-26 비율 값 0.5 는 정박이다 (드럼이 0.5 를 스윙으로 알고 하이햇을 밀었다, 꾸러미 neosoul) */
                 const stk=(sl)=>{ let tm=sl*six; if(sw>0){ if(sl%2===0){ if((sl/2)%2===1) tm+=sw*six; } else { tm+=sw*0.5*six; } } return Math.round(tm); }; // 스윙: 8분 뒷박(slot 2·6·10·14)과 16분 뒷박 모두 밀기 — 컴핑용 slotTime과 동일 규칙
                 const hasP=(dr.kick&&dr.kick.length)||(dr.snare&&dr.snare.length)||(dr.hat&&dr.hat.length)||(dr.hatOpen&&dr.hatOpen.length);
                 if(hasP){
@@ -95792,7 +96232,7 @@ function __smoothCCEvents(list, getT, getCC, getVal, getCh, make, maxGapTicks, s
             const _barsR=Math.max(1, Math.round((_lastR-PAD)/_bqR));
             if(_onsR.length/_barsR < 12){
               /* 곡 스윙이 켜지면 반주 8분 뒷박도 함께 민다 — 드럼만 스윙하면 GRIDCHK 가 '유율은 정박'으로 잡는다 */
-              try{ const _sw2=(/\/8(\s|$)/.test(String((typeof currentSig!=='undefined'&&currentSig)||''))?0:((window.__songSwing||0) || (function(){ try{ const r=defaultRhythm(); if(r&&r.sw>0) return r.sw; return (window.__songSwing==null)?(SWING[gsel]||0):0; }catch(e){ return 0; } })()));   /* 드럼과 같은 규칙, 겹박자는 0 */
+              try{ const _sw2=(/\/8(\s|$)/.test(String((typeof currentSig!=='undefined'&&currentSig)||''))?0:((window.__songSwing||0) || (function(){ try{ const r=defaultRhythm(); if(r&&r.sw>0) return (r.sw<0.5?0.5+r.sw/4:r.sw); return (window.__songSwing==null)?((SWING[gsel]||0)>0&&(SWING[gsel]||0)<0.5?0.5+SWING[gsel]/4:(SWING[gsel]||0)):0; }catch(e){ return 0; } })()));   /* 드럼과 같은 규칙, 겹박자는 0 */
                 try{ window.__SW2=(window.__SW2||[]); window.__SW2.push([grp.key,_sw2]); }catch(_){}
                 if(_sw2>0){ const E2=Math.round(TPQ/2), sft=Math.round((TPQ/4)*((_sw2-0.5)*4));
                   const byN2={}; ev.forEach(function(o){ if(o.on===0) (byN2[o.note]=byN2[o.note]||[]).push(o); });
@@ -95904,7 +96344,7 @@ function __smoothCCEvents(list, getT, getCC, getVal, getCh, make, maxGapTicks, s
          ★ 반드시 **리듬형 변주(mode 3 = 8분 격자 스냅) 뒤**에 와야 한다 — 앞에 두면 밀어놓은 것을 8분 정박으로 되돌린다.
            (실측 jazz 피아노가 스윙 곡인데 0.0·0.5 정박이었다) */
       try{
-        const _swA=(/\/8(\s|$)/.test(String((typeof currentSig!=='undefined'&&currentSig)||''))?0:(function(){ try{ const a=(window.__songSwing||0); if(a>0) return a; const r=defaultRhythm(); if(r&&r.sw>0) return r.sw; return (window.__songSwing==null)?(SWING[gsel]||0):0; }catch(e){ return 0; } })());   /* 드럼과 같은 규칙: 곡별 스윙을 안 뽑는 장르는 장르 기본 스윙 */
+        const _swA=(/\/8(\s|$)/.test(String((typeof currentSig!=='undefined'&&currentSig)||''))?0:(function(){ try{ const a=(window.__songSwing||0); if(a>0) return a; const r=defaultRhythm(); if(r&&r.sw>0) return (r.sw<0.5?0.5+r.sw/4:r.sw); return (window.__songSwing==null)?((SWING[gsel]||0)>0&&(SWING[gsel]||0)<0.5?0.5+SWING[gsel]/4:(SWING[gsel]||0)):0; }catch(e){ return 0; } })());   /* 드럼과 같은 규칙: 곡별 스윙을 안 뽑는 장르는 장르 기본 스윙 */
         /* 드럼은 자체 스윙 처리가 있다 — 여기서 또 밀면 같은 음이 겹친다(GUARD rock 61건) */
         const _skipA=new Set(['drums','kickonly','pad','choir','drone','sub','timpani','orchcym','warperc','fx','riser']);
         if(_swA>0 && !_skipA.has(grp.key) && !wellOrchMode && gsel!=='wellorch'){
@@ -95969,7 +96409,7 @@ function __smoothCCEvents(list, getT, getCC, getVal, getCh, make, maxGapTicks, s
           /* ③ 고스트 노트 — 4분 이상 간격이 빈 8분 자리에 · 벨로시티 24~36 · 1/32 길이 */
           const _gh=[]; const E8=Math.round(TPQ/2), T32=Math.round(TPQ/8);
           /* ★ 2026-09-26 고스트도 곡 스윙만큼 민다 (반주 스윙 뒤에 정박 8분으로 새로 넣어 GRIDCHK jazz 베이스 '정박' 이 됐다) */
-          const _swG=(/\/8(\s|$)/.test(String((typeof currentSig!=='undefined'&&currentSig)||'')))?0:(function(){ try{ const a=(window.__songSwing||0); if(a>0) return a; const r=defaultRhythm(); if(r&&r.sw>0) return r.sw; return (window.__songSwing==null)?(SWING[gsel]||0):0; }catch(e){ return 0; } })();
+          const _swG=(/\/8(\s|$)/.test(String((typeof currentSig!=='undefined'&&currentSig)||'')))?0:(function(){ try{ const a=(window.__songSwing||0); if(a>0) return a; const r=defaultRhythm(); if(r&&r.sw>0) return (r.sw<0.5?0.5+r.sw/4:r.sw); return (window.__songSwing==null)?((SWING[gsel]||0)>0&&(SWING[gsel]||0)<0.5?0.5+SWING[gsel]/4:(SWING[gsel]||0)):0; }catch(e){ return 0; } })();
           const _sftG=(_swG>0 && !wellOrchMode && gsel!=='wellorch')?Math.round((TPQ/4)*((_swG-0.5)*4)):0;
           for(let k=0;k<_N5.length-1;k++){
             const a=_N5[k], b=_N5[k+1]; const gapT=b.on-a.off;
@@ -96533,7 +96973,7 @@ function __smoothCCEvents(list, getT, getCC, getVal, getCh, make, maxGapTicks, s
                 S.forEach(function(m){ if(m.on>=n.on && m.on<=n.on+20) m.vel=Math.max(1,Math.round((m.vel||64)*0.6)); }); }); } }catch(e){}
           /* ★ 2026-09-26 스윙 안전망 (GRIDCHK: 드럼은 스윙인데 피아노, 베이스가 8분 뒷박을 정박 0.5 에 침. 반주 곳곳에서 스윙 적용이 빠진 음).
      곡이 스윙이면(드럼과 같은 규칙) 4분 박 박자에서 박 안 0.46~0.54 자리 음을 곡의 스윙 자리로 옮긴다. 길이는 그대로. 드럼 제외. */
-          try{ const _swS=(function(){ try{ const a=(window.__songSwing||0); if(a>0) return a; const r=defaultRhythm(); if(r&&r.sw>0) return r.sw; return (window.__songSwing==null)?(SWING[gsel]||0):0; }catch(e){ return 0; } })();
+          try{ const _swS=(function(){ try{ const a=(window.__songSwing||0); if(a>0) return a; const r=defaultRhythm(); if(r&&r.sw>0) return (r.sw<0.5?0.5+r.sw/4:r.sw); return (window.__songSwing==null)?((SWING[gsel]||0)>0&&(SWING[gsel]||0)<0.5?0.5+SWING[gsel]/4:(SWING[gsel]||0)):0; }catch(e){ return 0; } })();
             const _sig=String((typeof currentSig!=='undefined'&&currentSig)||'4/4');
             if(_swS>0.5 && _swS<0.75 && /\/4$/.test(_sig) && !__isCos(gsel)){ const sh=Math.round((_swS-0.5)*TPQ);
               N.forEach(function(n){ const p=(((n.on-PAD)%TPQ)+TPQ)%TPQ/TPQ; if(p>0.46&&p<0.54){ n.on+=sh; n.off+=sh; } }); } }catch(e){}
@@ -106759,8 +107199,12 @@ function eqFor(t, sp, opt){
   if(role==='mel' && !LOWF[fam] && fam!=='vocal'){ if(/^(piano|piano2|keys)$/.test(fam) && !beatX){ tg=80; lcWhy='full'; } else tg=Math.max(tg,120); }   /* ★ 2026-12-04 피아노 풍성함 80~200Hz 살림, 보컬 두께 120~250Hz 살림(보컬은 100) */
   if(fam==='vocal') lcWhy='vox';
   if(fam==='hat' && !beatX){ tg=Math.min(tg,200); lcWhy='hat'; }   /* ★ 2026-12-04 하이햇 금속 울림 200~500Hz 살림. 비트(808 이 빽빽함)는 300 그대로 */
-  if(airy && role!=='bass' && !LOWF[fam] && !drum) tg=Math.max(tg,80);
-  if(drum && /Low Tom|Toms|Frame Drum|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|Bodhran|\bBuk\b|Janggu|장구|북/i.test(t.name)) tg=Math.min(tg,40);   /* ★ 2026-10-18 감사: 낮은 북이 들어간 타악 트랙에 100 Hz 는 몸통을 깎음 */
+  const LOWHIT=/Impact|Boom|Thunder|Sub ?Drop|Heartbeat|심장|Kick|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|\bBuk\b|대북|Daebuk|북/i.test(t.name)||/^(kick|sub|timp|bigdrum)$/.test(fam);
+  if(airy && role!=='bass' && !LOWF[fam] && !drum && !LOWHIT) tg=Math.max(tg,80);
+  if(drum && /Low Tom|Toms|Frame Drum|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|Bodhran|\bBuk\b|Janggu|장구|북/i.test(t.name)) tg=Math.min(tg,40);
+  if(LOWHIT){ tg=Math.min(tg,25); lcWhy='lowhit'; }
+  if(role==='bass' || /^(bass|cb|tuba)$/.test(fam) || (/\b(Bass|Contrabass|Tuba)\b|Low Strings|Celli and Basses/i.test(t.name) && !/Bass Drum|Bass Clarinet/i.test(t.name))){ if(tg>30){ tg=30; lcWhy=lcWhy||'lowhit'; } }   /* 베이스 자리인데 다른 갈래 패치(뮤트 베이스 60, 국악기 150)로 잡혀 40~80 Hz 로 깎이던 것 */
+  if(fam==='drums' && t.lo<=36){ tg=Math.min(tg,30); lcWhy=lcWhy||'lowhit'; }   /* 킥이 든 드럼 킷 트랙(킥 따로 뽑지 않은 곡)은 40 Hz 대신 30 Hz */   /* ★ 2026-12-10 형 "저역 쿵쿵 효과 잘 안 들림, 전체 싹다": 잰 것(설명서 551 저역 트랙) 임팩트 Low Cut 100 Hz 9곡 50 Hz 3곡, 북 장구 큰북 40~60 Hz, 앰비언트 무대 임팩트는 80 Hz 위로 올라감. 쿵 하는 몸통(30~80 Hz)을 깎음 → 킥 서브 팀파니 큰북 북 임팩트 심장 고동은 25 Hz (가장 낮은 음 규칙은 그대로라 음 아래로는 안 감) */   /* ★ 2026-10-18 감사: 낮은 북이 들어간 타악 트랙에 100 Hz 는 몸통을 깎음 */
   let lc=tg; if(!drum && t.lo<128) lc=Math.min(tg, niceFloor(hz(t.lo)*0.8));
   const E=[{b:1, hz:lc, slope:12, why:lcWhy||undefined}];
   const inf=t.info||{};
@@ -108091,7 +108535,7 @@ window.__guideHTML=function(opt){
     const fxl=(t.fx||[]).map(function(f){ return t.pb?R(f.name+' 켬')+' '+Gr('(값 아래)'):Gr(f.name+' 켜기 (아래)'); });
     const panC=(function(){ const P=t.cc10||[]; if(!P.length) return 'Pan '+B('0')+' '+Gr('(가운데)'); const S={}; P.forEach(function(v){ S[v]=1; }); if(Object.keys(S).length>2){ const sg=function(x){ x-=64; return x>0?'+'+x:String(x); }; const mn=Math.min.apply(null,P), mx=Math.max.apply(null,P); return 'Pan '+B('움직임')+' '+Gr('(MIDI 에 그린 흐름, 처음 '+sg(P[0])+', '+sg(mn)+' 에서 '+sg(mx)+' 사이를 오감. 트랙 Pan 노브는 손대지 않음)'); } const v=P[0]-64; return 'Pan '+B(v>0?'+'+v:String(v))+' '+Gr(v===0?'(가운데)':(v<0?'(왼쪽)':'(오른쪽)'))+((WF && v!==0)?WB('<br>'+Gr('(바운스에 담김. 오디오 트랙 노브는 0)')):''); })();   /* ★ 2026-10-29 형: 팬이 설명서에 보이게(값은 MIDI 맨 앞 CC10, 로직 Pan 노브 숫자) */
     const volC=(t.cc7n>2)?'<br>'+Gr('볼륨 흐름은 MIDI CC7 '+(WF?WB('(바운스에 담김)')+WM('(재생할 때 페이더가 움직임)'):'(바운스에 담김)')):'';
-    mrows+=head+'<td>'+(t.v7?('페이더 '+B(t.gain||'0 dB')+'<br>'+Gr((WF?WM('(MIDI CC7, 저절로)')+WB('(MIDI CC7, 바운스에 담김. 오디오 트랙 페이더는 0 dB)'):'(MIDI CC7, 저절로)')+' Gain 0 dB 에서 귀로')):(t.gain?B(t.gain):Gr('0 dB 그대로')))+volC+'</td><td>'+(t.pb?(Gr('패치 그대로')+(t.pb.lcEx?'<br>'+bd(1)+' '+R('Low Cut '+t.pb.lcEx+' Hz')+' '+Gr('(패치 '+((t.pb.eq.find(function(e){ return e.b===1; })||{}).hz)+' Hz 에서 낮춤, '+({full:'피아노 풍성함 80~200 Hz 살림', vox:'보컬 두께 120~250 Hz 살림', hat:'하이햇 금속 울림 200~500 Hz 살림'}[t.pb.lcWhy]||'가장 낮은 음')+')'):'')+t.pb.notch.map(function(e){ return '<br>'+R(eqTxt(e))+(e.why==='notch'?' '+Gr('(이 곡 울림 잡기)'):''); }).join('')):t.eq.map(eqTxt).join('<br>'))+(fxl.length?'<br>'+fxl.join('<br>'):'')+'</td>'+(usesComp?'<td>'+(t.pb?(t.comp?((t.pb.row.compOn && !t.pb.compOwn)?Gr('패치 그대로 (켜짐)'):R('켬')+' '+(t.pb.compOwn?'<br>'+compTxt(t.comp):Gr('(패치 값)')))+(t.info.side?'<br>':''):(t.pb.row.compOn?R('끄기'):(t.info.side?'':Gr('끔 그대로')))):(t.comp?compTxt(t.comp)+(t.info.side?'<br>':''):(t.info.side?'':Gr('끔'))))+(t.info.side?R('사이드체인')+' 킥 '+B(t.info.side+' dB')+' '+Gr('(아래)'):'')+'</td>':'')+'<td>'+panC+'<br>Spread '+(t.pb?Gr('패치 그대로'):B(t.spread.toFixed(2)))+'</td><td>'
+    mrows+=head+'<td>'+(t.v7?('페이더 '+B(t.gain||'0 dB')+'<br>'+Gr((WF?WM('(MIDI CC7, 저절로)')+WB('(MIDI CC7, 바운스에 담김. 오디오 트랙 페이더는 0 dB)'):'(MIDI CC7, 저절로)')+' Gain 0 dB 에서 귀로')):(t.gain?B(t.gain):Gr('0 dB 그대로')))+volC+'</td><td>'+(t.pb?(Gr('패치 그대로')+(t.pb.lcEx?'<br>'+bd(1)+' '+R('Low Cut '+t.pb.lcEx+' Hz')+' '+Gr('(패치 '+((t.pb.eq.find(function(e){ return e.b===1; })||{}).hz)+' Hz 에서 낮춤, '+({full:'피아노 풍성함 80~200 Hz 살림', vox:'보컬 두께 120~250 Hz 살림', hat:'하이햇 금속 울림 200~500 Hz 살림', lowhit:'쿵 하는 몸통 30~80 Hz 살림'}[t.pb.lcWhy]||'가장 낮은 음')+')'):'')+t.pb.notch.map(function(e){ return '<br>'+R(eqTxt(e))+(e.why==='notch'?' '+Gr('(이 곡 울림 잡기)'):''); }).join('')):t.eq.map(eqTxt).join('<br>'))+(fxl.length?'<br>'+fxl.join('<br>'):'')+'</td>'+(usesComp?'<td>'+(t.pb?(t.comp?((t.pb.row.compOn && !t.pb.compOwn)?Gr('패치 그대로 (켜짐)'):R('켬')+' '+(t.pb.compOwn?'<br>'+compTxt(t.comp):Gr('(패치 값)')))+(t.info.side?'<br>':''):(t.pb.row.compOn?R('끄기'):(t.info.side?'':Gr('끔 그대로')))):(t.comp?compTxt(t.comp)+(t.info.side?'<br>':''):(t.info.side?'':Gr('끔'))))+(t.info.side?R('사이드체인')+' 킥 '+B(t.info.side+' dB')+' '+Gr('(아래)'):'')+'</td>':'')+'<td>'+panC+'<br>Spread '+(t.pb?Gr('패치 그대로'):B(t.spread.toFixed(2)))+'</td><td>'
       +(t.space==null?R('Space 끄기'):'Space '+B(t.space+' dB'))+(usesAir?'<br>'+(t.air!=null?'Air '+B(t.air+' dB'):Gr('Air 끔')):'')+(t.space!=null&&t.dist!=null?'<br>'+R('거리 '+t.dist+' dB'):'')+(t.space!=null&&t.msend!=null?'<br>'+R('선율 '+t.msend+' dB'):'')+((opt.__dly && opt.__dly.t===t)?'<br>'+R('딜레이 Bus 5 '+opt.__dly.db+' dB'):'')+'</td></tr>'; });
   /* ★ 2026-11-09 extra 줄: first 는 표 맨 위(MIDI 에 없는 오디오 트랙 같은 것), cells{gain,eq,comp,dm,send} 면 칸마다, pat 는 패치 칸 */
   const exRow=function(e){ return '<tr><td class="c"><input type="checkbox"></td><td>'+esc(e.n||'+')+'</td><td class="t">'+esc(e.ko||'')+(e.tail?'<br>'+Gr(esc(e.tail)):'')+'</td><td>'+(e.rec||'')+(e.alt?'<br>'+Gr('다른 후보: '+esc(e.alt)):'')+(e.set?'<div class="g" style="margin-top:4px">'+e.set+'</div>':'')+'</td>'+(hasP?'<td class="pt">'+(e.pat||'')+'</td>':'')
@@ -108948,7 +109392,7 @@ window.__breathTempo=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.l
     E2.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
     vlqW(Math.max(0,t.eot-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
   return new Uint8Array(out); }catch(e){ window.__breathErr=String(e&&e.stack||e); return u8; } };
-(function(){ const _ca=window.__ccAlign; if(_ca && !_ca.__br){ const f=function(u8,opt){ let r=_ca(u8,opt); if(window.__susFix) r=window.__susFix(r); if(window.__bandLayer) r=window.__bandLayer(r); if(window.__melFix) r=window.__melFix(r); if(window.__arrange) r=window.__arrange(r); if(window.__buildUp) r=window.__buildUp(r); r=window.__breathTempo?window.__breathTempo(r):r; if(window.__soloShape) r=window.__soloShape(r); if(window.__attackLead) r=window.__attackLead(r); r=window.__oeModFill?window.__oeModFill(r):r; return window.__crLegVel?window.__crLegVel(r):r; }; f.__br=true; f.__er=true; f.__gi=true; f.__at=true; f.__dv=true; f.__sc=true; window.__ccAlign=f; } })();
+(function(){ const _ca=window.__ccAlign; if(_ca && !_ca.__br){ const f=function(u8,opt){ let r=_ca(u8,opt); if(window.__susFix) r=window.__susFix(r); if(window.__bandLayer) r=window.__bandLayer(r); if(window.__melFix) r=window.__melFix(r); if(window.__arrange) r=window.__arrange(r); if(window.__buildUp) r=window.__buildUp(r); r=window.__breathTempo?window.__breathTempo(r):r; if(window.__soloShape) r=window.__soloShape(r); if(window.__swingUnify) r=window.__swingUnify(r); if(window.__attackLead) r=window.__attackLead(r); r=window.__oeModFill?window.__oeModFill(r):r; r=window.__crLegVel?window.__crLegVel(r):r; return window.__lowDuck?window.__lowDuck(r):r; }; f.__br=true; f.__er=true; f.__gi=true; f.__at=true; f.__dv=true; f.__sc=true; window.__ccAlign=f; } })();
 
 /* ★ 2026-11-27 11:43 형 "모든 곡을 그래라는 건 아니야. 다채롭게. 그리고 이런 거 다른 앱과 장르 반영해": 후렴 앞 고조(Play 밴드 멜로디 앱).
    구간 표지(Chorus, Highlight, Hook, 후렴, 훅, 절정)로 들어가는 자리 앞 한두 마디(빠르기 110 넘으면 한 마디)에서 반주 트랙만 리듬꼴을 바꿈. 음은 그 트랙이 그때 울리던 음 그대로(화음이 바뀌지 않음), 선율 트랙과 타악은 건드리지 않음.
@@ -109247,6 +109691,112 @@ window.__soloShape=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(!windo
    바이올린 75~90, 소프트 10~105, 버서타일 30~70, 호른 140~255, OE 현 255~465.
    __attackLead(독주곡 solo 장르, 악보 MIDI 는 빼고, 맨 끝): 그 트랙의 음과 CC 와 벤드를 통째로 아래 ms 만큼 앞으로(트랙 딜레이와 같음, 이음 관계 그대로). 0 앞으로는 안 감. */
 /* 22:39 형 "이건 너무 빨라" → 잰 몸통 자리(-10dB)의 반쯤으로 */
+/* ★ 2026-12-10 형 "고치자"(박자 전수 claude/박자_템포_전수_1210.md): 드럼 뒷 8분과 가락 악기 뒷 8분이 장르마다 다른 표(SWING, SWING_G, 곡 스윙, 리듬 sw)에서 와서 33~130ms 어긋남.
+   __swingUnify(맨 끝, 앞당김 __attackLead 앞): x/4 곡이고 드럼(채널 10)이 있으면, 박 안 0.47~0.73 자리(뒷 8분, 스윙 자리)의 음 머리를 모아
+   드럼 가운데값을 그 곡 자리로 정함(가락 악기 반 넘게 곧은 0.50 이면 곡 전체를 곧게, 스윙 장르는 가락 악기 자리로). 트랙마다 그 자리 음 가운데값을 그 곡 자리로 옮김(트랙 안 흩어 치기와 사람 손맛 간격은 그대로, 노트 오프도 같이). 8틱(480 기준) 안 차이는 그대로 */
+window.__swingUnify=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.score||CX.app==='medi'||CX.amb5||CX.wamb||CX.loop||window.__SWU_OFF) return u8;
+  const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const ppq=((b[12]<<8)|b[13])||480;
+  const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const CH=[];
+  while(p+8<=b.length){ const len=((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0; CH.push({trk:(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B), s:p, e:p+8+len}); p+=8+len; }
+  const parse=function(c){ const ev=[]; let q=c.s+8, st=0, abs=0, ord=0, eot=0; const vl=function(){ let v=0; do{ v=(v<<7)|(b[q]&0x7f); }while(b[q++]&0x80); return v; };
+    while(q<c.e){ abs+=vl(); const x=b[q]; if(x&0x80){ st=x; q++; }
+      if(st===0xFF){ const ty=b[q++]; const n=vl(); if(ty===0x2F){ eot=abs; q+=n; break; } ev.push({a:abs,o:ord++,meta:ty,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      if(st===0xF0||st===0xF7){ const n=vl(); ev.push({a:abs,o:ord++,sx:st,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:abs,o:ord++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
+    return {ev:ev, eot:Math.max(eot,abs)}; };
+  const T=CH.map(function(c){ if(!c.trk) return {raw:c}; const P=parse(c); return {ev:P.ev, eot:P.eot}; });
+  const tr=T.filter(function(t){ return t.ev; });
+  let comp=false; tr.forEach(function(t){ t.ev.forEach(function(e){ if(e.meta===0x58 && e.d.length>=2 && e.d[1]!==2) comp=true; }); }); if(comp) return u8;
+  const lo=Math.round(ppq*0.47), hi=Math.round(ppq*0.73), E8=Math.round(ppq/2);
+  const isOn=function(e){ return e.st!=null && (e.st&0xF0)===0x90 && e.d[1]>0; };
+  const inW=function(a){ const r=a%ppq; return r>=lo && r<=hi; };
+  const med=function(A){ const s=A.slice().sort(function(x,y){ return x-y; }); return s.length?s[Math.floor(s.length/2)]:null; };
+  const dr=[], pi=[]; tr.forEach(function(t){ t.ev.forEach(function(e){ if(!isOn(e) || !inW(e.a)) return; if((e.st&0x0F)===9) dr.push(e.a%ppq); else if(e.d[0]>=24) pi.push(e.a%ppq); }); });
+  if(dr.length<8) return u8;
+  let tgt=med(dr); const straightP=pi.filter(function(r){ return Math.abs(r-E8)<=6; }).length; if(pi.length>=8 && straightP>=pi.length*0.5) tgt=E8; { const g=String(CX.genre||CX.style||''); if(/^(jazz|ambjazz|bigband|blues|gypsy|swing)$/.test(g) && pi.length>=8){ const pm=med(pi); if(pm>=ppq*0.55) tgt=pm; } }   /* 스윙이 어법인 장르는 가락 악기 스윙 자리로 드럼을 맞춤(빅밴드 드럼이 곧게 나와 곡 전체가 곧아지던 것) */
+  const done=[];
+  tr.forEach(function(t,ti){ const W=t.ev.filter(function(e){ return isOn(e) && inW(e.a); }); if(W.length<3) return;
+    const isDr=W.every(function(e){ return (e.st&0x0F)===9; });
+    /* 자리 묶음: 한 트랙 안에도 곧은 0.50 과 스윙 0.56 이 섞여 있어(헝가리안 베이스) 15틱 넘게 벌어진 자리마다 따로 묶고, 묶음마다 가운데값을 곡 자리로(묶음 안 흩어 치기는 그대로) */
+    const ps=W.map(function(e){ return e.a%ppq; }).sort(function(x,y){ return x-y; }); const GAP=Math.round(ppq*15/480); const CL=[]; ps.forEach(function(v){ const c=CL[CL.length-1]; if(c && v-c[c.length-1]<=GAP) c.push(v); else CL.push([v]); });
+    const tri=t.ev.filter(function(e){ if(!isOn(e)) return false; const r=e.a%ppq; return r>=ppq*0.31 && r<=ppq*0.355; }).length;   /* 셋잇단(1/3 자리)과 같이 오는 2/3 자리는 셋잇단이라 옮기지 않음 */
+    const shOf=function(pos){ const c=CL.find(function(c){ return pos>=c[0] && pos<=c[c.length-1]; }); if(!c || c.length<3) return 0; { const cm=c[Math.floor(c.length/2)]; if(cm>=ppq*0.64 && cm<=ppq*0.69 && tri>=c.length*0.5) return 0; } const sh=tgt-c[Math.floor(c.length/2)]; return Math.abs(sh)<=8?0:sh; };
+    if(!ps.some(function(v){ return shOf(v)!==0; })) return; let nsh=0;
+    const open={}; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(e.st==null) return; const h=e.st&0xF0; const k=(e.st&0x0F)+':'+e.d[0];
+      if(h===0x90 && e.d[1]>0){ const sh=inW(e.a)?shOf(e.a%ppq):0; if(sh){ e.a=Math.max(0,e.a+sh); nsh++; } (open[k]=open[k]||[]).push(sh); return; }
+      if(h===0x80 || (h===0x90 && e.d[1]===0)){ const L=open[k]; const s2=(L&&L.length)?L.shift():0; if(s2) e.a=Math.max(0,e.a+s2); } });
+    done.push((isDr?'dr ':'')+ti+' '+nsh); });
+  /* 곡 자리가 스윙이면 16분 뒷박(0.25 0.75)에 곧게 앉은 묶음도 드럼(16분 뒷박은 8분 뒷박 미는 만큼의 반)과 같이 반만 밂. 0.75 가 곧게 남으면 0.6 뒤 0.75 가 붙어 절뚝거림 */
+  if(tgt>E8+8){ const d16=Math.round((tgt-E8)/2), q1=Math.round(ppq/4), q3=Math.round(ppq*3/4); tr.forEach(function(t,ti){ const W=t.ev.filter(function(e){ if(!isOn(e)) return false; const r=e.a%ppq; return Math.abs(r-q1)<=6 || Math.abs(r-q3)<=6; }); if(W.length<3) return;
+    const tri=t.ev.filter(function(e){ if(!isOn(e)) return false; const r=e.a%ppq; return r>=ppq*0.31 && r<=ppq*0.355; }).length; if(tri>=W.length*0.5) return;
+    const open={}; let k16=0; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(e.st==null) return; const h=e.st&0xF0; const k=(e.st&0x0F)+':'+e.d[0];
+      if(h===0x90 && e.d[1]>0){ const r=e.a%ppq; const sh=(Math.abs(r-q1)<=6 || Math.abs(r-q3)<=6)?d16:0; if(sh){ e.a+=sh; k16++; } (open[k]=open[k]||[]).push(sh); return; }
+      if(h===0x80 || (h===0x90 && e.d[1]===0)){ const L=open[k]; const s2=(L&&L.length)?L.shift():0; if(s2) e.a=e.a+s2; } });
+    if(k16) done.push(ti+' 16th '+k16); }); }
+  window.__swingUnifyLast={tgt:tgt, dr:med(dr), n:done};
+  if(!done.length) return u8;
+  const out=Array.prototype.slice.call(b,0,8+hl); const vlqW=function(v,o){ const tt=[v&0x7f]; v>>=7; while(v>0){ tt.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<tt.length;k++) o.push(tt[k]); };
+  T.forEach(function(t){ if(t.raw){ for(let q=t.raw.s;q<t.raw.e;q++) out.push(b[q]); return; }
+    const rk=function(e){ if(e.meta!=null) return 0; if(e.st&&(e.st&0xF0)===0xB0) return 1; if(e.st&&((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0))) return 1.5; return 2; };
+    const E2=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0;
+    E2.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
+    vlqW(Math.max(0,t.eot-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
+  return new Uint8Array(out); }catch(e){ window.__swingUnifyErr=String(e&&e.stack||e); return u8; } };
+/* ★ 2026-12-10 형 "괴물에서 밑에 저역대가 잘 안 들리는데 쿵쿵 이런거나 효과들이", "저역 문제는 전체 다 고쳐야, 아예 싹다".
+   잰 것(괴물 A B 전체 mp3, 맞대어 친 순간 대역 크기 오름): 심장 팀파니 0.0 dB(안 들림), 북 60~120 Hz +1.9 dB, 임팩트 30~60 Hz -1.4 dB. 리미터 눌림 0.014% 라 리미터 탓 아님.
+   북 팀파니 임팩트가 칠 때 펄스 베이스 저음 현 서브 드론 같은 길게 깔린 낮은 소리가 그 자리(40~150 Hz)를 덮음.
+   __lowDuck(맨 끝, 악보 MIDI 와 명상 앰비언트 루프 빼고 모든 앱):
+   1) 큰 저역 타격 트랙(Impact Boom Thunder Heartbeat Taiko Gran Cassa Bass Drum Surdo Buk 대북, 팀파니 hits)의 치는 음 세기 15% 올림(127 까지). 롤(0.2초 안 넷 넘게 이어짐)은 첫 타만 셈.
+   2) 같은 때 울리고 있는 낮은 트랙(드럼 아님, 음 가운데가 G3 아래이고 한 박 넘게 길거나, E3 아래)의 CC11 을 그 타격 자리에서 -3 dB, 0.11초 -1.4 dB, 0.24초 제자리(사이드체인과 같은 결).
+   window.__LOWDUCK_OFF 로 끔 */
+window.__lowDuck=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(CX.score||CX.app==='medi'||CX.amb5||CX.wamb||CX.loop||window.__LOWDUCK_OFF) return u8;
+  const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const ppq=((b[12]<<8)|b[13])||480; const dec=new TextDecoder('utf-8');
+  const hl=((b[4]<<24)|(b[5]<<16)|(b[6]<<8)|b[7])>>>0; let p=8+hl; const CH=[];
+  while(p+8<=b.length){ const len=((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0; CH.push({trk:(b[p]===0x4D&&b[p+1]===0x54&&b[p+2]===0x72&&b[p+3]===0x6B), s:p, e:p+8+len}); p+=8+len; }
+  const parse=function(c){ const ev=[]; let q=c.s+8, st=0, abs=0, ord=0, eot=0; const vl=function(){ let v=0; do{ v=(v<<7)|(b[q]&0x7f); }while(b[q++]&0x80); return v; };
+    while(q<c.e){ abs+=vl(); const x=b[q]; if(x&0x80){ st=x; q++; }
+      if(st===0xFF){ const ty=b[q++]; const n=vl(); if(ty===0x2F){ eot=abs; q+=n; break; } ev.push({a:abs,o:ord++,meta:ty,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      if(st===0xF0||st===0xF7){ const n=vl(); ev.push({a:abs,o:ord++,sx:st,d:Array.prototype.slice.call(b,q,q+n)}); q+=n; st=0; continue; }
+      const hi=st&0xF0, nd=(hi===0xC0||hi===0xD0)?1:2; ev.push({a:abs,o:ord++,st:st,d:[b[q],b[q+1]].slice(0,nd)}); q+=nd; }
+    return {ev:ev, eot:Math.max(eot,abs)}; };
+  const T=CH.map(function(c){ if(!c.trk) return {raw:c}; const P=parse(c); const nE=P.ev.find(function(e){ return e.meta===3; }); return {ev:P.ev, eot:P.eot, nm:nE?dec.decode(new Uint8Array(nE.d)):''}; });
+  const tr=T.filter(function(t){ return t.ev; });
+  const TM=[]; tr.forEach(function(t){ t.ev.forEach(function(e){ if(e.meta===0x51 && e.d.length===3) TM.push({a:e.a, us:(e.d[0]<<16)|(e.d[1]<<8)|e.d[2]}); }); }); TM.sort(function(x,y){ return x.a-y.a; }); if(!TM.length||TM[0].a>0) TM.unshift({a:0,us:500000});
+  const SG=[]; { let s=0, a=0, us=TM[0].us; TM.forEach(function(m){ s+=(m.a-a)*us/ppq/1e6; a=m.a; us=m.us; SG.push({a:a,s:s,us:us}); }); }
+  const sec=function(tk){ let g=SG[0]; for(let k=0;k<SG.length && SG[k].a<=tk;k++) g=SG[k]; return g.s+(tk-g.a)*g.us/ppq/1e6; };
+  const tick=function(sc){ let g=SG[0]; for(let k=0;k<SG.length && SG[k].s<=sc;k++) g=SG[k]; return Math.round(g.a+(sc-g.s)*1e6*ppq/g.us); };
+  const HIT=/Impact|Boom|Thunder|Heartbeat|Taiko|Gran Cassa|Bass Drum|Surdo|\bBuk\b|대북|Daebuk|Timpani hits/i, NOHIT=/Tremolo|Riser|Downlifter|먹먹|Muffle/i;
+  const isOn=function(e){ return e.st!=null && (e.st&0xF0)===0x90 && e.d[1]>0; };
+  const notesOf=function(t){ const N=[], open={}; t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(x.o-y.o); }).forEach(function(e){ if(e.st==null) return; const h=e.st&0xF0, k=(e.st&15)+':'+e.d[0];
+      if(h===0x90&&e.d[1]>0){ (open[k]=open[k]||[]).push(e); } else if(h===0x80||(h===0x90&&e.d[1]===0)){ const L=open[k]; if(L&&L.length){ const on=L.shift(); N.push({on:on, a:on.a, z:e.a, m:on.d[0], ch:on.st&15}); } } }); return N; };
+  const hits=[]; const hitT=[];
+  tr.forEach(function(t){ if(!HIT.test(t.nm) || NOHIT.test(t.nm)) return; const N=notesOf(t).filter(function(n){ return n.ch!==9 || /Taiko|Gran Cassa|Bass Drum|Surdo|Buk|대북/i.test(t.nm); }).sort(function(x,y){ return x.a-y.a; }); if(!N.length) return;
+    let lastS=-9, run=0; N.forEach(function(n){ const s=sec(n.a); if(s-lastS<0.2) run++; else run=0; lastS=s; if(run>=1) return;   /* 롤과 붙은 타는 첫 타만 */
+      n.on.d[1]=/Heartbeat|심장/i.test(t.nm)?Math.min(110, n.on.d[1]+30):Math.min(127, Math.max(n.on.d[1], Math.round(n.on.d[1]*1.15))); if(n.on.d[1]>=64) hits.push(s); });   /* 심장 고동은 세기 46~75 로 들리지 않았음(잰 것 0.0 dB): +30, 110 까지 */
+    hitT.push(t); });
+  if(!hits.length) return u8;
+  hits.sort(function(x,y){ return x-y; }); const H=hits.filter(function(s,i){ return i===0 || s-hits[i-1]>=0.18; });
+  const med=function(A){ const s=A.slice().sort(function(x,y){ return x-y; }); return s.length?s[Math.floor(s.length/2)]:0; };
+  const done=[];
+  tr.forEach(function(t){ if(hitT.indexOf(t)>=0) return; const N=notesOf(t); if(N.length<2) return; if(N.every(function(n){ return n.ch===9; })) return;
+    if(/Drum|Kit|Perc|Samulnori|Jing|Bak|Janggu|Hat|Cymbal|Riser|Impact|Downlifter|Crack|Beer Can|Conductor|Voice|Vocal|Choir|Geomungo|Gayageum|Yanggeum|Piano|Harp|Guitar|Marimba|Vibraphone|Celesta|Glock/i.test(t.nm)) return;   /* 뜯고 치는 악기는 CC11 로 소리가 꺾이니 뺌 */
+    { const mp=med(N.map(function(n){ return n.m; })), md=med(N.map(function(n){ return n.z-n.a; })); if(!(mp<52 || (mp<55 && md>=ppq))) return; }   /* 길게 깔린 낮은 소리, 또는 G#2 아래를 도는 베이스(펄스 베이스) */
+    const ch=N[0].ch; const C11=t.ev.filter(function(e){ return e.st!=null && (e.st&0xF0)===0xB0 && e.d[0]===11; }).sort(function(x,y){ return x.a-y.a; });
+    const at=function(tk){ let v=127; for(let k=0;k<C11.length && C11[k].a<=tk;k++) v=C11[k].d[1]; return v; };
+    const add=[]; let o=1e6;
+    H.forEach(function(s){ const a0=tick(s); if(!N.some(function(n){ return n.a<a0-ppq/8 && n.z>a0; })) return;
+      const a1=tick(s+0.11), a2=tick(s+0.24); const v0=at(a0), v2=at(a2);
+      if(C11.some(function(e){ return e.a>a0 && e.a<a2; })) return;   /* 이미 CC11 이 움직이는 자리는 그대로 */
+      add.push({a:a0,o:o++,st:0xB0|ch,d:[11,Math.max(1,Math.round(v0*0.708))]}); add.push({a:a1,o:o++,st:0xB0|ch,d:[11,Math.max(1,Math.round(v0*0.85))]}); add.push({a:a2,o:o++,st:0xB0|ch,d:[11,v2]}); });
+    if(add.length){ add.forEach(function(e){ t.ev.push(e); }); done.push(t.nm.split('|').pop().trim()+' '+(add.length/3)); } });
+  window.__lowDuckLast={hits:H.length, hitTracks:hitT.map(function(t){ return t.nm.split('|').pop().trim(); }), duck:done};
+  const out=Array.prototype.slice.call(b,0,8+hl); const vlqW=function(v,o){ const tt=[v&0x7f]; v>>=7; while(v>0){ tt.unshift((v&0x7f)|0x80); v>>=7; } for(let k=0;k<tt.length;k++) o.push(tt[k]); };
+  T.forEach(function(t){ if(t.raw){ for(let q=t.raw.s;q<t.raw.e;q++) out.push(b[q]); return; }
+    const rk=function(e){ if(e.meta!=null) return 0; if(e.st&&(e.st&0xF0)===0xB0) return 1; if(e.st&&((e.st&0xF0)===0x80||((e.st&0xF0)===0x90&&e.d[1]===0))) return 1.5; return 2; };
+    const E2=t.ev.slice().sort(function(x,y){ return (x.a-y.a)||(rk(x)-rk(y))||(x.o-y.o); }); const o=[]; let last=0;
+    E2.forEach(function(e){ vlqW(e.a-last,o); last=e.a; if(e.meta!=null){ o.push(0xFF,e.meta); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else if(e.sx){ o.push(e.sx); vlqW(e.d.length,o); e.d.forEach(function(x){ o.push(x); }); } else { o.push(e.st); e.d.forEach(function(x){ o.push(x); }); } });
+    vlqW(Math.max(0,t.eot-last),o); o.push(0xFF,0x2F,0); out.push(0x4D,0x54,0x72,0x6B,(o.length>>>24)&255,(o.length>>>16)&255,(o.length>>>8)&255,o.length&255); for(let k=0;k<o.length;k++) out.push(o[k]); });
+  return new Uint8Array(out); }catch(e){ window.__lowDuckErr=String(e&&e.stack||e); return u8; } };
 window.__ATK_LEAD=[[/Stradivari Cello/i,65],[/Amati Viola/i,55],[/Stradivari Violin/i,40],[/Tenor Sax - Legato Soft/i,25],[/Tenor Sax - Legato Versatile/i,20],[/Solo Horn sustain/i,70],[/Orchestral Essentials\/1 Strings Arco/i,75]];
 window.__attackLead=function(u8){ try{ const CX=window.__STAGE_CTX||{}; if(!window.__shapeOn(CX) || CX.score) return u8;
   const b=u8; if(!b||b.length<14||b[0]!==0x4D||b[1]!==0x54) return u8; const ppq=((b[12]<<8)|b[13])||480; const dec=new TextDecoder('utf-8');
@@ -121356,8 +121906,12 @@ function eqFor(t, sp, opt){
   if(role==='mel' && !LOWF[fam] && fam!=='vocal'){ if(/^(piano|piano2|keys)$/.test(fam) && !beatX){ tg=80; lcWhy='full'; } else tg=Math.max(tg,120); }   /* ★ 2026-12-04 피아노 풍성함 80~200Hz 살림, 보컬 두께 120~250Hz 살림(보컬은 100) */
   if(fam==='vocal') lcWhy='vox';
   if(fam==='hat' && !beatX){ tg=Math.min(tg,200); lcWhy='hat'; }   /* ★ 2026-12-04 하이햇 금속 울림 200~500Hz 살림. 비트(808 이 빽빽함)는 300 그대로 */
-  if(airy && role!=='bass' && !LOWF[fam] && !drum) tg=Math.max(tg,80);
-  if(drum && /Low Tom|Toms|Frame Drum|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|Bodhran|\bBuk\b|Janggu|장구|북/i.test(t.name)) tg=Math.min(tg,40);   /* ★ 2026-10-18 감사: 낮은 북이 들어간 타악 트랙에 100 Hz 는 몸통을 깎음 */
+  const LOWHIT=/Impact|Boom|Thunder|Sub ?Drop|Heartbeat|심장|Kick|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|\bBuk\b|대북|Daebuk|북/i.test(t.name)||/^(kick|sub|timp|bigdrum)$/.test(fam);
+  if(airy && role!=='bass' && !LOWF[fam] && !drum && !LOWHIT) tg=Math.max(tg,80);
+  if(drum && /Low Tom|Toms|Frame Drum|Taiko|Gran Cassa|Bass Drum|Surdo|Davul|Bodhran|\bBuk\b|Janggu|장구|북/i.test(t.name)) tg=Math.min(tg,40);
+  if(LOWHIT){ tg=Math.min(tg,25); lcWhy='lowhit'; }
+  if(role==='bass' || /^(bass|cb|tuba)$/.test(fam) || (/\b(Bass|Contrabass|Tuba)\b|Low Strings|Celli and Basses/i.test(t.name) && !/Bass Drum|Bass Clarinet/i.test(t.name))){ if(tg>30){ tg=30; lcWhy=lcWhy||'lowhit'; } }   /* 베이스 자리인데 다른 갈래 패치(뮤트 베이스 60, 국악기 150)로 잡혀 40~80 Hz 로 깎이던 것 */
+  if(fam==='drums' && t.lo<=36){ tg=Math.min(tg,30); lcWhy=lcWhy||'lowhit'; }   /* 킥이 든 드럼 킷 트랙(킥 따로 뽑지 않은 곡)은 40 Hz 대신 30 Hz */   /* ★ 2026-12-10 형 "저역 쿵쿵 효과 잘 안 들림, 전체 싹다": 잰 것(설명서 551 저역 트랙) 임팩트 Low Cut 100 Hz 9곡 50 Hz 3곡, 북 장구 큰북 40~60 Hz, 앰비언트 무대 임팩트는 80 Hz 위로 올라감. 쿵 하는 몸통(30~80 Hz)을 깎음 → 킥 서브 팀파니 큰북 북 임팩트 심장 고동은 25 Hz (가장 낮은 음 규칙은 그대로라 음 아래로는 안 감) */   /* ★ 2026-10-18 감사: 낮은 북이 들어간 타악 트랙에 100 Hz 는 몸통을 깎음 */
   let lc=tg; if(!drum && t.lo<128) lc=Math.min(tg, niceFloor(hz(t.lo)*0.8));
   const E=[{b:1, hz:lc, slope:12, why:lcWhy||undefined}];
   const inf=t.info||{};
@@ -122688,7 +123242,7 @@ window.__guideHTML=function(opt){
     const fxl=(t.fx||[]).map(function(f){ return t.pb?R(f.name+' 켬')+' '+Gr('(값 아래)'):Gr(f.name+' 켜기 (아래)'); });
     const panC=(function(){ const P=t.cc10||[]; if(!P.length) return 'Pan '+B('0')+' '+Gr('(가운데)'); const S={}; P.forEach(function(v){ S[v]=1; }); if(Object.keys(S).length>2){ const sg=function(x){ x-=64; return x>0?'+'+x:String(x); }; const mn=Math.min.apply(null,P), mx=Math.max.apply(null,P); return 'Pan '+B('움직임')+' '+Gr('(MIDI 에 그린 흐름, 처음 '+sg(P[0])+', '+sg(mn)+' 에서 '+sg(mx)+' 사이를 오감. 트랙 Pan 노브는 손대지 않음)'); } const v=P[0]-64; return 'Pan '+B(v>0?'+'+v:String(v))+' '+Gr(v===0?'(가운데)':(v<0?'(왼쪽)':'(오른쪽)'))+((WF && v!==0)?WB('<br>'+Gr('(바운스에 담김. 오디오 트랙 노브는 0)')):''); })();   /* ★ 2026-10-29 형: 팬이 설명서에 보이게(값은 MIDI 맨 앞 CC10, 로직 Pan 노브 숫자) */
     const volC=(t.cc7n>2)?'<br>'+Gr('볼륨 흐름은 MIDI CC7 '+(WF?WB('(바운스에 담김)')+WM('(재생할 때 페이더가 움직임)'):'(바운스에 담김)')):'';
-    mrows+=head+'<td>'+(t.v7?('페이더 '+B(t.gain||'0 dB')+'<br>'+Gr((WF?WM('(MIDI CC7, 저절로)')+WB('(MIDI CC7, 바운스에 담김. 오디오 트랙 페이더는 0 dB)'):'(MIDI CC7, 저절로)')+' Gain 0 dB 에서 귀로')):(t.gain?B(t.gain):Gr('0 dB 그대로')))+volC+'</td><td>'+(t.pb?(Gr('패치 그대로')+(t.pb.lcEx?'<br>'+bd(1)+' '+R('Low Cut '+t.pb.lcEx+' Hz')+' '+Gr('(패치 '+((t.pb.eq.find(function(e){ return e.b===1; })||{}).hz)+' Hz 에서 낮춤, '+({full:'피아노 풍성함 80~200 Hz 살림', vox:'보컬 두께 120~250 Hz 살림', hat:'하이햇 금속 울림 200~500 Hz 살림'}[t.pb.lcWhy]||'가장 낮은 음')+')'):'')+t.pb.notch.map(function(e){ return '<br>'+R(eqTxt(e))+(e.why==='notch'?' '+Gr('(이 곡 울림 잡기)'):''); }).join('')):t.eq.map(eqTxt).join('<br>'))+(fxl.length?'<br>'+fxl.join('<br>'):'')+'</td>'+(usesComp?'<td>'+(t.pb?(t.comp?((t.pb.row.compOn && !t.pb.compOwn)?Gr('패치 그대로 (켜짐)'):R('켬')+' '+(t.pb.compOwn?'<br>'+compTxt(t.comp):Gr('(패치 값)')))+(t.info.side?'<br>':''):(t.pb.row.compOn?R('끄기'):(t.info.side?'':Gr('끔 그대로')))):(t.comp?compTxt(t.comp)+(t.info.side?'<br>':''):(t.info.side?'':Gr('끔'))))+(t.info.side?R('사이드체인')+' 킥 '+B(t.info.side+' dB')+' '+Gr('(아래)'):'')+'</td>':'')+'<td>'+panC+'<br>Spread '+(t.pb?Gr('패치 그대로'):B(t.spread.toFixed(2)))+'</td><td>'
+    mrows+=head+'<td>'+(t.v7?('페이더 '+B(t.gain||'0 dB')+'<br>'+Gr((WF?WM('(MIDI CC7, 저절로)')+WB('(MIDI CC7, 바운스에 담김. 오디오 트랙 페이더는 0 dB)'):'(MIDI CC7, 저절로)')+' Gain 0 dB 에서 귀로')):(t.gain?B(t.gain):Gr('0 dB 그대로')))+volC+'</td><td>'+(t.pb?(Gr('패치 그대로')+(t.pb.lcEx?'<br>'+bd(1)+' '+R('Low Cut '+t.pb.lcEx+' Hz')+' '+Gr('(패치 '+((t.pb.eq.find(function(e){ return e.b===1; })||{}).hz)+' Hz 에서 낮춤, '+({full:'피아노 풍성함 80~200 Hz 살림', vox:'보컬 두께 120~250 Hz 살림', hat:'하이햇 금속 울림 200~500 Hz 살림', lowhit:'쿵 하는 몸통 30~80 Hz 살림'}[t.pb.lcWhy]||'가장 낮은 음')+')'):'')+t.pb.notch.map(function(e){ return '<br>'+R(eqTxt(e))+(e.why==='notch'?' '+Gr('(이 곡 울림 잡기)'):''); }).join('')):t.eq.map(eqTxt).join('<br>'))+(fxl.length?'<br>'+fxl.join('<br>'):'')+'</td>'+(usesComp?'<td>'+(t.pb?(t.comp?((t.pb.row.compOn && !t.pb.compOwn)?Gr('패치 그대로 (켜짐)'):R('켬')+' '+(t.pb.compOwn?'<br>'+compTxt(t.comp):Gr('(패치 값)')))+(t.info.side?'<br>':''):(t.pb.row.compOn?R('끄기'):(t.info.side?'':Gr('끔 그대로')))):(t.comp?compTxt(t.comp)+(t.info.side?'<br>':''):(t.info.side?'':Gr('끔'))))+(t.info.side?R('사이드체인')+' 킥 '+B(t.info.side+' dB')+' '+Gr('(아래)'):'')+'</td>':'')+'<td>'+panC+'<br>Spread '+(t.pb?Gr('패치 그대로'):B(t.spread.toFixed(2)))+'</td><td>'
       +(t.space==null?R('Space 끄기'):'Space '+B(t.space+' dB'))+(usesAir?'<br>'+(t.air!=null?'Air '+B(t.air+' dB'):Gr('Air 끔')):'')+(t.space!=null&&t.dist!=null?'<br>'+R('거리 '+t.dist+' dB'):'')+(t.space!=null&&t.msend!=null?'<br>'+R('선율 '+t.msend+' dB'):'')+((opt.__dly && opt.__dly.t===t)?'<br>'+R('딜레이 Bus 5 '+opt.__dly.db+' dB'):'')+'</td></tr>'; });
   /* ★ 2026-11-09 extra 줄: first 는 표 맨 위(MIDI 에 없는 오디오 트랙 같은 것), cells{gain,eq,comp,dm,send} 면 칸마다, pat 는 패치 칸 */
   const exRow=function(e){ return '<tr><td class="c"><input type="checkbox"></td><td>'+esc(e.n||'+')+'</td><td class="t">'+esc(e.ko||'')+(e.tail?'<br>'+Gr(esc(e.tail)):'')+'</td><td>'+(e.rec||'')+(e.alt?'<br>'+Gr('다른 후보: '+esc(e.alt)):'')+(e.set?'<div class="g" style="margin-top:4px">'+e.set+'</div>':'')+'</td>'+(hasP?'<td class="pt">'+(e.pat||'')+'</td>':'')
