@@ -58564,7 +58564,7 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
   /* ── 대금 쉼 자리 받기: 프레이즈 끝 쉼(1~2.5박)에 반주가 대금 끝 세 음을 한 옥타브 아래로 되받거나 화음을 펼쳐 올림 ── */
   /* 마지막 거름: 대금과 반음(단2도, 단9도)으로 겹치는 반주 음 빼기 (타악, 키스위치 빼고) */
   function declash(PC){ const D=(PC.P.dg||[]).filter(function(x){ return !x.orn; }); Object.keys(PC.P).forEach(function(k){ if(k==='dg' || /^(bowl|drums|tp|tam|jing|buk)$/.test(k)) return;
-      PC.P[k]=PC.P[k].filter(function(y){ if(y.m<24) return true; return !D.some(function(x){ const ov=Math.min(x.t+x.d,y.t+y.d)-Math.max(x.t,y.t); if(ov<PPQ/4) return false; const df=Math.abs(x.m-y.m)%12; return df===1||df===11; }); }); }); }
+      PC.P[k]=PC.P[k].filter(function(y){ if(y.m<24) return true; return !D.some(function(x){ const ov=Math.min(x.t+x.d,y.t+y.d)-Math.max(x.t,y.t); if(ov<PPQ/4) return false; const df=Math.abs(x.m-y.m)%12; if((df===1||df===11) && Math.abs(x.m-y.m)>13){ const cp=PC.chAt(Math.max(x.t,y.t)).ch.pcs; if(cp.indexOf(x.m%12)>=0 && cp.indexOf(y.m%12)>=0) return false; } return df===1||df===11; }); }); }); }   /* ★ 18:51 화음 음끼리 한 옥타브 넘게 떨어진 장7도(Cmaj7 의 C 와 B)는 둠 */
   /* ── 끼운 마디 정리: 앞에서 걸쳐 들어오는 음은 끼운 자리에서 끊고(피아노 하프 종은 두 박 울림), 그 안 음과 CC 는 비우고, 끝에서 원래 CC 값으로 되돌림 ── */
   function gapFix(PC){ (PC.INS||[]).forEach(function(I){ const a=PC.T(I.base+1,0), z=PC.T(I.base+I.n+1,0);
       Object.keys(PC.P).forEach(function(k){ const ring=/^(pno|hp|bell|bowl|tam|tb|ce|gy|gm|yg|jing|tp)$/.test(k);
@@ -58694,14 +58694,15 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
     return {u8:u8, score:new Uint8Array(so)}; }
   /* ── 피아노 리듬 꼴 (구간마다 다른 꼴) ── */
   function pedalOn(PC,k,b0,b1){ spanH(PC,b0,b1).forEach(function(s){ PC.cc(k,s.t+15,64,127); PC.cc(k,s.e-12,64,0); }); }
-  const dgClash=function(PC,t,d,m){ return (PC.P.dg||[]).some(function(x){ if(x.orn) return false; if(!(x.t<t+d && x.t+x.d>t)) return false; const df=Math.abs(x.m-m)%12; if(df===1||df===11) return true; return (df===2||df===10) && x.score && x.d>=PPQ*1.4 && Math.abs(x.m-m)<=14; }); };   /* ★ 2026-12-11 16:19 형 "중간에 피아노 코드에 너무 부딪히게 한 음을 뻗는데": 독주가 한 박 반 넘게 끄는 음 가까이(14반음 안) 온음으로 비비는 반주 음도 뺌 */
+  const dgClash=function(PC,t,d,m){ return (PC.P.dg||[]).some(function(x){ if(x.orn) return false; if(!(x.t<t+d && x.t+x.d>t)) return false; const df=Math.abs(x.m-m)%12; if((df===1||df===11) && Math.abs(x.m-m)>13 && PC.chAt){ const cp=PC.chAt(t).ch.pcs; if(cp.indexOf(m%12)>=0 && cp.indexOf(x.m%12)>=0) return false; }   /* ★ 18:51 형 "가야금 1분 7초 코드 어때?": Cmaj7 근음 C 가 가락 B4 와 장7도라 빠져 Em 처럼 들리던 것. 둘 다 그 화음 음이고 한 옥타브 넘게 떨어지면 받아 줌 */
+    if(df===1||df===11) return true; return (df===2||df===10) && x.score && x.d>=PPQ*1.4 && Math.abs(x.m-m)<=14; }); };   /* ★ 2026-12-11 16:19 형 "중간에 피아노 코드에 너무 부딪히게 한 음을 뻗는데": 독주가 한 박 반 넘게 끄는 음 가까이(14반음 안) 온음으로 비비는 반주 음도 뺌 */
   const padd=function(PC,k,t,m,v,d){ if(m==null||isNaN(m)||m<21||m>108||d<20) return null; if(dgClash(PC,t,d,m)) return null; return PC.note(k,t,m,v,d); };
   const rootIn=function(h,lo){ let m=h.bass; while(m<lo) m+=12; while(m>lo+11) m-=12; return m; };
   const chordL=function(h,lo,hi,AV){ const L=[]; for(let m=lo;m<=hi;m++) if(h.pcs.indexOf(m%12)>=0 && (!AV || AV.indexOf(m%12)<0)) L.push(m); return L; };
   /* 종: 낮은 옥타브 두 음, every 마디마다 */
   function pToll(PC,k,b0,b1,o){ o=o||{}; for(let b=b0;b<=b1;b+=(o.every||1)){ const t=PC.T(b,0); const m=rootIn(PC.chAt(t).ch,o.lo||28); padd(PC,k,t,m,o.v||78,PPQ*4*(o.every||1)-30); padd(PC,k,t+6,m+12,(o.v||78)-10,PPQ*4*(o.every||1)-30); } }
   /* 긴 화음 (구르는 펼침 roll) */
-  function pWhole(PC,k,b0,b1,o){ let pv=null; spanH(PC,b0,b1).forEach(function(s){ const V=voice(s.h.ch,o.n||4,o.lo||43,o.hi||67,pv,dgAvoid(PC,s.t,s.e)); pv=V; V.forEach(function(m,i){ padd(PC,k,s.t+i*(o.roll||0),m,(o.v||56)+(i===0?6:0),s.e-s.t-20-i*(o.roll||0)); }); }); }
+  function pWhole(PC,k,b0,b1,o){ let pv=null; spanH(PC,b0,b1).forEach(function(s){ const V=voice(s.h.ch,o.n||4,o.lo||43,o.hi||67,pv,dgAvoid(PC,s.t,s.e)); if(V.length>1 && (V[0]-s.h.ch.bass+120)%12===7){ const r=rootIn(s.h.ch,o.lo||43); if(r<V[1] && V.indexOf(r)<0) V[0]=r; V.sort(function(a,z){ return a-z; }); }   /* ★ 18:51 5음이 맨 아래(6-4)면 근음을 맨 아래로: Cmaj7 이 G 위에 떠 애매하던 것 */ pv=V; V.forEach(function(m,i){ padd(PC,k,s.t+i*(o.roll||0),m,(o.v||56)+(i===0?6:0),s.e-s.t-20-i*(o.roll||0)); }); }); }
   /* 3+3+2 왼손 8분 */
   function p332(PC,k,b0,b1,o){ spanH(PC,b0,b1).forEach(function(s){ const h=s.h.ch; const r=rootIn(h,o.lo||36); const th=r+12+((h.pcs.indexOf((h.r+3)%12)>=0)?3:(h.pcs.indexOf((h.r+4)%12)>=0?4:5)); const P=[r,r+7,th,r,r+7,th,r+7,r+12]; const A=[1,0,0,1,0,0,1,0];
       for(let i=0;i*PPQ/2<s.e-s.t-10;i++){ const t=s.t+i*PPQ/2; const j=Math.round((t-PC.T(PC.chAt(t).b,0))/(PPQ/2))%8; padd(PC,k,t,P[j],(o.v||58)+(A[j]?12:0),A[j]?PPQ*1.4:PPQ*0.45); } }); }
@@ -59761,6 +59762,7 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
     /* 마침: 펼침 멈추고 여음 */
     S.cads.forEach(function(c){ gyCad(PC,c[0],c[1],{full:c[2]==='full'||c[1]===0, v:c[2]==='full'?78:66, thin:true, blo:40}); });
     { const t=PC.T(73,0); [40,52,59,64,67].forEach(function(m,i){ padd(PC,'dg',t+3*i,m,116-i*2,PPQ*4); }); }   /* 끝 쾅 */
+    { const t=PC.T(21,0); [40,52,64].forEach(function(m,i){ padd(PC,'dg',t+4*i,m,[84,76,72][i],PPQ*4); }); }   /* ★ 18:52 형 "간주 시작함과 동시에 가야금도 첫음 토닉 음 쳐줘야 자연스럽지": 21 마디 첫 박 E2 E3 E4 함께 뜯고 울림 */
     gyCC(PC,[[1,84],[5,90],[13,100],[21,92],[25,88],[33,98],[35,104],[43,118],[47,124],[55,108],[57,104],[61,90],[65,104],[69,120],[72,124],[73,127]]);
     arcPiano(PC,{style:'minimal', intro:'r:1 B4:0.5 E5:0.5 G5:2 | F#5:1 E5:0.5 D5:0.5 E5:2', inter:'r:1 E4:1 C5:2 | r:1 E4:1 B4:2 | r:1 C4:1 A4:2 | F#4:2 F#4:2', lo:24, rlo:36});
     PC.MEDIA.push([PC.T(1,0),'* 피아노가 동기를 먼저 들려주고, 가야금은 {5}마디']); PC.MEDIA.push([PC.T(21,0),'* 가야금 쉼, 피아노 간주']); PC.MEDIA.push([PC.T(35,0),'* 전개, 네 마디마다 조여 감']); PC.MEDIA.push([PC.T(47,0),'* 절정 박 80, 피아노 짜잔']); PC.MEDIA.push([PC.T(57,0),'* 반주 쉼, 가야금 홀로']); PC.MEDIA.push([PC.T(73,0),'* 가야금과 피아노 함께 끊음']);
