@@ -58720,6 +58720,52 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
       PC.SM.push([t0,'note:'+(sty==='solo'?'rit.':(sty==='push'||sty==='arp'?'cresc.':'cresc. allarg.'))]); PC.SM.push([t1,'note:a tempo']); did++; });
     if(!did) return;
     let sec=PC.PRE*4*60/PC.BARS[PC.ORDER[0]].bpm; PC.ORDER.forEach(function(id){ const X=PC.BARS[id]; X.sec=sec; sec+=X.q*60/X.bpm; }); PC.DUR=PC.BARS[PC.NB+1].sec; PC.brkN=did; }
+  /* ★ 2026-12-11 09:38 형 "악기마다 표현력이 극대화되는 음역대들이 있는데 그런 것들 정리해 주면 멜로디에 반영해서 터지는 구간이나 마지막 구간, 올라가는 부분, 힘이 있는 부분들".
+     window.__EXPR_REG: 악기마다 low(낮은 색) song(노래) power(힘, 터짐과 오름 꼭대기) peak(꼭대기, 한두 번 짧게). 음역 끝값은 음원 표(inst_ranges, 음원_레퍼런스) 안, 나눔은 관현악법과 국악 연주법(저취 평취 역취) 기준.
+     문서: 악기별_표현_음역_1211 */
+  window.__EXPR_REG=window.__EXPR_REG||{
+    cello:{ko:'첼로', src:[36,81], low:[36,47], song:[48,63], power:[64,76], peak:[77,81]},
+    viola:{ko:'비올라', src:[48,88], low:[48,56], song:[57,68], power:[69,79], peak:[80,88]},
+    violin:{ko:'바이올린', src:[55,96], low:[55,61], song:[62,75], power:[76,88], peak:[89,96]},
+    tenor:{ko:'테너 색소폰', src:[48,72], low:[48,54], song:[55,65], power:[66,72], peak:[72,72]},
+    horn:{ko:'호른', src:[41,77], low:[41,52], song:[53,63], power:[64,74], peak:[75,77]},
+    haegeum:{ko:'해금', src:[65,86], low:[65,68], song:[69,76], power:[77,86], peak:[86,86]},
+    daegeum:{ko:'대금', src:[62,86], low:[58,68], song:[69,80], power:[81,86], peak:[87,91]},
+    piri:{ko:'향피리', src:[57,78], low:[57,63], song:[64,71], power:[72,78], peak:[78,78]},
+    taepyeongso:{ko:'태평소', src:[68,88], low:[68,71], song:[72,79], power:[80,88], peak:[88,88]},
+    danso:{ko:'단소', src:[68,92], low:[68,73], song:[74,83], power:[84,92], peak:[92,92]},
+    ajaeng:{ko:'아쟁 산조', src:[43,72], low:[43,51], song:[52,63], power:[64,72], peak:[72,72]},
+    flute:{ko:'플루트', src:[60,95], low:[60,66], song:[67,83], power:[84,93], peak:[94,95]},
+    oboe:{ko:'오보에', src:[62,86], low:[62,64], song:[65,78], power:[79,86], peak:[86,86]},
+    clarinet:{ko:'클라리넷', src:[50,86], low:[50,58], song:[59,78], power:[79,86], peak:[86,86]},
+    trumpet:{ko:'트럼펫', src:[55,82], low:[55,59], song:[60,71], power:[72,80], peak:[81,82]},
+    trombone:{ko:'트롬본', src:[29,72], low:[29,45], song:[46,61], power:[62,70], peak:[71,72]} };
+  /* 독주 가락이 센 구간(f ff fff)에서 힘 자리에 닿는지 */
+  function regCheck(PC){ const S=PC.S, Z=window.__EXPR_REG[S.lead]; const out=[]; if(!Z) return out; const N=(PC.P.dg||[]).filter(function(x){ return !x.orn && x.m>=36; });
+    S.secs.forEach(function(x,i){ const a=x[0], z=(S.secs[i+1]?S.secs[i+1][0]:S.bars+1); const t0=PC.T(a,0), t1=PC.BARS[z]?PC.T(z,0):1e12; const M=N.filter(function(n){ return n.t>=t0 && n.t<t1; }); if(!M.length) return;
+      const hi=Math.max.apply(null,M.map(function(n){ return n.m; })), strong=/^(f|ff|fff)$/.test(x[3]||''); const zone=hi>=Z.peak[0]?'peak':hi>=Z.power[0]?'power':hi>=Z.song[0]?'song':'low';
+      out.push({bar:a, name:x[1], dyn:x[3], hi:hi, zone:zone, short:strong && hi<Z.power[0]}); });
+    PC.regRep=out; out.forEach(function(r){ if(r.short) (PC.warn=PC.warn||[]).push('음역: '+r.bar+'마디 '+r.name+'('+r.dyn+') 꼭대기 '+r.hi+', 힘 자리 '+Z.power[0]+'부터'); }); return out; }
+  /* ★ 2026-12-11 09:38 형 "다른 독주곡들도 이런 느낌들 반영", "곡 따라 다르고 이런 분위기 나올 때 랜덤으로 넣자":
+     곡 씨앗으로 고름(같은 곡은 늘 같음). 센 고조(S.brk, f 이상 구간) 가 있는 곡만.
+       터짐 빠르기: 재즈 누아르와 박 120 넘는 곡 빼고 75%. 마지막 센 고조 마디부터 그 구간 끝까지 1.12 1.15 1.18 배, 다음 구간에서 원래 박(악보 più mosso, Tempo I).
+       짜잔: 피아노 있는 클래식 곡 70%. 센 stab push 고조 하나를 골라 터진 마디부터 두 마디 피아노를 짜잔(pJjajan)으로.
+     해금 독주곡 1 처럼 곡이 손으로 지은 것은 S.noDrama */
+  function soloDrama(PC){ const S=PC.S; PC.drama={}; if(S.noDrama) return; let x=((S.seed||7)*2654435761)>>>0||1; const R=function(){ x^=x<<13; x>>>=0; x^=x>>>17; x^=x<<5; x>>>=0; return x/4294967296; };
+    const jazz=/Tenor|Jazz|Noir/i.test(S.genre||''); const dynOf=function(b){ let d='mp'; S.secs.forEach(function(s){ if(s[0]<=b) d=s[3]||d; }); return d; };
+    const secEnd=function(b){ let e=S.bars; S.secs.forEach(function(s){ if(s[0]>b && s[0]-1<e) e=s[0]-1; }); return e; };
+    const cand=(S.brk||[]).filter(function(B){ return B[2]!=='solo' && /^(f|ff|fff)$/.test(dynOf(B[0])) && PC.BARS[B[0]]; });
+    const rB=R(), rJ=R(), rP=R(), rF=R();
+    if(!jazz && cand.length && PC.BARS[1].bpm<120 && rB<0.75){ const B=cand[cand.length-1], a=B[0], z=secEnd(a), f=[1.12,1.15,1.18][Math.floor(rF*3)];
+      for(let b=a;b<=z;b++){ if(PC.BARS[b]) PC.BARS[b].bpm=Math.round(PC.BARS[b].bpm*f*10)/10; }
+      const ta=PC.T(a,0); let hit=false; PC.SM.forEach(function(s){ if(s[0]===ta && s[1]==='note:a tempo'){ s[1]='note:più mosso'; hit=true; } }); if(!hit) PC.SM.push([ta,'note:più mosso']); if(PC.BARS[z+1]) PC.SM.push([PC.T(z+1,0),'note:Tempo I']);
+      PC.MEDIA.push([ta,'* 박 '+Math.round(PC.BARS[a].bpm)+' 로 빨라지며 터짐 ('+a+'~'+z+'마디)']); PC.drama.burst=[a,z,f]; }
+    const pk=Object.keys(PC.TR).filter(function(k){ return /Piano/.test(String(PC.TR[k][0])); })[0];
+    const J=cand.filter(function(B){ return B[2]==='stab' || B[2]==='push'; });
+    if(!jazz && pk && J.length && rJ<0.7){ const B=J[Math.floor(rP*J.length)], a=B[0], n2=Math.max(1,Math.min(2,secEnd(a)-a+1)); const t0=PC.T(a,0), t1=PC.BARS[a+n2]?PC.T(a+n2,0):PC.END;
+      PC.P[pk]=PC.P[pk].filter(function(n){ return n.m<24 || n.t<t0-PPQ/2 || n.t>=t1; });
+      pJjajan(PC,pk,a,a+n2-1,{v:92,at:(PC.BARS[a].q===3)?[0]:[0,2]}); PC.MEDIA.push([t0,'* 피아노 짜잔 ('+a+'~'+(a+n2-1)+'마디)']); PC.drama.jjajan=[a,n2]; }
+    if(PC.drama.burst){ let sec=PC.PRE*4*60/PC.BARS[PC.ORDER[0]].bpm; PC.ORDER.forEach(function(id){ const X=PC.BARS[id]; X.sec=sec; sec+=X.q*60/X.bpm; }); PC.DUR=PC.BARS[PC.NB+1].sec; } }
   function piece1(){ const S={id:1, ko:'편지', en:'Letter', lead:'cello', leadKo:'첼로', leadEn:'Cello', series:'첼로 독주곡 1', brk:[[29,2,'swell'],[49,2,'stab']], noBreath:true,
       note:'첼로와 피아노. 짜임: 피아노가 열고(1), D 단조 주제(5), 한 옥타브 올린 주제(13), F 장조 둘째 주제(21), 둘째 주제가 솟아 절정(29), 피아노 홀로 주제 머리(37), 여리게 돌아온 주제(41), 둘째 주제 더 크게(49), D 장조로 맺음(57).',
       file:'첼로독주곡1_편지', genre:'soloCelloPiano', space:'hall', seed:101, bars:64,
@@ -59258,7 +59304,7 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
   function pFinal(PC,k,b,o){ o=o||{}; pSlam(PC,k,b,o.be||0,{v:o.v||118,q:o.q||3,n:o.n||5,clo:o.clo||55,chi:o.chi||84,lo:o.lo||24}); const t=PC.T(b,o.be||0); const ch=PC.chAt(t).ch; const top=rootIn(ch,o.top||86); if(top<=96) padd(PC,k,t+6,top,(o.v||118)-10,PPQ*(o.q||3)); pedalOn(PC,k,b,b); }
   function piece11(){ const S={id:11, ko:'놓지 못한 노래', en:'The Song I Could Not Let Go', lead:'haegeum', leadKo:'해금', leadEn:'Haegeum', series:'해금 독주곡 1', brk:[[33,2,'push'],[45,4,'solo'],[53,2,'stab']], noBreath:true,
       note:'해금과 피아노. 짜임: 피아노가 동기를 먼저 들려줌(1), 주제 여덟 마디(5, 앞 넷은 딸림의 3음 F#에서 물음, 뒤 넷은 으뜸음 G에 마침), 주제 변주 B♭ 장조에 마침(13), 해금 쉬고 피아노 간주(21), E♭ 장조 노래(25), 빨라지며 터지는 절정(33, 박 80, 피아노 짜잔과 8분 몰이, 해금 엇박), 반주 멈추고 해금 홀로(41), 원래 빠르기로 주제가 크게 돌아옴(45), 가장 높게 맺음(53).',
-      file:'해금독주곡1_놓지못한노래', genre:'soloHaegeumPiano', vibA:0.4, vibF:0.3, endOwn:'stab', space:'hall', seed:1111, bars:57,
+      file:'해금독주곡1_놓지못한노래', genre:'soloHaegeumPiano', vibA:0.4, vibF:0.3, endOwn:'stab', noDrama:true, space:'hall', seed:1111, bars:57,
       tempos:[[1,68],[33,80],[41,62],[45,68],[54,66],[55,60],[56,52]], keys:[[1,-2,1],[21,-3,0],[33,-2,1]], keyName:'G 단조 → E♭ 장조 → G 단조', meterName:'4/4 박 68, 절정 80',
       trk:{dg:['DecentSampler > HaeGeum | Haegeum (solo)',0,100,110,64,'mono'], pno:['Kontakt > Cinematic Studio Piano/CSP Piano | Piano',1,84,0,74,null,8]},
       harm:[[1,'Gm | Ebmaj7 | Cm7 | D7sus4 D7'],
@@ -59332,7 +59378,7 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
     window.__hgLegatoLast=n; return n?new Uint8Array(out):u8; }catch(e){ window.__hgLegatoErr=String(e&&e.stack||e); return u8; } };
   const PIECES={1:piece1, 2:piece2, 3:piece3, 4:piece4, 5:piece5, 6:piece6, 7:piece7, 8:piece8, 9:piece9, 10:piece10, 11:piece11};
   const LAST={};
-  function make(id){ const PC=PIECES[id](); const S=PC.S; if(PC.post) PC.post(PC); soloBrk(PC); { PC.warn=PC.warn||[]; (PC.P.dg||[]).forEach(function(x){ if(x.orn||x.m<36) return; const hh=PC.chAt(x.t); let bb=hh.b||1; while(PC.BARS[bb+1] && PC.T(bb+1,0)<=x.t) bb++; while(bb>1 && PC.T(bb,0)>x.t) bb--; const B=PC.BARS[bb]; if(!B) return; x.bar=x.bar||bb; const be=(x.t-PC.T(bb,0))/PPQ; const strong=(B.q===3)?(Math.abs(be)<0.01):(Math.abs(be)<0.01||Math.abs(be-2)<0.01); const qd=x.q||(x.d/PPQ); if(!strong||qd<0.99) return; const ch=PC.chAt(x.t).ch; if(ch.pcs.indexOf(x.m%12)<0) PC.warn.push('NC '+x.bar+':'+be+' '+x.m+' '+qd); }); } gapFix(PC); if(PC.insFn){ PC.insMode=true; PC.insFn(PC); PC.insMode=false; } [['vm','v1'],['cm','vc'],['am','va']].forEach(function(q){ if(PC.CC[q[0]] && PC.CC[q[1]]) PC.CC[q[0]]=PC.CC[q[1]].filter(function(c){ return c[1]===1||c[1]===11; }).map(function(c){ return c.slice(); }); }); splice(PC); declash(PC); const __va=window.__HG_VIB_A, __vf=window.__HG_VIB_F; if(S.lead==='haegeum'){ window.__HG_VIB_A=S.vibA||__va; window.__HG_VIB_F=S.vibF||__vf; } let B; try{ B=build(PC); } finally { window.__HG_VIB_A=__va; window.__HG_VIB_F=__vf; }   /* ★ 2026-12-11 형 "비브라토 타이밍 아주 조금 뒤에": 해금 독주곡은 곡마다 S.vibA(초) S.vibF(음 길이 비율)로 떨림 시작을 늦춤 */
+  function make(id){ const PC=PIECES[id](); const S=PC.S; if(PC.post) PC.post(PC); soloBrk(PC); soloDrama(PC); regCheck(PC); { PC.warn=PC.warn||[]; (PC.P.dg||[]).forEach(function(x){ if(x.orn||x.m<36) return; const hh=PC.chAt(x.t); let bb=hh.b||1; while(PC.BARS[bb+1] && PC.T(bb+1,0)<=x.t) bb++; while(bb>1 && PC.T(bb,0)>x.t) bb--; const B=PC.BARS[bb]; if(!B) return; x.bar=x.bar||bb; const be=(x.t-PC.T(bb,0))/PPQ; const strong=(B.q===3)?(Math.abs(be)<0.01):(Math.abs(be)<0.01||Math.abs(be-2)<0.01); const qd=x.q||(x.d/PPQ); if(!strong||qd<0.99) return; const ch=PC.chAt(x.t).ch; if(ch.pcs.indexOf(x.m%12)<0) PC.warn.push('NC '+x.bar+':'+be+' '+x.m+' '+qd); }); } gapFix(PC); if(PC.insFn){ PC.insMode=true; PC.insFn(PC); PC.insMode=false; } [['vm','v1'],['cm','vc'],['am','va']].forEach(function(q){ if(PC.CC[q[0]] && PC.CC[q[1]]) PC.CC[q[0]]=PC.CC[q[1]].filter(function(c){ return c[1]===1||c[1]===11; }).map(function(c){ return c.slice(); }); }); splice(PC); declash(PC); const __va=window.__HG_VIB_A, __vf=window.__HG_VIB_F; if(S.lead==='haegeum'){ window.__HG_VIB_A=S.vibA||__va; window.__HG_VIB_F=S.vibF||__vf; } let B; try{ B=build(PC); } finally { window.__HG_VIB_A=__va; window.__HG_VIB_F=__vf; }   /* ★ 2026-12-11 형 "비브라토 타이밍 아주 조금 뒤에": 해금 독주곡은 곡마다 S.vibA(초) S.vibF(음 길이 비율)로 떨림 시작을 늦춤 */
     let xml=null; try{ if(window.__toMusicXML) xml=window.__toMusicXML(B.score,{title:S.ko+' ('+S.en+')', noCombine:true, noArp:true, chordPart:new RegExp('^'+S.leadEn+'$')}); }catch(e){ window.__soloXmlErr=String(e&&e.stack||e); }
     const notes={head:[S.ko+'. '+S.en+'.', S.note||''], rows:S.secs.map(function(x,i){ const nb=(S.secs[i+1]?S.secs[i+1][0]:S.bars+1)-x[0]; return [x[1], mm(PC.BARS[x[0]].sec-PC.BARS[1].sec), nb, x[2]]; }), tail:['조: '+S.keyName+'. '+S.meterName+'.', S.leadKo+': 콘탁 악기가 그대로 연주(MIDI). 악보는 '+S.leadKo+' 한 줄 오선보'+(S.lead==='horn'?'(실음, F 호른 이조 아님)':(S.lead==='sax'?'(실음, B♭ 테너 이조 아님)':''))+'.']};
     if(S.lead==='haegeum' && window.__hgLegato) B.u8=window.__hgLegato(B.u8);   /* 해금 이어지는 음은 레가토 표본으로 */
