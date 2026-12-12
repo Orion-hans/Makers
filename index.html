@@ -86179,7 +86179,7 @@ function cleanMelody(mel, steps, opts){ if(!mel||!mel.length) return mel; opts=o
     /* 새 세 장르: 시티팝(marusa) Classic EP, 80s FM Piano, 알토 / 아메리카나(country) 하모니카, Steel String, Roots Rock / 켈틱(celtic) Flute Solo, Celtic Harp, 바이올린 */
     marusa:{pool:[62,67,14].map(md), dPool:[30,62].map(md), dOct:12, dVel:0.6},
     country:{pool:[83,60,56].map(md), dPool:[60,83].map(md), dOct:-12, dVel:0.65},
-    celtic:{pool:[8,77,5].map(md), dPool:[77,8].map(md), dOct:12, dVel:0.6}
+    celtic:{pool:[8,77,5].map(md), dPool:[77,8].map(md), dOct:12, dVel:0.6, keyFit:true, regFit:true}   /* ★ 12-12 18:42 형 "켈틱은 음악 구조나 음정이 좀 이상해": 단조 벌스에 장조 음(A E B)이 Ab Cm 위에서 부딪힘, 휘슬 음역 프레이즈가 두 옥타브 오르내림 */
   };
   W.__LEADTAB=LEADTAB;
   W.__leadPlan=function(u8, opt){ try{ if(W.__LEADPLAN_OFF) return u8; opt=opt||{}; const isArr=!(u8 instanceof Uint8Array); const b=isArr?new Uint8Array(u8):u8; if(!b||b.length<14||b[0]!==0x4D) return u8;
@@ -86193,6 +86193,7 @@ function cleanMelody(mel, steps, opts){ if(!mel||!mel.length) return mel; opts=o
       if(VI<0) return u8; const VT=M.T[VI];
       const segOf=function(t){ for(let i=0;i<SG.length;i++) if(t>=SG[i][0] && t<SG[i][1]) return i; return -1; };
       const N=pairs(VT).filter(function(n){ return segOf(n.on.t)>=0 && n.on.b[1]>=24; }).sort(function(a,c){ return a.on.t-c.on.t; }); if(N.length<4) return u8;
+      const rep0={};
       /* 구간 표지 */
       const SEC=T0.E.filter(function(e){ return (e.meta===6||e.meta===1) && /^(Intro|Verse|PreChorus|Pre-Chorus|Chorus|Bridge|Buildup|Outro|Hook|Interlude|Break|Solo)\b/.test(dec(e.d)); }).map(function(e){ return {t:e.t, k:/^(\w+)/.exec(dec(e.d))[1]}; }).sort(function(a,c){ return a.t-c.t; });
       const secAt=function(t){ let r=null; for(let i=0;i<SEC.length;i++){ if(SEC[i].t<=t+2) r=SEC[i]; else break; } return r; };
@@ -86212,10 +86213,23 @@ function cleanMelody(mel, steps, opts){ if(!mel||!mel.length) return mel; opts=o
       const used=new Set(); M.T.forEach(function(tr){ tr.E.forEach(function(e){ if(e.b) used.add(e.b[0]&15); }); });
       const free=[]; for(let c=0;c<16;c++){ if(c!==9 && !used.has(c)) free.push(c); }
       const ch0=N[0].on.b[0]&15; const isSyn=function(p){ return /^Synthesizer\//.test(p); };
+      /* ★ 12-12 18:42 형 "구조 이상": 8마디 넘는 후렴의 앞 반에만 선율이 있고 뒤 반이 비면(켈틱 아메리카나 밴드 주선율) 앞 반을 뒤 반에 되풀이. 앞에서 화음음이던 음이 뒤 화음에 안 맞으면 가까운 화음음으로 */
+      let BAR=4*q; { const ts=T0.E.find(function(e){ return e.meta===0x58 && e.d && e.d.length>=2; }); if(ts) BAR=Math.round(ts.d[0]*q*4/Math.pow(2,ts.d[1])); }
+      rep0.fill=0; SEC.forEach(function(s,i){ if(!/^(Chorus|Hook)/.test(s.k)) return; const si=segOf(s.t); if(si<0) return; const s1=Math.min((i+1<SEC.length)?SEC[i+1].t:SG[si][1], SG[si][1]); const len=s1-s.t; if(len<8*BAR-4) return; const half=Math.round(len/2/BAR)*BAR;
+        const A1=N.filter(function(n){ return n.on.t>=s.t-q/2 && n.on.t<s.t+half-q/2; }), A2=N.filter(function(n){ return n.on.t>=s.t+half-q/2 && n.on.t<s1; });
+        if(A1.length<4 || A2.length>0) return;
+        A1.forEach(function(n){ const t0=n.on.t+half, t1=Math.min(n.off.t+half, s1-8); if(t1-t0<8) return; let p=n.on.b[1]; const P0=chordAt(n.on.t), P1=chordAt(t0); if(P0 && P1 && P0.indexOf(p%12)>=0 && P1.indexOf(p%12)<0){ const sp=snap(p,t0); if(sp!=null) p=sp; }
+          N.push({on:{t:t0, b:[n.on.b[0],p,n.on.b[2]]}, off:{t:t1, b:[n.off.b[0]&0xEF|0x80,p,0]}}); rep0.fill++; }); });
+      N.sort(function(a,c){ return a.on.t-c.on.t; });
+      /* 단조 장조 맞춤(keyFit, 장르 표에 켠 곳만): 표지 조(key signature)와 화음 둘 다 밖인 음은 반음 옮겨 조 안으로(화음음 먼저) */
+      const KS=T0.E.filter(function(e){ return e.meta===0x59 && e.d && e.d.length>=2; }).map(function(e){ const sf=(e.d[0]>127?e.d[0]-256:e.d[0]); const maj=((sf*7)%12+12)%12; const ton=e.d[1]?(maj+9)%12:maj; const iv=e.d[1]?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]; return [e.t, iv.map(function(x){ return (ton+x)%12; })]; }).sort(function(a,c){ return a[0]-c[0]; });
+      const scaleAt=function(t){ let r=null; for(let i=0;i<KS.length;i++){ if(KS[i][0]<=t+2) r=KS[i][1]; else break; } return r; };
+      const fitKey=function(p,t){ const S=scaleAt(t), C=chordAt(t); if(!S) return p; const pc=p%12; if(S.indexOf(pc)>=0 || (C && C.indexOf(pc)>=0)) return p; const c=[p-1,p+1].filter(function(x){ return S.indexOf(x%12)>=0; }); if(!c.length) return p; const cc=c.filter(function(x){ return C && C.indexOf(x%12)>=0; }); return (cc.length?cc[0]:c[0]); };
       /* 프레이즈 */
-      const PH=[]; let cur=[N[0]]; for(let i=1;i<N.length;i++){ const p=N[i-1], n=N[i]; if(n.on.t-p.off.t>q || p.off.t-p.on.t>2*q || segOf(n.on.t)!==segOf(p.on.t) || pieceOf(n.on.t)!==pieceOf(p.on.t)){ PH.push(cur); cur=[]; } cur.push(n); } PH.push(cur);
+      const secK=function(t){ return secAt(t+q/2); };   /* ★ 12-12 18:42 구간 경계에서도 프레이즈를 나눔(브리지에서 이어진 프레이즈가 넷째 후렴과 끝까지 B 로 가던 것) */
+      const PH=[]; let cur=[N[0]]; for(let i=1;i<N.length;i++){ const p=N[i-1], n=N[i]; if(n.on.t-p.off.t>q || p.off.t-p.on.t>2*q || segOf(n.on.t)!==segOf(p.on.t) || pieceOf(n.on.t)!==pieceOf(p.on.t) || secK(n.on.t)!==secK(p.on.t)){ PH.push(cur); cur=[]; } cur.push(n); } PH.push(cur);
       /* 구간 차례(같은 장르 구간이 여럿이면 홀수째는 A 와 B 바꿈) */
-      const rep={moved:0, dbl:0, grace:0, ans:0, segs:SG.length, swap:0};
+      const rep=Object.assign(rep0,{moved:0, dbl:0, grace:0, ans:0, segs:SG.length, swap:0, oct:0, key:0});
       const segRank={}; { const cnt={}; SG.forEach(function(s,i){ cnt[s[2]]=(cnt[s[2]]||0); segRank[i]=cnt[s[2]]++; }); }
       /* 구간마다 고르기: 노래 음 높이와 자리로 셈한 값 + 같은 장르 몇째 구간. 이웃 구간은 A 가 겹치지 않게 */
       const CHO={}; const uOf=function(t){ return segOf(t)*1000+pieceOf(t); }; { const H={};
@@ -86226,7 +86240,10 @@ function cleanMelody(mel, steps, opts){ if(!mel||!mel.length) return mel; opts=o
       const OUT={};   /* 패치 → 음 */
       const push=function(key, prog, t0, t1, p, v){ (OUT[key]=OUT[key]||{prog:prog, N:[]}).N.push([Math.round(t0), Math.round(t1), p, Math.max(1,Math.min(127,Math.round(v)))]); };
       PH.forEach(function(P){ const si=segOf(P[0].on.t); const g=SG[si][2], L=LEADTAB[g]; 
-        const cu=CHO[uOf(P[0].on.t)]; const A=cu.A, Bi=cu.B, Dd=cu.D; const sec=secAt(P[0].on.t)||{k:'',n:1};
+        const cu=CHO[uOf(P[0].on.t)]; const A=cu.A, Bi=cu.B, Dd=cu.D; const sec=secK(P[0].on.t)||{k:'',n:1};
+        /* 음역 맞춤(regFit): 프레이즈 평균이 구간 가운데값과 6반음 넘게 떨어지면 프레이즈째 옥타브로 옮김(모양은 그대로) */
+        let psh=0; if(L.regFit){ const ALL=N.filter(function(n){ return segOf(n.on.t)===si; }).map(function(n){ return n.on.b[1]; }).sort(function(a,c){ return a-c; }); const med=ALL[Math.floor(ALL.length/2)]; const mean=P.reduce(function(s2,n){ return s2+n.on.b[1]; },0)/P.length; if(Math.abs(med-mean)>6){ psh=12*Math.round((med-mean)/12); if(psh) rep.oct++; } }
+        const fitP=function(p,t){ let x=p+psh; if(L.keyFit){ const y=fitKey(x,t); if(y!==x) rep.key++; x=y; } return x; };
         const toB=/^Bridge/.test(sec.k);
         const dbl=!W.__LP_NODBL && /^(Chorus|Hook)/.test(sec.k) && sec.n>=2;
         const vary=(/^Verse/.test(sec.k) && sec.n>=2) || (/^(Chorus|Hook)/.test(sec.k) && sec.n>=3);
@@ -86235,18 +86252,20 @@ function cleanMelody(mel, steps, opts){ if(!mel||!mel.length) return mel; opts=o
         /* 꾸밈음 자리: 박 머리 한 박 넘는 음, 프레이즈 안 바로 아래 음(4반음 안). 앞 음이 길면 꾸밈음 자리만큼 줄임 */
         const GR={}; if(vary){ P.forEach(function(n,i){ if(gcount>=2) return; const t0=n.on.t, p=n.on.b[1]; if(n.off.t-t0<q || (t0%q)>10) return; const lower=pitches.filter(function(x){ return x<p && p-x<=4; }); if(!lower.length) return;
             const prev=P[i-1]; if(prev && prev.off.t>t0-q/8){ if(t0-q/8-4-prev.on.t<q/4) return; prev.off.t=t0-q/8-4; } GR[i]=Math.max.apply(null,lower); gcount++; }); }
-        P.forEach(function(n,i){ const p=n.on.b[1], v=n.on.b[2], t0=n.on.t, t1=n.off.t;
+        P.forEach(function(n,i){ const t0=n.on.t, t1=n.off.t, p=fitP(n.on.b[1],t0), v=n.on.b[2];
           push(who[0], who[1], t0, t1, p, v); if(toB) rep.moved++;
-          if(dbl){ const d=p+L.dOct; const cp=chordAt(t0); if(d>=36 && d<=96 && (t1-t0<q/3 || !cp || cp.indexOf(p%12)>=0)){   /* 겹침은 화음음과 짧은 음만(선율의 긴 비화음음은 겹치지 않음) */ const nc=nextCh(t0); let t1d=t1; if(nc<t1){ const c2=chordAt(nc); if(c2 && c2.indexOf(p%12)<0) t1d=nc-8; } if(t1d-t0>=q/4) push(Dd[0]+'#D', Dd[1], t0, t1d, d, v*L.dVel);   /* 다음 화음에 안 맞으면 그 앞에서 끊음 */ rep.dbl++; } }
-          if(GR[i]!=null){ push(who[0], who[1], t0-q/8, t0-4, GR[i], v-14); rep.grace++; } });
+          if(dbl){ const d=p+L.dOct; const cp=chordAt(t0); if(d>=36 && d<=96 && (t1-t0<q/3 || !cp || cp.indexOf(p%12)>=0)){   /* 겹침은 화음음과 짧은 음만(선율의 긴 비화음음은 겹치지 않음) */ const nc=nextCh(t0); let t1d=t1; if(nc<t1){ const c2=chordAt(nc); if(c2 && c2.indexOf(p%12)<0) t1d=nc-8; } if(t1d-t0>=(/Harmonica/.test(Dd[0])?q:q/4)) push(Dd[0]+'#D', Dd[1], t0, t1d, d, v*L.dVel);   /* 하모니카 겹침은 한 박 넘는 음만(느린 어택) */   /* 다음 화음에 안 맞으면 그 앞에서 끊음 */ rep.dbl++; } }
+          if(GR[i]!=null){ push(who[0], who[1], t0-q/8, t0-4, fitP(GR[i],t0-q/8), v-14); rep.grace++; } });
         /* 쉼 자리 대답 */
         const last=P[P.length-1]; const nxP=PH[PH.indexOf(P)+1]; const gapEnd=(nxP && segOf(nxP[0].on.t)===si)?nxP[0].on.t:SG[si][1];
         const gap=gapEnd-last.off.t; const secE=secAt(last.off.t+q/2);
         if(!W.__LP_NOANS && !toB && gap>=1.5*q && P.length>=3 && secE && /^(Verse|PreChorus|Pre|Chorus|Hook)/.test(secE.k)){
           /* 프레이즈 끝 세 음 모양을 8분으로 옥타브 위(높으면 아래)에서 받음. 음마다 그 순간 화음의 화음음으로 맞춤(표지 '* X') */
           const st=Math.ceil((last.off.t+q/4)/(q/2))*(q/2); const nmax=Math.min(3, Math.floor((gapEnd-q/4-st)/(q/2)));
-          if(nmax>=2){ const src=P.slice(-nmax); const hi=Math.max.apply(null,src.map(function(n){ return n.on.b[1]; })); const shift=(hi+12<=86)?12:-12; const out=[];
-            for(let k2=0;k2<src.length;k2++){ const t=st+k2*(q/2); const sp=snap(src[k2].on.b[1]+shift, t); if(sp==null){ out.length=0; break; } const e2=Math.min(t+q/2-12, nextCh(t)-q/4); if(e2-t<q/4) break; out.push([t, e2, sp]); }   /* 화음 바뀌는 자리를 넘지 않음 */
+          const slow=/Harmonica/.test(Bi[0]);   /* ★ 12-12 18:42 형 "하모니카가 17초에 한번 툭 울리고 나머지는 안나와": Swing! 하모니카 LONG 표본은 최고점까지 0.77초(음원_레퍼런스_추가_2026-11-10 6장)라 8분 대답이 안 들림. 하모니카 대답은 화음음 하나를 길게(한 박 넘게) */
+          if(slow){ const t=Math.ceil((last.off.t+q/4)/(q/2))*(q/2); const e2=Math.min(gapEnd-q/4, nextCh(t)-q/4); const sp=snap(fitP(last.on.b[1],t)+12, t); if(sp!=null && e2-t>=q){ push(Bi[0]+'#R', Bi[1], t, e2, sp, 66); rep.ans++; } }
+          else if(nmax>=2){ const src=P.slice(-nmax); const hi=Math.max.apply(null,src.map(function(n){ return n.on.b[1]+psh; })); const shift=(hi+12<=86)?12:-12; const out=[];
+            for(let k2=0;k2<src.length;k2++){ const t=st+k2*(q/2); const sp=snap(src[k2].on.b[1]+psh+shift, t); if(sp==null){ out.length=0; break; } const e2=Math.min(t+q/2-12, nextCh(t)-q/4); if(e2-t<q/4) break; out.push([t, e2, sp]); }   /* 화음 바뀌는 자리를 넘지 않음 */
             if(out.length>=2){ out.forEach(function(x,i2){ push(Bi[0]+'#R', Bi[1], x[0], x[1], x[2], 72-i2*4); }); rep.ans++; } } } });
       /* 노래 트랙에서 이 구간 음을 빼고, 새 트랙으로 */
       const inAny=function(t){ return segOf(t)>=0; };
@@ -86266,6 +86285,11 @@ function cleanMelody(mel, steps, opts){ if(!mel||!mel.length) return mel; opts=o
         const isD=/#D$/.test(k), isR=/#R$/.test(k); const pth=k.replace(/#[DR]$/,''); const role=isR?'Counter answer':isD?('Melody '+(LEADTAB[SG[0][2]].dOct>0?'8va':'8vb')+' double'):'Melody';
         const E=[]; let oo=0; E.push({t:0,o:oo++,meta:3,d:enc(pth+' | '+role)}); E.push({t:0,o:oo++,b:[0xB0|ch,7,/double/.test(role)?Math.round(vol*0.85):vol]}); E.push({t:0,o:oo++,b:[0xB0|ch,10,/double/.test(role)?72:64]}); E.push({t:0,o:oo++,b:[0xC0|ch,o.prog]}); E.push({t:0,o:oo++,b:[0xB0|ch,11,100]});
         if(isA) ccVT.forEach(function(e){ E.push({t:e.t,o:oo++,b:[0xB0|ch,11,e.b[2]]}); });
+        /* ★ 12-12 18:42 악기 음역 안으로(옥타브 접기). 값은 앱 RANGE 표와 음원 문서(하모니카 60~84, 테너 소프트 소리 나는 48~72) */
+        { const LR=[[/13 Harmonica/,60,84],[/Tenor Sax - Legato Soft/,48,72],[/Stradivari Violin/,55,103],[/Amati Viola/,48,88],[/Stradivari Cello/,36,81],[/Flute Solo/,59,98],[/Alto Sax/,49,81],[/Hang Mk|Pan Drums/,57,96]]; let R=null; for(let j=0;j<LR.length;j++){ if(LR[j][0].test(pth)){ R=[LR[j][1],LR[j][2]]; break; } }
+          if(!R){ try{ const r2=W.__rangeOfSan && W.__rangeOfSan(pth+' | '+role); if(r2 && r2.length>=3) R=[r2[1],r2[2]]; }catch(e){} }
+          if(R && R[1]-R[0]>=12){ o.N.forEach(function(n){ const p0=n[2]; while(n[2]<R[0]) n[2]+=12; while(n[2]>R[1]) n[2]-=12; if(n[2]!==p0) rep.fold=(rep.fold||0)+1; }); }
+          if(/13 Harmonica/.test(pth)){ o.N.forEach(function(n){ if(n[1]-n[0]<2*q && n[3]>73) n[3]=60+Math.round((Math.min(n[3],126)-74)*13/52); if(n[3]>=127) n[3]=126; }); }   /* 하모니카 세기 칸(음원_레퍼런스_추가_2026-11-10 6장): 74~126 은 SWELL(느리고 8.6 dB 작음), 두 박 아래 음은 LONG NORMAL 60~73 으로(SANITY __vzFix 와 같은 셈) */ }
         /* 같은 높이 겹침 정리 */
         const NN=o.N.sort(function(a,c){ return a[0]-c[0]||a[2]-c[2]; }); const lastBy={};
         NN.forEach(function(n){ const pv=lastBy[n[2]]; if(pv && pv[1]>n[0]) pv[1]=Math.max(pv[0]+1,n[0]-2); lastBy[n[2]]=n; });
