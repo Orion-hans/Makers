@@ -85635,7 +85635,12 @@ function cleanMelody(mel, steps, opts){ if(!mel||!mel.length) return mel; opts=o
       M.T.forEach(function(tr,ti){ if(ti===0||!isLead(tr)) return; pairs(tr).forEach(function(n){ const t0=n.on.t; let lo=0, hi=ons.length; while(lo<hi){ const m=(lo+hi)>>1; if(ons[m]<t0-40) lo=m+1; else hi=m; }
           let best=null, bd=99; for(let j=lo;j<ons.length && ons[j]<=t0+40;j++){ const d=Math.abs(ons[j]-t0); if(d<6){ best=null; break; } if(d<bd){ bd=d; best=ons[j]; } }
           if(best!=null && n.off.t-best>=q/8){ n.on.t=best; lk++; } }); });
-      W.__leadLockRep={lock:lk}; if(!lk) return u8; const out=write(M); return isArr?out:new Uint8Array(out); }catch(e){ W.__leadLockErr=String(e&&e.stack||e); return u8; } };
+      /* ★ 2026-12-13 21:14 형 "박자들이 안맞아 뒤로 밀리는듯": 소리가 늦게 서는 Sampler 악기는 그만큼 앞당김(CelAcc3_1213 음역 재기 칸에서 잰 값, 세기 90 소리가 10% 에 닿는 때: Irish Fiddle 15~46ms 가운데 약 30, Polka Accordion 30~51ms 가운데 약 40, Balalaika 약 10, Bouzouki 약 18, 드럼 0). 반주 맞춤(위) 뒤에 해야 다시 끌려가지 않음 */
+      let ak=0; { let us=500000; const tp=T0.E.find(function(e){ return e.meta===0x51 && e.d && e.d.length===3; }); if(tp) us=(tp.d[0]<<16)|(tp.d[1]<<8)|tp.d[2];
+        const tk=function(ms){ return Math.round(ms*1000/us*q); }; const g0=(nameOf(T0)||'').split(/\s+/)[0];
+        const ATK=function(tr){ const nm=nameOf(tr); if(/Irish Fiddle/.test(nm)) return 30; if(/Polka Accordion/.test(nm)) return 40; if(g0==='celtic' && !isLead(tr) && /^\[[^\]]*\]\s*Grand Piano/.test(nm)) return 40; return 0; };
+        M.T.forEach(function(tr,ti){ if(ti===0) return; const ms=ATK(tr); if(!ms) return; const d=tk(ms); pairs(tr).forEach(function(n){ if(n.on.b[1]<24) return; const s2=Math.max(0,n.on.t-d); const sh=n.on.t-s2; n.on.t=s2; n.off.t-=sh; ak++; }); }); }
+      W.__leadLockRep={lock:lk, atk:ak}; if(!lk && !ak) return u8; const out=write(M); return isArr?out:new Uint8Array(out); }catch(e){ W.__leadLockErr=String(e&&e.stack||e); return u8; } };
 
   W.__dfGroove=function(u8, opt){ try{ if(W.__DFGROOVE_OFF) return u8; opt=opt||{}; const isArr=!(u8 instanceof Uint8Array); const b=isArr?new Uint8Array(u8):u8; if(!b||b.length<14||b[0]!==0x4D) return u8;
       const M=parse(b), q=M.ppq; if(!q || (q&0x8000)) return u8; const T0=M.T[0]||{E:[]};
@@ -86293,8 +86298,10 @@ function cleanMelody(mel, steps, opts){ if(!mel||!mel.length) return mel; opts=o
             const d=e0-s0, onb=(s0%BT)<10; const v2=onb?Math.min(120,v+14):Math.max(30,v-8);
             if(d<=q*0.6 && !onb) e0=s0+Math.round(d*0.62);
             const bb=Math.floor(s0/BAR);
-            if(d>=BT && s0-lastRoll>=2*BAR){ [up(p),p,dn(p)].forEach(function(gp,i2){ out.push([s0+i2*g32, s0+(i2+1)*g32-6, gp, Math.max(30,v2-20)]); }); out.push([s0+3*g32, e0, p, v2]); lastRoll=s0; rN++; return; }
-            if(onb && d>=q && bb!==lastBar){ out.push([s0, s0+g32-6, up(p), Math.max(30,v2-24)]); out.push([s0+g32, e0, p, v2]); lastBar=bb; rN++; return; }
+            /* ★ 2026-12-13 21:14 형 "박자들이 안맞아 뒤로 밀리는듯": 꾸밈음을 박 앞에 두고 본음은 박 머리 그대로(전에는 본음이 컷 32분, 롤 32분 셋만큼 늦게 나옴). 앞 음 끝은 꾸밈음 앞에서 자르고, 자리가 모자라면 롤은 컷으로, 컷도 안 되면 꾸밈 없음 */
+            const room=function(gs){ const pv=out[out.length-1]; return !pv || pv[0]<=gs-30; }, trimPrev=function(gs){ const pv=out[out.length-1]; if(pv && pv[1]>gs-6) pv[1]=Math.max(pv[0]+24, gs-6); };
+            if(d>=BT && s0-lastRoll>=2*BAR && s0-3*g32>=0 && room(s0-3*g32)){ const gs=s0-3*g32; trimPrev(gs); [up(p),p,dn(p)].forEach(function(gp,i2){ out.push([gs+i2*g32, gs+(i2+1)*g32-6, gp, Math.max(30,v2-20)]); }); out.push([s0, e0, p, v2]); lastRoll=s0; rN++; return; }
+            if(onb && d>=q && bb!==lastBar && s0-g32>=0 && room(s0-g32)){ const gs=s0-g32; trimPrev(gs); out.push([gs, s0-6, up(p), Math.max(30,v2-24)]); out.push([s0, e0, p, v2]); lastBar=bb; rN++; return; }
             out.push([s0, e0, p, v2]); });
           OUT[k].N=out; });
         M.T.forEach(function(tr,ti){ if(ti===0 || tr===VT) return; const nm=nameOf(tr); const chop=/Grand Piano|Acoustic Guitar/.test(nm), acc=chop || /Celtic Harp \(Arpeggio\)|Bass/.test(nm);
