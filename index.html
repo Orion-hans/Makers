@@ -59140,7 +59140,7 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
       for(let t=ta;t<tz-10;t+=st,i++){ const ch=PC.chAt(t).ch; const V=voice(ch,4,o.clo||55,o.chi?o.chi-5:79,null,dgAvoid(PC,t,t+st)); const half=Math.ceil(V.length/2); const G=(i%2)?V.slice(half):V.slice(0,half); const u=(t-ta)/Math.max(1,tz-ta);
         G.forEach(function(m){ padd(PC,k,t,m,Math.min(118,Math.round((o.tv0||66)+((o.tv1||116)-(o.tv0||66))*u)),Math.round(st*0.9)); }); const r=rootIn(ch,o.lo||24); padd(PC,k,t,(i%2)?r+12:r,Math.min(118,Math.round((o.tv0||66)+14+((o.tv1||116)-(o.tv0||66)-14)*u)),Math.round(st*0.9)); }
       PC.cc(k,ta+15,64,127); PC.cc(k,tz-12,64,0); }
-    if(o.fin) pFinal(PC,k,o.fin,{v:o.fv||122,q:o.fq||3}); }
+    if(o.fin) pFinal(PC,k,o.fin,{v:o.fv||122,q:o.fq||3,be:o.finBe||0}); }
   /* ★ 2026-12-13 형 "대금 피아노가 좀 단조롭다, 점점 몰아가면서 화려하게": 쓸어 오르기. b0~b1 동안 16분(o.sub)으로 화음 음을 계속 올라가며 뜯고, 창(o.lo~o.lo+o.span)이 끝으로 갈수록 o.rise 만큼 올라감. 꼭대기를 넘으면 창 바닥으로. 세기 o.v0 에서 o.v1 */
   function pSweep(PC,k,b0,b1,o){ o=o||{}; const a=PC.T(b0,0), z=PC.T(b1+1,0); const st=Math.round(PPQ/(o.sub||4)); let m=o.lo||40;
     spanH(PC,b0,b1).forEach(function(s){ const AV=dgAvoid(PC,s.t,s.e); for(let t=s.t;t<s.e-10;t+=st){ const u=(t-a)/Math.max(1,z-a); const lo=Math.round((o.lo||40)+(o.rise||24)*u), hi=lo+(o.span||26);
@@ -59369,6 +59369,13 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
   /* 효과 글리산도: 마디 b 박 be 에서 lo~hi 줄을 모두 훑음(가락이 쉬는 자리에 씀). 그 사이 펼침 음은 비움 */
   function gyGliss(PC,k,b,be,o){ o=o||{}; const t=PC.T(b,be||0); const h=PC.chAt(t); const sc=gySc(PC,t); let cnt=0; for(let m=o.lo;m<=o.hi;m++) if(sc.indexOf(m%12)>=0) cnt++; const fill=o.beats||o.span; const step=fill?Math.max(4,Math.floor(fill*PPQ/Math.max(1,cnt))):msTk(PC,t,o.ms||30);   /* o.beats: 그 박 수를 줄 수로 고르게 채움(한 박 빠르게, 두 박 느리게) */ const e=t+step*cnt;   /* o.span 박 안에 다 훑음(맺음 늦춤 앞이라 ms 로 셈하면 넘침) */
     PC.P[k]=(PC.P[k]||[]).filter(function(x){ return x.score || x.sw || !(x.t>=t-4 && x.t<e); }); const SW=gySweep(PC,k,t,h,{lo:o.lo,hi:o.hi,n:999,ms:o.ms||30,step:fill?step:null,v0:o.v0||60,v1:o.v1||100,down:!!o.down}); if(SW.length) gyClearUnder(PC,k,t,Math.max.apply(null,SW.map(function(x){ return x.t; })),Math.min.apply(null,SW.map(function(x){ return x.m; }))); return SW; }
+  /* ★ 2026-12-13 21:12 형 "가야금은 두 손으로 연주하는데 연주가 안되는 지점도": 두 손으로 되는 빰. 왼손 낮은 근음과 옥타브(o.blo), 오른손 가락 음(mel) 밑 9 반음 안 화음 음 둘까지(조율 일곱 음 안). 손마다 한 옥타브 넘게 벌리지 않음 */
+  function gyHit(PC,k,t,mel,o){ o=o||{}; const ch=PC.chAt(t).ch; const sc=gySc(PC,t); const r=rootIn(ch,o.blo||38); const v=o.v||110, d=o.d||Math.round(PPQ*1.5);
+    padd(PC,k,t,r,v,d); padd(PC,k,t+3,r+12,v-6,d); const R=[]; for(let m=mel-1;m>=mel-9 && R.length<(o.n||2);m--){ const pc=((m%12)+12)%12; if(ch.pcs.indexOf(pc)>=0 && sc.indexOf(pc)>=0) R.push(m); } R.forEach(function(m,i){ padd(PC,k,t+6+3*i,m,v-4-2*i,d); }); return R; }
+  /* ★ 21:12 형 "글리산도도 타이밍이 좀 안맞는 느낌": 목표 박(tgt)에 맞춰 끝나는 빠른 훑기. o.ms(기본 520ms) 동안 조율 음을 lo~hi 로, 처음은 느슨하다 목표로 갈수록 빨라짐(곡선 1.6), 마지막 줄이 목표 박 바로 앞. 두 박을 고르게 채우던 옛 훑기는 느린 박에서 펼침처럼 들렸음 */
+  function gyGlissTo(PC,k,tgt,o){ o=o||{}; const sc=gySc(PC,tgt-1); const L=[]; for(let m=o.lo;m<=o.hi;m++){ if(sc.indexOf(m%12)>=0) L.push(m); } if(o.down) L.reverse(); if(L.length<3) return [];
+    const dur=msTk(PC,tgt-1,o.ms||520), n=L.length, t0=tgt-dur; PC.P[k]=(PC.P[k]||[]).filter(function(x){ return x.score || x.ks || !(x.t>=t0-4 && x.t<tgt-4); }); const out=[];
+    for(let i=0;i<n;i++){ const u=i/n; const t=Math.round(tgt-dur*Math.pow(1-u,1.6)); const v=Math.round((o.v0||62)+((o.v1||108)-(o.v0||62))*u); const x=padd(PC,k,Math.min(tgt-6,t),L[i],Math.min(118,v),Math.round(PPQ*0.9)); if(x){ x.sw=true; out.push(x); } } return out; }
   /* 25현 반주: 조표 일곱 음 안 화음 음만, 펼침(gyFig 와 같은 꼴) */
   function gyAcc(PC,k,b0,b1,o){ o=o||{}; const sub=o.sub||2, st=Math.round(PPQ/sub); const t0=PC.T(b0,0), t1=PC.BARS[b1+1]?PC.T(b1+1,0):PC.END; let i=0; const lastIn={}, mine=[];
     const SC=function(b){ const ks=PC.BARS[b].key; const sf=ks[1], tonic=((sf*7)%12+12)%12; return [0,2,4,5,7,9,11].map(function(x){ return (tonic+x)%12; }); };
@@ -59980,15 +59987,15 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
       [25,'@mp "cantabile" r:1 Ab4:1 F5:2 | Eb5:2 C5:2 | r:1 Ab4:1 Db5:1 F5:1 | Db5:2 Gb5:2 | @mf< F5:2 Ab5:2 | Gb5:3 F5:1 | @f< Db5:1 F5:1 Bb5:1 G5:1 | F5:2 E5:2'],
       [33,'@mf r:1 Bb4:1 F5:2 | r:1 C5:1 G5:1 Bb5:1'],
       [35,'@mf r:1 Ab5:1 C5:2 | Db5:1 F5:1 Bb5:2 | r:1 C5:1 F5:1 Ab5:1 | Ab5:2 F5:1 Db5:1 | @f r:0.5 Ab4:0.5 Db5:0.5 F5:0.5 Ab5:2 | G5:1 F5:1 Db5:1 Bb4:1 | r:0.5 Db5:0.5 F5:0.5 Ab5:0.5 Ab5:1 F5:1 | G5:1.5 F5:0.5 Db5:1 Bb4:1 | @ff< Db5:0.5 F5:0.5 Ab5:1 F5:1 Db5:1 | F5:0.5 Ab5:0.5 Bb5:1 Ab5:1 F5:1 | Db5:0.5 G5:0.5 Bb5:1 G5:1 E5:1 | F5:1 G5:1 Bb5:1 E5:0.5 G5:0.5'],   /* ★ 16:19 형 "해금음색이 원래 이랬나? 음역에 좀 안 맞나봐, 나일론 소리": 전개는 B♭5 아래에서(Bb5 C6 는 44 마디부터와 절정에만) */
-      [47,'@ff "più_mosso" C6:1 Ab5:3 | Ab5:1 C6:2 Bb5:1 | Ab5:2 F5:1 Db5:1 | F5:2 E5:2 | r:0.5 C5:0.5 Ab5:2 G5:0.5 Ab5:0.5 | Ab5:1 Bb5:1 C6:1.5 Bb5:0.5 | Bb5:1.5 Ab5:0.5 G5:1 E5:1 | F5:3 r:1'],
+      [47,'@ff "più_mosso" >C6:0.25 >C6:0.25 C6:0.5 >Ab5:0.25 >Ab5:0.25 Ab5:2.5 | Ab5:1 >C6:0.25 >C6:0.25 C6:1.5 Bb5:1 | >Ab5:0.25 >Ab5:0.25 Ab5:1.5 F5:1 Db5:1 | F5:2 E5:2 | r:0.5 C5:0.5 >Ab5:0.25 >Ab5:0.25 Ab5:1.5 G5:0.5 Ab5:0.5 | Ab5:1 Bb5:1 >C6:0.25 >C6:0.25 C6:1 Bb5:0.5 | Bb5:1.5 Ab5:0.5 G5:1 E5:1 | F5:3 r:1'],   /* ★ 21:12 형 "해금은 활질도 포인트잖아. 에너지 있을때 활을 짜라자~~~짜라자~~ 같은음을 활바꿔서 강하고 빠르게": 절정 긴 음 머리를 같은 음 16분 둘(활 바꿈, 세게) 뒤 길게 */
       [55,'@mf> r:1 Ab5:1 F5:2 | r:1 F5:1 Db5:2'],
-      [57,'@mf "a_piacere" C5:0.5 Db5:0.5 F5:1 Ab5:2 | G5:1 F5:1 Db5:2 | C5:2 Ab4:1 Bb4:1 | @mp Bb4:2 G4:2'],
+      [57,'@f> "a_piacere" C6:3.5 r:0.5 | @mf Bb5:1 Ab5:1 F5:2 | @mp> C5:3 r:1 | @p Bb4:2 G4:2'],   /* ★ 2026-12-13 21:12 형 "3분 12초 3분 26초 해금 독주만 나오는데 음이 좀 많아. 느낌적인 여운도 있고 임팩트가 있는 선율": 열네 음을 일곱 음으로, 높은 C6 를 세게 길게 뻗어 사그라지고, 마디 끝마다 쉼(여운), 반 마침 B♭4 를 길게 */
       [61,'@p "espressivo" r:1 C5:1 Ab5:2 | G5:0.5 Ab5:0.5 Ab4:1 F5:2 | Bb5:1 Ab5:0.5 G5:0.5 G5:2 | E5:3 r:1 | @mf< r:1 C5:1 F5:1 Ab5:1 | C6:2 Ab5:1 F5:1 | Db5:1 F5:1 E5:1 G5:1 | F5:4'],   /* ★ 18:06 68 마디 마침 음을 끌어 맺음으로 붙임 */
       /* ★ 2026-12-13 18:12 형 "엔딩에 가서 뭔가 더 팍 터지고 높은 음으로 찌르는 그런 느낌이 더 들어가야해. 해금 가야금 다 마찬가지": 끝 앞 마디에서 여섯잇단이나 계단으로 올라 힘 자리 꼭대기(대금 D6, 해금 C6 C#6 D6, 25현 F5 G5, 왈츠 대금 B5)를 세게 버티고 마지막 빰도 그 높은 음으로 찌름 */
-      [69,'@ff r:1 Ab5:1 C6:2 | Bb5:2 F5:1 Db5:1 | F5:1 G5:0.25 Bb5:0.25 C6:2.25 r:0.25 | @fff >C6:1 r:0.5 >C6:1 r:0.5 >C6:1 | >Db6:1 r:0.5 >Db6:1 r:0.5 >C6:1 | @f< C6:7.5 r:0.5 | @fff >C6:0.5 r:3.5']]);   /* ★ 19:51 3+3+2 빰 셋 두 마디, C6 두 마디 길게, 숨, 빰. ★ 17:28 맺음 rit 끝 8분 숨 */
+      [69,'@ff r:1 Ab5:1 C6:2 | Bb5:2 F5:1 Db5:1 | F5:1 G5:0.25 Bb5:0.25 C6:2.25 r:0.25 | @fff >C6:1 r:0.5 >C6:1 r:0.5 >C6:1 | >Db6:1 r:0.5 >Db6:1 r:0.5 >C6:1 | @f< C6:7.5 r:0.5 | @ff >C6:0.5 r:0.5 @fff >C6:1 r:2']]);   /* ★ 21:12 형 "끝도 다 빰. 인데 빰 빰. 빠바밤. 이런것도": 해금 1 끝은 빰 빰(76 첫 박 둘째 박). ★ 19:51 3+3+2 빰 셋 두 마디, C6 두 마디 길게, 숨, 빰. ★ 17:28 맺음 rit 끝 8분 숨 */
     arcPiano(PC,{style:'romantic', scale:[5,7,8,10,0,1,3], intro:'r:1 C5:1 Ab5:2 | r:1 Ab4:1 F5:2', introOct:[12,0], inter:'r:1 Ab5:1 F6:2 | r:1 Gb5:1 Eb6:2 | r:1 F5:1 Db6:2 | Db6:2 C6:2', interOct:[0,-12], lo:26, rlo:43});
     /* ★ 19:51 끝 다시: arc 틀이 72~73 에 쓴 피아노(온음표, 마지막 화음)를 걷고 72 73 3+3+2 내리치기(낮은 옥타브와 다섯 음 화음, 빰마다 페달), 74~75 화음 떨림과 낮은 옥타브 떨림 점점 세게, 75 끝 8분 숨(손 뗌), 76 마지막 화음 */
-    endTail(PC,'pno',72,{hits:[[72,0,1.3],[72,1.5,1.3],[72,3,0.9],[73,0,1.3],[73,1.5,1.3],[73,3,0.9]], v0:108, tremFrom:[74,0], tremTo:[75,3.5], fin:76});
+    endTail(PC,'pno',72,{hits:[[72,0,1.3],[72,1.5,1.3],[72,3,0.9],[73,0,1.3],[73,1.5,1.3],[73,3,0.9]], v0:108, tremFrom:[74,0], tremTo:[75,3.5], fin:76, finBe:1}); pSlam(PC,'pno',76,0,{v:112,q:0.6,n:5,clo:55,chi:84,lo:24});   /* ★ 21:12 빰 빰: 76 첫 박 짧게, 둘째 박 마지막 화음 */
     PC.MEDIA.push([PC.T(1,0),'* 피아노가 동기를 먼저 들려주고, 해금은 {5}마디']); PC.MEDIA.push([PC.T(21,0),'* 해금 쉼, 피아노 간주']); PC.MEDIA.push([PC.T(35,0),'* 전개, 네 마디마다 조여 감']); PC.MEDIA.push([PC.T(47,0),'* 절정 박 82, 피아노 짜잔']); PC.MEDIA.push([PC.T(57,0),'* 반주 쉼, 해금 홀로']); PC.MEDIA.push([PC.T(72,0),'* 3+3+2 빰 빰 빰, 두 마디']); PC.MEDIA.push([PC.T(74,0),'* 해금 C6 길게, 피아노 떨림']); PC.MEDIA.push([PC.T(76,0),'* 해금 끊음과 피아노 마지막 화음 함께']);
     return PC; }
   /* ───────── 대금 독주곡 1: 다 못 한 말 (C 단조, 대금과 피아노, 4/4 박 66) ───────── */
@@ -60146,20 +60153,20 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
       QK.forEach(function(k,i){ let m=V[i]; if(m==null) return; if(k==='vc') m=rootIn(ch,38); const rg=QRG[k]; while(m<rg[0]) m+=12; while(m>rg[1]) m-=12; padd(PC,k,t0,m,(o.v||100)-16,Math.round(PPQ*0.3)); padd(PC,k,t,m,o.v||100,Math.round(PPQ*(o.q||1.4))); }); }); } }
   function piece13(){ const S={id:13, ko:'불꽃 아래 강', en:'River Beneath the Flame', lead:'gayageum', leadKo:'25현 가야금', leadEn:'Gayageum 25', series:'25현 가야금 독주곡 1', brk:[[45,4,'solo']], noBreath:true,
       note:'25현 가야금과 현악 사중주. 짜임: 가야금 홀로 펼쳐 엶(1, 사중주는 3마디부터), 낮은 노래 자리 주제(5, 8분 펼침 받침), 한 옥타브 위 주제와 첼로 대선율(13), 가야금 쉬고 바이올린이 주제를 받음(21, 끝 두 박 가야금 달음으로 들어옴), F 장조 노래 16분 펼침(25), 빨라지며 터지는 절정(33, 박 92, 쌍현 옥타브와 16분, 사중주 짜잔과 8분 몰이), 가야금 홀로 달음과 떨음(41), 주제가 크게 돌아옴(45), 높은 D5 를 떨음으로 뻗고 사중주와 함께 끊음(53).',
-      file:'25현가야금독주곡1_불꽃아래강', genre:'soloGayageumQuartet', endOwn:'stab', noDrama:true, space:'hall', seed:1313, bars:59,
+      file:'25현가야금독주곡1_불꽃아래강', genre:'soloGayageumQuartet', endOwn:'stab', noDrama:true, space:'hall', seed:1313, bars:60,
       ending:{type:'drive', from:53, last:56}, tempos:[[1,76],[33,92],[41,72],[45,78]], keys:[[1,-1,1]], keyName:'D 단조 (F 장조 노래)', meterName:'4/4 박 76, 절정 92',
       trk:{dg:['DecentSampler > Gayageum(25strings) | Gayageum 25 (solo)',0,100,107,62,null,6], v1:['Kontakt > Stradivari Violin | Violin I',1,92,40,38,'mono'], v2:['Kontakt > Stradivari Violin | Violin II',2,88,40,50,'mono'],
         va:['Kontakt > Amati Viola | Viola',3,88,41,80,'mono'], vc:['Kontakt > Stradivari Cello | Cello',4,92,42,92,'mono']},
       /* ★ 2026-12-13 12:23 형 "독주곡들 애절 슬픈 이것들 전부 지금 완전 코드라인이 같네???": 일곱 곡이 모두 i 다음 ♭VI 로 시작해서 곡마다 다른 화성 말로 다시 씀(선율은 그대로, 센박 긴 음은 화음 음). 해금 1 (i ♭VI iiø V) 이 기준. 가야금 1 은 조표 일곱 음 안에서 단화음만(장화음 ♭VI 없이): i iv7 v7 iiø */
       harm:[[1,'Dm | Gm7 | Am7 | Csus4 C'],
         [5,'Dm | Gm7 | Am7 | Em7b5 | Dm/A | Gm7 | Em7b5 Am7 | Dm'],
-        [13,'Dm | Gm7 | Am7 | C | Em7b5 | Am7 | Gm6 | Dm'],
+        [13,'Dm | Gm7 | Am7 | C | Em7b5 | Am7 | Gm7 C | Dm'],
         [21,'Gm7 | Am7 | C | Dm'],
         [25,'F | Am7 | Bbmaj7 | Gm7 | Dm7 | Em7b5 | Gm7 | Csus4 C'],
-        [33,'Dm | Gm7 | F | C | Dm | Gm | Gm Am7 | Dm'],
+        [33,'Dm | Gm7 | F:3 C:1 | C | Dm | Gm | Gm Am7 | Dm'],   /* ★ 21:12 형 "가야금 곡 코드랑 선율 음정 좀 봐줘": 19 51 마디 Gm6 위 가락 F5(E 와 반음) → Gm7 C, 35 넷째 박 G5 → C */
         [41,'Dm | Gm/D | Em7b5/D | Csus4 C'],
-        [45,'Dm | Gm7 | Am7 | C | Em7b5 | Am7 | Gm6 | Dm'],
-        [53,'Dm7 | Gm7 | Csus4 C | Dm:1 Gm:1 Bb:1 C:1 | Gm7 C | Dm | Dm']],   /* ★ 19:51 형 "다른 곡들도 이런 아이디어, 리듬이 다채롭게 마지막 터지는": 가야금 1 은 점점 잘게, 56 4분 빰 넷(Dm Gm B♭ C), 57 8분 빰 여덟(Gm7 C), 58 16분 떨음 F5, 끝 16분 숨, 59 빰 */
+        [45,'Dm | Gm7 | Am7 | C | Em7b5 | Am7 | Gm7 C | Dm'],
+        [53,'Dm7 | Gm7 | Csus4 C | Dm:1 Gm:1 Bb:1 C:1 | Gm7 C | Dm | Gm7:2 C:2 | Dm']],   /* ★ 21:12 형 "마지막 엔딩 임팩트가 좀 짧은 느낌, 끝도 다 빰. 인데 빰 빰. 빠바밤. 이런것도": 떨음을 두 마디(58 Dm F5, 59 Gm7 C G5)로 늘리고 59 끝 16분 둘 빠바(E5 G5) 뒤 60 밤 */   /* ★ 19:51 형 "다른 곡들도 이런 아이디어, 리듬이 다채롭게 마지막 터지는": 가야금 1 은 점점 잘게, 56 4분 빰 넷(Dm Gm B♭ C), 57 8분 빰 여덟(Gm7 C), 58 16분 떨음 F5, 끝 16분 숨, 59 빰 */
       secs:[[1,'가야금 홀로 펼쳐 엶','Opening','p'],[5,'낮은 주제 (D 단조)','Theme','mp'],[13,'주제 위로, 첼로 대선율','Theme up','mf'],[21,'바이올린이 받음 (가야금 쉼)','Violin interlude','mp'],[25,'노래 (F 장조, 16분 펼침)','Song','mf'],
         [33,'빨라지며 터지는 절정 (박 92)','Climax, più mosso','ff'],[41,'가야금 홀로 (달음과 떨음)','Gayageum alone','f'],[45,'주제가 크게 돌아옴 (박 78)','Return','ff'],[53,'높이 떨어 뻗고 함께 끊음','Coda','ff']]};
     const PC=new Piece(S);
@@ -60174,7 +60181,7 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
       [41,'@f "a_piacere" D4:0.25 F4:0.25 A4:0.25 D5:0.25 F5:1 E5:0.25 D5:0.25 C5:0.25 A4:0.25 D5:1 | G5:1 F5:0.25 D5:0.25 Bb4:0.25 G4:0.25 Bb4:1 D5:1 | F5:0.5 D5:0.5 Bb4:0.5 F4:0.5 D5:2 | @f< F5:2 E5:1 C5:1'],
       [45,'@ff "a_tempo" '+A2],
       /* ★ 2026-12-13 18:12 형 "엔딩에 가서 뭔가 더 팍 터지고 높은 음으로 찌르는 그런 느낌이 더 들어가야해. 해금 가야금 다 마찬가지": 끝 앞 마디에서 여섯잇단이나 계단으로 올라 힘 자리 꼭대기(대금 D6, 해금 C6 C#6 D6, 25현 F5 G5, 왈츠 대금 B5)를 세게 버티고 마지막 빰도 그 높은 음으로 찌름 */
-      [53,'@ff D5:1 F5:1 D5:1 F5:1 | G5:2 F5:1 D5:1 | F5:2 E5:1 G5:1 | @fff >F5:0.75 r:0.25 >G5:0.75 r:0.25 >F5:0.75 r:0.25 >G5:0.75 r:0.25 | >D5:0.5 >F5:0.5 >G5:0.5 >F5:0.5 >E5:0.5 >G5:0.5 >E5:0.5 >G5:0.5 | @ff< F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 r:0.25 | @fff >F5:0.5 r:3.5']]);
+      [53,'@ff D5:1 F5:1 D5:1 F5:1 | G5:2 F5:1 D5:1 | F5:2 E5:1 G5:1 | @fff >F5:0.75 r:0.25 >G5:0.75 r:0.25 >F5:0.75 r:0.25 >G5:0.75 r:0.25 | >D5:0.5 >F5:0.5 >G5:0.5 >F5:0.5 >E5:0.5 >G5:0.5 >E5:0.5 >G5:0.5 | @ff< F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 F5:0.25 | G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 @fff >E5:0.25 >G5:0.25 | >F5:1 r:3']]);
     /* 바이올린 I 이 받는 주제(가야금 쉼), 첼로 대선율 */
     daegeum(PC,'v1',[[21,'@mp "espressivo" r:0.5 F4:0.5 Bb4:0.5 C5:0.5 D5:2 | r:0.5 G4:0.5 C5:0.5 D5:0.5 E5:2 | E5:1 C5:0.5 A4:0.5 C5:2 | D5:1 C5:0.5 A4:0.5 A4:2']]);   /* 한 옥타브 낮춤 */
     daegeum(PC,'vc',[[13,'@mf D3:2 C3:2 | Bb2:2 D3:2 | F3:2 A3:2 | G3:2 E3:2 | G3:2 Bb3:2 | A3:2 C4:2 | D4:2 C4:2 | D4:2 A3:2']]);
@@ -60187,13 +60194,16 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
     gyFig(PC,41,44,{sub:1,lo:38,hi:50,shape:'up',v0:70,v1:80,bass:true,blo:38});
     gyFig(PC,45,52,{sub:4,lo:43,hi:64,shape:'zig',span:7,v0:74,v1:90,bass:true,blo:38,boct:true,pend:2}); gyOct(PC,45,52,{lo:50,dv:10});
     gyFig(PC,53,55,{sub:4,lo:43,hi:66,shape:'up',v0:84,v1:96,bass:true,blo:38,boct:true}); gyOct(PC,53,55,{lo:50,dv:8});
-    /* ★ 19:51 끝: 56 4분마다 낮은 근음과 화음 두 음, 57 8분마다 화음 두 음과 박마다 근음, 58 왼손 펼침(가락 떨음 밑), 59 빰 */
-    for(let i=0;i<4;i++){ const t=PC.T(56,i); const ch=PC.chAt(t).ch; const r=rootIn(ch,38); padd(PC,'dg',t,r,110,Math.round(PPQ*0.9)); padd(PC,'dg',t+3,r+12,104,Math.round(PPQ*0.9)); voice(ch,2,52,64,null,dgAvoid(PC,t,t+PPQ)).forEach(function(m){ padd(PC,'dg',t+6,m,100,Math.round(PPQ*0.8)); }); }
-    for(let i=0;i<8;i++){ const t=PC.T(57,i*0.5); const ch=PC.chAt(t).ch; if(i%2===0){ const r=rootIn(ch,38); padd(PC,'dg',t,r,108,Math.round(PPQ*0.9)); } voice(ch,2,52,64,null,dgAvoid(PC,t,t+PPQ/2)).forEach(function(m){ padd(PC,'dg',t+4,m,(i%2)?92:102,Math.round(PPQ*0.45)); }); }
-    gyFig(PC,58,58,{sub:2,lo:38,hi:57,shape:'up',v0:84,v1:100,bass:true,blo:38,boct:true});
-    { const g=PC.T(58,3.75); PC.P.dg.forEach(function(x){ if(!x.ks && x.t<g && x.t+x.d>g) x.d=Math.max(30,g-x.t); }); }   /* 끝 16분 숨: 모두 손 뗌 */
-    { const t=PC.T(59,0); [38,50,57,62,65].forEach(function(m,i){ padd(PC,'dg',t+3*i,m,116-i*2,PPQ*4); }); }   /* 끝 쾅: 가야금 낮은 D 와 화음을 함께 */
-    gyCC(PC,[[1,84],[5,92],[13,104],[21,96],[25,104],[33,124],[41,118],[45,124],[56,124],[58,124],[59,127]]);
+    /* ★ 19:51 끝, 21:12 두 손으로 되게 다시: 56 4분마다 gyHit(왼손 근음 옥타브, 오른손 가락 밑 화음 둘), 57 8분마다 오른손 가락 밑 화음 하나와 박마다 왼손 근음,
+       58~59 왼손 홀로 펼침(오른손은 떨음), 59 끝 16분 둘 빠바(왼손 C 근음), 60 밤(왼손 D2 D3, 오른손 A4 D5 F5) */
+    const MEL=function(t){ const x=(PC.P.dg||[]).find(function(y){ return y.score && Math.abs(y.t-t)<=12; }); return x?x.m:77; };
+    for(let i=0;i<4;i++){ const t=PC.T(56,i); gyHit(PC,'dg',t,MEL(t),{v:110,d:Math.round(PPQ*0.9)}); }
+    for(let i=0;i<8;i++){ const t=PC.T(57,i*0.5); const ch=PC.chAt(t).ch; const sc=gySc(PC,t); if(i%2===0){ padd(PC,'dg',t,rootIn(ch,38),108,Math.round(PPQ*0.9)); } const mel=MEL(t); for(let m=mel-3;m>=mel-9;m--){ const pc=((m%12)+12)%12; if(ch.pcs.indexOf(pc)>=0 && sc.indexOf(pc)>=0){ padd(PC,'dg',t+4,m,(i%2)?92:102,Math.round(PPQ*0.45)); break; } } }
+    gyFig(PC,58,59,{sub:2,lo:38,hi:57,shape:'up',v0:84,v1:104,bass:true,blo:38});
+    { const a=PC.T(59,3.5); PC.P.dg=PC.P.dg.filter(function(x){ return x.score || x.ks || !(x.t>=a-5 && x.t<PC.T(60,0)-5); }); PC.P.dg.forEach(function(x){ if(!x.ks && !x.score && x.t<a && x.t+x.d>a) x.d=Math.max(30,a-x.t-6); });
+      [PC.T(59,3.5),PC.T(59,3.75)].forEach(function(t){ padd(PC,'dg',t,rootIn(PC.chAt(t).ch,38),112,Math.round(PPQ*0.24)); }); }
+    gyHit(PC,'dg',PC.T(60,0),77,{v:118,d:PPQ*4});   /* 밤: 두 손 다섯 줄 */
+    gyCC(PC,[[1,84],[5,92],[13,104],[21,96],[25,104],[33,124],[41,118],[45,124],[56,124],[58,120],[59,126],[60,127]]);
     /* 현악 사중주 */
     quartet(PC,['vc','va','v2','v1'],3,4,{lo:36,hi:69,v:48,pass:false});
     quartet(PC,['vc','va','v2','v1'],5,12,{lo:36,hi:70,v:52,pass:true,scale:[2,4,5,7,9,10,0]});
@@ -60203,12 +60213,13 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
     qJja(PC,33,36,{v:100,at:[0,2]}); qDrive(PC,37,40,{sub:2,v:84});
     qDrive(PC,45,48,{sub:2,v:82}); qJja(PC,49,50,{v:102,at:[0,2]}); qDrive(PC,51,52,{sub:2,v:88});
     qJja(PC,53,54,{v:104,at:[0,2]}); qDrive(PC,55,55,{sub:2,v:96});
-    qDrive(PC,56,56,{sub:1,v:104}); qDrive(PC,57,57,{sub:2,v:108}); qDrive(PC,58,58,{sub:4,v:100});   /* ★ 19:51 4분 → 8분 → 16분(떨림처럼) 점점 잘게 */
-    { const g=PC.T(58,3.75); QK.forEach(function(k){ PC.P[k]=(PC.P[k]||[]).filter(function(x){ return x.ks || x.t<g-5 || x.t>=PC.T(59,0)-5; }); PC.P[k].forEach(function(x){ if(!x.ks && x.t<g && x.t+x.d>g) x.d=Math.max(30,g-x.t); }); }); }
-    { const t=PC.T(59,0); [['vc',38],['va',50],['v2',57],['v1',65]].forEach(function(p){ padd(PC,p[0],t,p[1],120,PPQ); }); }   /* 끝 쾅: 사중주 함께 */
-    qDyn(PC,['vc','va','v2'],[[3,50],[5,64],[13,80],[21,70],[25,84],[29,96],[33,118],[41,118],[45,116],[53,122],[56,110],[58,96],[59,127],[60,127]]);
-    qDyn(PC,['v1'],[[3,50],[5,64],[13,80],[21,80]]); qDyn(PC,['v1'],[[25,84],[29,96],[33,118],[41,118],[45,116],[53,122],[56,110],[58,96],[59,127],[60,127]]);
-    PC.MEDIA.push([PC.T(1,0),'* 가야금 홀로 펼쳐 열고, 사중주는 {3}마디']); PC.MEDIA.push([PC.T(21,0),'* 가야금 쉼, 바이올린 I 이 주제']); PC.MEDIA.push([PC.T(33,0),'* 박 92 로 빨라지며 터짐, 사중주 짜잔']); PC.MEDIA.push([PC.T(41,0),'* 사중주 쉼, 가야금 홀로']); PC.MEDIA.push([PC.T(56,0),'* 4분 빰 넷, 8분 빰 여덟, 16분 떨음']); PC.MEDIA.push([PC.T(59,0),'* 가야금과 사중주 함께 끊음']);
+    qDrive(PC,56,56,{sub:1,v:104}); qDrive(PC,57,57,{sub:2,v:108}); qDrive(PC,58,59,{sub:4,v:100});   /* ★ 19:51 4분 → 8분 → 16분(떨림처럼) 점점 잘게, 21:12 떨림 두 마디 */
+    { const g=PC.T(59,3.5); QK.forEach(function(k){ PC.P[k]=(PC.P[k]||[]).filter(function(x){ return x.ks || x.t<g-5 || x.t>=PC.T(61,0); }); PC.P[k].forEach(function(x){ if(!x.ks && x.t<g && x.t+x.d>g) x.d=Math.max(30,g-x.t-6); }); }); }
+    { const V=voice(PC.chAt(PC.T(59,3.5)).ch,4,38,72,null,null); [PC.T(59,3.5),PC.T(59,3.75)].forEach(function(t){ QK.forEach(function(k,i){ let m=V[i]; if(m==null) return; if(k==='vc') m=rootIn(PC.chAt(t).ch,38); const rg=QRG[k]; while(m<rg[0]) m+=12; while(m>rg[1]) m-=12; padd(PC,k,t,m,114,Math.round(PPQ*0.22)); }); }); }   /* 빠바 */
+    { const t=PC.T(60,0); [['vc',38],['va',50],['v2',57],['v1',65]].forEach(function(p){ padd(PC,p[0],t,p[1],124,PPQ*3); }); }   /* 밤: 사중주 세 박 버티고 끊음 */
+    qDyn(PC,['vc','va','v2'],[[3,50],[5,64],[13,80],[21,70],[25,84],[29,96],[33,118],[41,118],[45,116],[53,122],[56,110],[58,92],[59,118],[60,127],[61,127]]);
+    qDyn(PC,['v1'],[[3,50],[5,64],[13,80],[21,80]]); qDyn(PC,['v1'],[[25,84],[29,96],[33,118],[41,118],[45,116],[53,122],[56,110],[58,92],[59,118],[60,127],[61,127]]);
+    PC.MEDIA.push([PC.T(1,0),'* 가야금 홀로 펼쳐 열고, 사중주는 {3}마디']); PC.MEDIA.push([PC.T(21,0),'* 가야금 쉼, 바이올린 I 이 주제']); PC.MEDIA.push([PC.T(33,0),'* 박 92 로 빨라지며 터짐, 사중주 짜잔']); PC.MEDIA.push([PC.T(41,0),'* 사중주 쉼, 가야금 홀로']); PC.MEDIA.push([PC.T(56,0),'* 4분 빰 넷, 8분 빰 여덟, 16분 떨음 두 마디']); PC.MEDIA.push([PC.T(59,3.5),'* 빠바']); PC.MEDIA.push([PC.T(60,0),'* 밤: 가야금과 사중주 함께, 사중주 세 박 버팀']);
     return PC; }
   /* ───────── 25현 가야금 독주곡 2: 젖은 소매 (G 단조, 25현 가야금과 피아노, 4/4 박 66) ───────── */
   /* ★ 2026-12-11 11:50 형 "가야금 독주곡 하나 더 뽑자 완전 애절하고 슬픈 느낌이면서 임팩트 있고 힘있는 느낌. 반주는 피아노".
@@ -60288,11 +60299,11 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
         [15,'G | Bm7 | Cmaj7 | Am7 D7 | Em7 | Am7 | Cmaj7 | D7sus4 D7 | Am7 | F#m7b5 B7'],
         [25,'Em | A7sus4 | G | D | Em | Am7 | Cmaj7 D | Em'],
         [33,'Am7 | Bm7'],
-        [35,'Em | Am | G | Am7 | Cmaj7 | F#m7b5 | Em7 | D7 | Am7 | C/G | D7 | Bsus4 Bm'],
-        [47,'Em | Bm7 | Am7 | Am7 Bm7 | Em | C | Am7 D | Em'],
+        [35,'Em | Am | G | Am7 | Cmaj7 | F#m7b5 | Cmaj7/E | D7 | Am7 | C/G | D7 | Bsus4 Bm'],
+        [47,'Em | Bm7 G | Am7 | Am7 Bm7 | Em | C | Am7 D | Em'],   /* ★ 21:12 형 "코드랑 선율 음정": 41 Em7 위 C5(B 와 반음) → Cmaj7/E, 48 넷째 박 G4(F# 과 반음) → G, 69 A7sus4 위 C5 → Am7 */
         [55,'G | Am7 | Em/B | D7 | Am7 | Bm7'],
         [61,'Em | A7sus4 | G | D | Em | Bm7 | Am7 D | Em'],
-        [69,'A7sus4 | Am7 | Bsus4 Bm | Em:3 C:1 | C:2 Bm:2 | Em | Em | Em']],   /* ★ 19:51 형 "다른 곡들도 이런 아이디어, 리듬이 다채롭게 마지막 터지는": 젖은 소매는 3+3+2 를 두 배로 늘려 두 마디에(72 Em 세 박, 72 넷째 박 C 세 박, 73 셋째 박 Bm 두 박), 74 앞 두 박 브레이크 뒤 두 박 훑어 올림, 75 G5 떨음, 76 빰 */
+        [69,'Am7 | Am7 | Bsus4 Bm | Em:3 C:1 | C:2 Bm:2 | Em | Em | Em']],   /* ★ 19:51 형 "다른 곡들도 이런 아이디어, 리듬이 다채롭게 마지막 터지는": 젖은 소매는 3+3+2 를 두 배로 늘려 두 마디에(72 Em 세 박, 72 넷째 박 C 세 박, 73 셋째 박 Bm 두 박), 74 앞 두 박 브레이크 뒤 두 박 훑어 올림, 75 G5 떨음, 76 빰 */
       secs:[[1,'피아노가 동기를 들려줌','Opening','p'],[5,'주제 A (E 단조)','Theme A','mp'],[13,'이음, G 장조로','Link','mp'],[15,'에피소드 B (G 장조, 가야금과 피아노 주고받음)','Episode B','mf'],[25,'주제 A 돌아옴','Theme A return','mf'],
         [33,'이음 (동기 머리 올라감)','Bridge','mf'],[35,'에피소드 C 전개 (동기 쪼개 쌓으며 조여 감)','Episode C','f'],[47,'C 절정 (박 76)','Climax','ff'],[55,'풀림','Release','mf'],[57,'가야금 홀로','Gayageum alone','mf'],
         [61,'주제 A 세 번째 (여리게 시작)','Theme A again','p'],[69,'몰아 함께 끊음','Coda','ff']],
@@ -60311,7 +60322,7 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
       [57,'@mf "a_piacere" B3:0.25 E4:0.25 G4:0.25 B4:0.25 E5:1 B4:1 G4:1 | F#4:0.5 A4:0.5 C5:1 A4:1 F#4:1 | E4:0.5 A4:0.5 C5:2 A4:1 | B4:1 D5:1 @mp F#4:2'],
       [61,'@p "dolente" '+A.replace('| r:1 B3:0.5 E4:0.5 G4:2 | B4:1','| @mf< r:1 B3:0.5 E4:0.5 G4:2 | B4:1')],
       /* ★ 2026-12-13 18:12 형 "엔딩에 가서 뭔가 더 팍 터지고 높은 음으로 찌르는 그런 느낌이 더 들어가야해. 해금 가야금 다 마찬가지": 끝 앞 마디에서 여섯잇단이나 계단으로 올라 힘 자리 꼭대기(대금 D6, 해금 C6 C#6 D6, 25현 F5 G5, 왈츠 대금 B5)를 세게 버티고 마지막 빰도 그 높은 음으로 찌름 */
-      [69,'@f< G4:1 C5:1 E5:2 | E5:1 C5:1 A4:1 C5:1 | B4:1 D5:0.5 E5:0.5 F#5:2 | @fff >G5:2.75 r:0.25 >G5:2.75 r:0.25 >F#5:1.75 r:0.25 | r:4 | @ff< G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 r:0.25 | @fff >G5:0.5 r:3.5']]);   /* ★ 17:28 맺음 rit. ★ 12-12 07:11 형 "드르르르륵 쉬고 빰": 72 앞 두 박 16분 떨음, 셋째 박 한 박 꽉 채워 훑어 올림, 넷째 박 쉼, 73 첫 박 빰 (window.__GY2_END='into' 면 셋째 넷째 두 박을 채워 훑고 바로 빰) */
+      [69,'@f< G4:1 C5:1 E5:2 | E5:1 C5:1 A4:1 C5:1 | B4:1 D5:0.5 E5:0.5 F#5:2 | @fff >G5:2.75 r:0.25 >G5:2.75 r:0.25 >F#5:1.75 r:0.25 | r:4 | @ff< G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 G5:0.25 r:0.5 | @fff >G5:4']]);   /* ★ 21:12 형 "엔딩 임팩트가 좀 짧은 느낌, 빰. 말고 다른 것도": 젖은 소매 끝은 빰~~~(76 G5 와 화음을 길게 울림, 피아노 페달 네 박), 떨음 끝 반 박에 빠르게 훑어 올려 꽂힘 */   /* ★ 17:28 맺음 rit. ★ 12-12 07:11 형 "드르르르륵 쉬고 빰": 72 앞 두 박 16분 떨음, 셋째 박 한 박 꽉 채워 훑어 올림, 넷째 박 쉼, 73 첫 박 빰 (window.__GY2_END='into' 면 셋째 넷째 두 박을 채워 훑고 바로 빰) */
     /* 가야금 왼손 펼침 */
     gyFig(PC,5,12,{sub:2,lo:40,hi:52,shape:'zig',span:4,v0:46,v1:54,bass:true,blo:40,until:3,pend:2});
     gyFig(PC,13,14,{sub:2,lo:40,hi:52,shape:'up',v0:50,v1:56,bass:true,blo:40,until:3});
@@ -60327,18 +60338,18 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
     gyFig(PC,65,68,{sub:4,lo:40,hi:55,shape:'zig',span:5,v0:56,v1:72,bass:true,blo:40,boct:true,until:3,pend:2});
     gyFig(PC,69,71,{sub:4,lo:40,hi:57,shape:'up',v0:80,v1:94,bass:true,blo:40,boct:true}); gyOct(PC,69,71,{lo:47,dv:8});
     /* ★ 19:51 끝: 72 0박 Em, 72 3박 C, 73 2박 Bm 를 낮은 근음부터 크게 뜯음(빰), 74 셋째 박부터 두 박 훑어 올림, 75 왼손 펼침(가락 떨음 밑), 76 빰 */
-    [[72,0,[40,52,59,64]],[72,3,[48,55,60,64]],[73,2,[47,54,59,62]]].forEach(function(h,i){ const t=PC.T(h[0],h[1]); h[2].forEach(function(m,j){ padd(PC,'dg',t+3*j,m,112+i*2-j*2,Math.round(PPQ*(i<2?2.8:1.8))); }); });
+    [[72,0,79,2.8],[72,3,79,2.8],[73,2,78,1.8]].forEach(function(h,i){ gyHit(PC,'dg',PC.T(h[0],h[1]),h[2],{v:112+i*2,d:Math.round(PPQ*h[3])}); });   /* ★ 21:12 두 손으로 되게: 왼손 근음 옥타브, 오른손 가락 밑 화음 둘 */
     gyFig(PC,75,75,{sub:2,lo:40,hi:59,shape:'up',v0:84,v1:100,bass:true,blo:40,boct:true});
     /* 마침: 펼침 멈추고 여음 */
     S.cads.forEach(function(c){ gyCad(PC,c[0],c[1],{full:c[2]==='full'||c[1]===0, v:c[2]==='full'?78:66, thin:true, blo:40}); });
     /* ★ 00:38 형 "맨 마지막이나 그럴때에도 효과처럼 넣으면 어때": B 첫 8분 쉼에 낮은 데서 올려 훑음, 끝 쾅 앞 8분 숨 자리에 E3 에서 B5 까지 크게 훑어 올려 쾅으로 */
-    gyGliss(PC,'dg',15,0,{lo:43,hi:64,beats:1,v0:50,v1:76}); gyGliss(PC,'dg',74,2,{lo:43,hi:79,beats:2,v0:66,v1:114});
-    { const g=PC.T(75,3.75); PC.P.dg.forEach(function(x){ if(!x.ks && x.t<g && x.t+x.d>g) x.d=Math.max(30,g-x.t); }); }   /* 끝 16분 숨 */
-    { const t=PC.T(76,0); [40,52,59,64,67].forEach(function(m,i){ padd(PC,'dg',t+3*i,m,116-i*2,PPQ*4); }); }   /* 끝 쾅 */
+    gyGlissTo(PC,'dg',PC.T(15,1),{lo:43,hi:64,ms:480,v0:50,v1:78}); gyGlissTo(PC,'dg',PC.T(75,0),{lo:43,hi:76,ms:620,v0:66,v1:114}); gyGlissTo(PC,'dg',PC.T(76,0),{lo:55,hi:76,ms:360,v0:80,v1:116});   /* ★ 21:12 형 "글리산도 타이밍이 좀 안맞는": 고르게 두 박 채우던 훑기를 목표 박에 빨라지며 꽂히는 빠른 훑기로(B 첫 가락 음, 75 떨음, 76 빰~) */
+    { const g=PC.T(75,3.5); PC.P.dg.forEach(function(x){ if(!x.ks && !x.sw && x.t<g && x.t+x.d>g) x.d=Math.max(30,g-x.t); }); }   /* 끝 16분 숨 */
+    gyHit(PC,'dg',PC.T(76,0),79,{v:118,d:PPQ*6});   /* 끝 빰~: 두 손 다섯 줄 길게 울림 */
     gyCC(PC,[[1,84],[5,90],[13,92],[15,96],[25,94],[33,98],[35,104],[43,118],[47,124],[55,108],[57,104],[61,90],[65,104],[69,120],[72,124],[75,124],[76,127]]);
     arcPiano(PC,{style:'minimal', rondo:true, answer:[[17,'r:0.5 B4:0.5 E5:0.5 G5:0.5 F#5:2 | E5:1 D5:0.5 C5:0.5 D5:2'],[21,'r:0.5 A4:0.5 C5:0.5 E5:0.5 E5:2 | D5:1 C5:0.5 B4:0.5 A4:2']], intro:'r:1 B4:0.5 E5:0.5 G5:2 | F#5:1 E5:0.5 D5:0.5 E5:2', inter:'r:1 E4:1 C5:2 | r:1 E4:1 B4:2 | r:1 C4:1 A4:2 | F#4:2 F#4:2', lo:24, rlo:36});
     PC.MEDIA.push([PC.T(1,0),'* 피아노가 동기를 먼저 들려주고, 가야금은 {5}마디']); PC.MEDIA.push([PC.T(15,0),'* 에피소드 B, G 장조, 피아노가 17 21 마디 받음']); PC.MEDIA.push([PC.T(25,0),'* 주제 A 돌아옴']); PC.MEDIA.push([PC.T(61,0),'* 주제 A 세 번째']); PC.MEDIA.push([PC.T(35,0),'* 전개, 네 마디마다 조여 감']); PC.MEDIA.push([PC.T(47,0),'* 절정 박 80, 피아노 짜잔']); PC.MEDIA.push([PC.T(57,0),'* 반주 쉼, 가야금 홀로']); PC.MEDIA.push([PC.T(72,0),'* 늘인 3+3+2 빰 셋']); PC.MEDIA.push([PC.T(74,0),'* 두 박 쉼 뒤 훑어 올림']); PC.MEDIA.push([PC.T(76,0),'* 가야금과 피아노 함께 끊음']);
-    endTail(PC,'pno',72,{hits:[[72,0,2.8],[72,3,2.8],[73,2,1.8]], v0:110, dv:3, tremFrom:[75,0], tremTo:[75,3.75], tv0:70, tv1:114, fin:76});   /* ★ 19:51 피아노도 늘인 빰 셋, 74 쉼(가야금 훑기만), 75 떨림, 76 마지막 화음 */
+    endTail(PC,'pno',72,{hits:[[72,0,2.8],[72,3,2.8],[73,2,1.8]], v0:110, dv:3, tremFrom:[75,0], tremTo:[75,3.5], tv0:70, tv1:114, fin:76, fq:4});   /* ★ 19:51 피아노도 늘인 빰 셋, 74 쉼(가야금 훑기만), 75 떨림, 76 마지막 화음 */
     return PC; }
 
   /* ───────── 반주 악기 시범곡 둘 (형 10:46 "애절한 곡, 밝은 곡 느낌 두개 정도로, 구조 잘 지켜야해") ───────── */
@@ -60458,7 +60469,7 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
       [5,'@mp "espressivo" r:1 A4:0.5 D5:0.5 F5:2 | F5:1 E5:0.5 D5:0.5 A4:2 | r:0.5 Bb4:0.5 D5:0.5 F5:0.5 Bb5:2 | A5:1 G5:0.5 E5:0.5 C#5:2 | r:1 G4:0.5 Bb4:0.5 D5:2 | F5:1 E5:0.5 D5:0.5 A4:2 | G#4:1 B4:1 D5:1 E5:1 | E5:3 r:1'],
       [13,'@mf r:0.5 A4:0.5 D5:0.5 F5:0.5 A5:2 | A5:1 G5:0.5 F5:0.5 F5:2 | r:1 D5:0.5 F5:0.5 Bb5:1 A5:1 | G5:1 F5:0.5 E5:0.5 E5:2 | r:1 D5:0.5 E5:0.5 F5:2 | G5:1 F5:0.5 E5:0.5 C#5:2 | D5:4 | r:4'],
       [21,'@mp "cantabile" r:1 C5:0.5 F5:0.5 A5:2 | G5:1 E5:1 C5:2 | r:1 D5:0.5 F5:0.5 A5:2 | A5:1.5 G5:0.5 E5:2 | r:1 D5:0.5 F5:0.5 Bb5:2 | A5:1 G5:0.5 F5:0.5 C5:2 | Bb5:1 A5:0.5 G5:0.5 F5:1 D5:1 | E5:3 r:1'],
-      [33,'@f "marcato" A5:1.5 F5:1.5 D5:1 | G5:1.5 E5:1.5 C#5:1 | F5:1.5 D5:1.5 A4:1 | B4:1.5 D5:1.5 G5:1 | @ff D5:1 F5:1 Bb5:2 | Bb5:1 G5:0.5 F5:0.5 E5:2 | G#5:1 B5:1 D6:2 | C#6:3 r:1'],
+      [33,'@f "marcato" >A5:0.25 >A5:0.25 A5:1 F5:1.5 D5:1 | G5:1.5 E5:1.5 C#5:1 | >F5:0.25 >F5:0.25 F5:1 D5:1.5 A4:1 | B4:1.5 D5:1.5 G5:1 | @ff D5:1 F5:1 >Bb5:0.25 >Bb5:0.25 Bb5:1.5 | Bb5:1 G5:0.5 F5:0.5 >E5:0.25 >E5:0.25 E5:1.5 | G#5:1 B5:1 >D6:0.25 >D6:0.25 D6:1.5 | C#6:3 r:1'],   /* ★ 21:12 형 "해금은 활질도 포인트, 에너지 있을때 같은음을 활바꿔서 강하고 빠르게": 드라마 C 긴 음 머리 같은 음 16분 둘 */
       [41,'@mf "a_piacere" A5:2 F5:1 D5:1 | Bb5:1.5 A5:0.5 G5:2 | D5:1 E5:1 G5:2 | C#5:3 r:1'],
       [45,'@p "dolce" r:1 A4:0.5 D5:0.5 F5:2 | F5:1 E5:0.5 D5:0.5 A4:2 | r:0.5 Bb4:0.5 D5:0.5 F5:0.5 Bb5:2 | A5:1 G5:0.5 E5:0.5 C#5:2 | @mp< r:1 G4:0.5 Bb4:0.5 D5:2 | F5:1 E5:0.5 D5:0.5 A4:2 | G#4:1 B4:1 C#5:1 E5:1 | D5:4'],
       /* ★ 2026-12-13 18:12 형 "엔딩에 가서 뭔가 더 팍 터지고 높은 음으로 찌르는 그런 느낌이 더 들어가야해. 해금 가야금 다 마찬가지": 끝 앞 마디에서 여섯잇단이나 계단으로 올라 힘 자리 꼭대기(대금 D6, 해금 C6 C#6 D6, 25현 F5 G5, 왈츠 대금 B5)를 세게 버티고 마지막 빰도 그 높은 음으로 찌름 */
@@ -60504,7 +60515,7 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
       [33,'@f "marcato" E5:0.5 A5:0.5 C6:1 B5:0.5 A5:0.5 | G5:1 E5:1 C5:1 | F5:0.5 A5:0.5 C6:1.5 A5:0.5 | G#5:1 B5:1 D6:1 | D6:1.5 C6:0.5 A5:1 | B5:1 G5:1 D5:1 | E5:0.5 G5:0.5 C6:1 B5:1 | B5:2 G#5:1'],
       [41,'@ff E5:0.5 A5:0.5 C6:2 | D6:1.5 C6:0.5 A5:1 | @mf B5:1.5 A5:0.5 G5:1 | F#5:3'],
       [45,'@p "dolce" r:1 B4:1 E5:1 | G5:1.5 A5:0.5 B5:1 | C6:2 B5:1 | A5:1.5 G5:0.5 E5:1 | G5:2 F#5:1 | E5:1 G5:1 C6:1 | B5:1.5 A5:0.5 F#5:1 | E5:3'],
-      [53,'@mf r:1 G5:1 B5:1 | A5:2 E5:1 | @f< F#5:3 | @fff >E5:1.75 r:0.25 >G5:1.75 r:0.25 >A5:1.75 r:0.25 | r:3 | @f< B5:5.75 r:0.25 | @fff >B5:0.5 r:2.5']]);
+      [53,'@mf r:1 G5:1 B5:1 | A5:2 E5:1 | @f< F#5:3 | @fff >E5:1.75 r:0.25 >G5:1.75 r:0.25 >A5:1.75 r:0.25 | r:3 | @f< B5:5.75 r:0.25 | @ff >B5:0.5 r:0.5 >B5:0.5 r:0.5 @fff >B5:1']]);   /* ★ 21:12 형 "빰. 말고 빰 빰. 빠바밤. 이런것도": 왈츠 끝은 빰 빰 빰(61 세 박마다) */
     /* 25현 가야금 반주 */
     const A=function(b0,b1,o){ gyAcc(PC,'gy',b0,b1,Object.assign({blo:40},o)); };
     A(1,4,{sub:2,lo:45,hi:69,shape:'zig',span:6,bass:true,v0:52,v1:60,until:3,pend:2,ring:2.4});
@@ -60517,13 +60528,13 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
     A(45,52,{sub:2,lo:47,hi:67,shape:'zig',span:5,bass:true,v0:48,v1:54,until:3,pend:2});
     A(53,55,{sub:2,lo:45,hi:67,shape:'zig',span:5,bass:true,v0:56,v1:68,until:2,pend:1});
     /* 효과 훑기: 박을 채움. 가야금 홀로 끝(32) 두 박 내려 훑기, 끝(57) 두 박 */
-    gyGliss(PC,'gy',32,1,{lo:45,hi:77,beats:2,v0:62,v1:96,down:true});
+    gyGlissTo(PC,'gy',PC.T(33,0),{lo:45,hi:77,ms:640,v0:62,v1:96,down:true});   /* ★ 21:12 형 "글리산도 타이밍": 목표 박에 꽂히는 빠른 훑기 */
     /* ★ 19:51 끝: 56 0박 Em, 56 2박 C(57 첫 박까지), 57 1박 B7 크게 뜯음(헤미올라 빰 셋), 58 첫 박 모두 쉼 뒤 두 박 훑어 올림, 59~60 16분 펼침 점점 세게(대금 B5 밑), 60 끝 16분 숨, 61 빰 */
     [[56,0,[40,52,59,64,67]],[56,2,[48,55,60,64,67]],[57,1,[47,54,59,63,66]]].forEach(function(h,i){ const t=PC.T(h[0],h[1]); h[2].forEach(function(m,j){ padd(PC,'gy',t+3*j,m,108+i*3-j*2,Math.round(PPQ*1.8)); }); });
-    gyGliss(PC,'gy',58,1,{lo:43,hi:77,beats:2,v0:60,v1:108});
+    gyGlissTo(PC,'gy',PC.T(59,0),{lo:43,hi:77,ms:640,v0:60,v1:108});
     A(59,60,{sub:4,lo:45,hi:71,shape:'up',bass:true,boct:true,v0:72,v1:104});
     { const g=PC.T(60,2.75); ['dg','gy'].forEach(function(k){ PC.P[k]=(PC.P[k]||[]).filter(function(x){ return x.ks || x.sw || !(x.t>=g-5 && x.t<PC.T(61,0)-5); }); PC.P[k].forEach(function(x){ if(!x.ks && x.t<g && x.t+x.d>g) x.d=Math.max(30,g-x.t); }); }); }
-    { const t=PC.T(61,0); [40,52,59,64,67,71,76].forEach(function(m,i){ padd(PC,'gy',t+3*i,m,114-2*i,PPQ*3); }); }   /* 61 빰: E2 E3 B3 E4 G4 B4 E5 */
+    [0,1,2].forEach(function(be,j){ const t=PC.T(61,be); [40,47,52,64,67,71].forEach(function(m,i){ padd(PC,'gy',t+3*i,m,Math.min(122,108+j*5)-2*i,j<2?Math.round(PPQ*0.6):PPQ*3); }); });   /* 61 빰 빰 빰: 왼손 E2 B2 E3, 오른손 E4 G4 B4(손마다 한 옥타브 안) */
     PC.MEDIA.push([PC.T(1,0),'* 가야금 홀로 엶, 대금은 {5}마디']); PC.MEDIA.push([PC.T(29,0),'* 대금 쉼, 가야금 홀로']); PC.MEDIA.push([PC.T(56,0),'* 헤미올라: 두 박씩 빰 셋']); PC.MEDIA.push([PC.T(58,0),'* 한 박 쉼 뒤 훑어 올림']); PC.MEDIA.push([PC.T(61,0),'* 마지막 빰']);
     return PC; }
   const PIECES={1:piece1, 2:piece2, 3:piece3, 4:piece4, 5:piece5, 6:piece6, 7:piece7, 8:piece8, 9:piece9, 10:piece10, 11:piece11, 12:piece12, 13:piece13, 14:piece14, 15:piece15, 16:piece16, 17:piece17, 18:piece18};
