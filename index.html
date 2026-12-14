@@ -59018,7 +59018,7 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
     const out=[0x4D,0x54,0x68,0x64,0,0,0,6,0,1,0,ks.length+1,(PPQ>>8)&255,PPQ&255].concat(chunk(cond(false)));
     const R=rngOf((S.seed||7)*31+5);
     ks.forEach(function(k){ const D=PC.TR[k], ch=D[1], E=[]; E.push({t:0,o:0,b:meta(0x03,D[0])}); E.push({t:0,o:0.7,b:[0xC0|ch,D[3]]}); E.push({t:0,o:1,b:[0xB0|ch,7,D[2]]}); E.push({t:0,o:1.2,b:[0xB0|ch,10,D[4]!=null?D[4]:64]});
-      const L=PC.P[k].slice().sort(function(a,z){ return a.t-z.t; });
+      let L=PC.P[k].slice().sort(function(a,z){ return a.t-z.t; }); if(PC.perfFx){ L=L.map(function(x){ return Object.assign({},x); }); PC.perfFx(L,k); L.sort(function(a,z){ return a.t-z.t; }); }   /* ★ 2026-12-14 19:27 연주 MIDI 에만 손질(악보는 그대로) */
       if(D[5]==='mono'){ for(let i=0;i+1<L.length;i++){ if(L[i].t+L[i].d>L[i+1].t-6) L[i].d=Math.max(20,L[i+1].t-6-L[i].t); } }
       L.forEach(function(x){ const h=(D[5]==='mono'||k==='drums')?0:Math.round((R()-0.5)*(D[6]||10)); const t=Math.max(1,x.t+h); if(x.ar){ const ar=String(x.ar); E.push({t:t,o:3.9,b:[0xFF,0x7F].concat(vlq(4+ar.length)).concat([0x53,0x4F,0x41,0x52]).concat(ar.split('').map(function(c){ return c.charCodeAt(0); }))}); } E.push({t:t,o:4,b:[0x90|ch,x.m,x.v]}); E.push({t:t+x.d,o:3,b:[0x80|ch,x.m,0]}); });
       PC.CC[k].forEach(function(c){ E.push({t:Math.max(1,c[0]),o:2,b:[0xB0|ch,c[1],c[2]]}); });
@@ -60926,6 +60926,18 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
     endTail(PC,k,80,{hits:[[80,0,0.8],[80,1,0.8],[80,2,0.45],[80,2.5,0.22],[80,2.75,0.22],[80,3,0.8]], v0:112, dv:2, clo:62, chi:86});
     pSlam(PC,k,81,0,{v:124,q:6,n:5,clo:62,chi:86,lo:28}); { const t=PC.T(81,0); padd(PC,k,t+5,88,112,PPQ*6); PC.cc(k,t+15,64,127); PC.cc(k,PC.T(82,2),64,0); }
     [[1,'* 거문고 홀로 느리게 술대와 여음, 피아노는 {3}마디부터 높은 종'],[13,'* 술대 8분으로 몰아감'],[21,'* 피아노가 노래 펼침을 먼저, 거문고 여음이 답함'],[33,'* 16분 술대로 몰아 오름 여덟 마디'],[41,'* 빵: 절정 박 84'],[49,'* 가라앉음, 피아노 메아리'],[53,'* 주제 돌아와 57 부터 몰아감'],[61,'* 12/8 점4분 72, 여덟 마디'],[69,'* 10/8 엇모리 3+2+2+3, 여덟 마디'],[80,'* 빵 빵 따다닥 빵'],[81,'* 마지막 빵, 82 비움'],[83,'* 괘하청 둥']].forEach(function(x){ PC.MEDIA.push([PC.T(x[0],0),x[1]]); });
+    /* ★ 2026-12-14 19:27 형 "거문고 주법이 잘 살고 여음이 잘 살도록 한번 미디도 구현해줘": 연주 MIDI 에만(악보 길이는 그대로).
+       여음 구간(도입 주제 1~12, 노래 21~32, 가라앉음과 돌아온 주제 49~56, 끝 81~83): 줄을 손으로 막지 않고 울리게, 가락 음은 다음 음 머리 뒤 반 박까지(같은 음이면 그 앞까지), 악구 끝 음은 다음 음까지 최대 6박.
+       몰아가는 구간: 박 사이 작은 틈만 메움(술대 소리 또렷하게), 센박 술대 +8 여린박 -4. 자출(왼손 뜯기)은 -12, 전성은 그대로. 여음 구간의 청 줄 문현 스르렁 줄은 다음 마디 머리까지 울림 */
+    PC.perfFx=function(L,k){ if(k!=='dg') return; const barOf=function(t){ let b=1; while(PC.BARS[b+1] && PC.T(b+1,0)<=t) b++; return b; };
+      const RING=[[1,12],[21,32],[49,56],[81,83]]; const inR=function(b){ return RING.some(function(r){ return b>=r[0] && b<=r[1]; }); };
+      const M=L.filter(function(x){ return x.score; }).sort(function(a,z){ return a.t-z.t; });
+      M.forEach(function(x,i){ const nx=M.slice(i+1).find(function(y){ return y.t>x.t+12; }); const b=barOf(x.t), be=(x.t-PC.T(b,0))/PPQ;
+        if(inR(b)){ if(x.orn || x.d<PPQ/6) return; const e=nx?Math.min(nx.t+(Math.abs(nx.m-x.m)<=2?-6:PPQ/2), x.t+PPQ*6):x.t+PPQ*6; x.d=Math.max(x.d, e-x.t); }   /* 꾸밈음은 그대로, 다음 음과 온음 안이면 겹치지 않게(비비지 않게) */
+        else { if(nx){ const gap=nx.t-(x.t+x.d); if(gap>0 && gap<=PPQ/4) x.d=nx.t-6-x.t; }
+          const onBeat=Math.abs(be-Math.round(be))<0.02; x.v=Math.max(30,Math.min(124,x.v+(onBeat?(Math.abs(be)<0.02?8:3):-4))); }
+        if(x.ar==='!jachul') x.v=Math.max(30,x.v-12); });
+      L.forEach(function(x){ if(x.score) return; const b=barOf(x.t); if(!inR(b) || !PC.BARS[b+1]) return; const nb=PC.T(b+1,0); if(x.d<nb-x.t) x.d=nb-x.t; }); };
     return PC; }
   /* ★ 2026-12-14 거문고 독주곡 악보: 거문고는 앱 기보 표준대로 실음보다 한 옥타브 위에 적는데(__toMusicXML wr 12), 낮은음자리표라 높은 음에 8 표가 붙어 verovio 가 헷갈리게 그리던 것. 독주곡 악보에서는 높은음자리표로 바꾸고 8 표를 뺌 */
   /* ★ 2026-12-14 12:41 형 "거문고나 가야금은 트릴 주법도 사용해도 좋지. 효과적으로 써야하는 구간에. 자주는 아니라도": 독주 가락의 (마디, 박) 음을 떨어 주기(트릴).
