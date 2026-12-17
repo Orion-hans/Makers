@@ -106656,6 +106656,8 @@ function applyPreset(solo){
     const lastMk=marks.length?marks[marks.length-1][0]:0, finJ=(function(){ for(let k=jobs.length-1;k>=0;k--){ if(!jobs[k].coda) return jobs[k]; } return null; })(), finOK=!!(finJ && (finJ.t0>=lastMk || marks.every(function(m){ return m[0]<=finJ.t0 || /^(coda|outro|interlude)/i.test(m[1]); })) && !window.__VOX_FIN_OFF), finNext=!!(finJ && marks.some(function(m){ return m[0]>=finJ.t1-2 && m[0]<=finJ.t1+2 && /^(coda|outro|interlude)/i.test(m[1]); }));   /* 노래 끝 = 맺음 앞 마지막 노래 구간. 그 뒤가 맺음이면 끝 말은 맺음 첫 마디(으뜸)까지 찾아 내려앉음 */   /* 맺음(코다 아웃트로)이 뒤에 있으면 마지막 후렴이 노래 끝 */
     const finRoot=(function(){ if(!finOK) return null; let c=null; chords.forEach(function(x){ if(x[0]>=finJ.t0 && x[0]<finJ.t1-BAR*1.5) c=x; }); if(!c) return null; const ton=scaleAt(finJ.t1-BAR).ton; return (triad(c[1]).indexOf(ton)>=0)?ton:pcOf(c[1])[0]; })();   /* 끝 화음 근음: 조표 으뜸음이 마지막 화음 안에 있으면 으뜸음(비트 표지 화음이 끝 마디에서 처음 화음으로 돌아가 적힘), 아니면 마지막 화음 근음(전조한 Play) */
     const finLast=(function(){ if(!finOK) return -1; let L=-1; finJ.lines.forEach(function(line,li){ const tl=finJ.t0+li*finJ.per*BAR; if(tl+finJ.per*S16*SX<=finJ.t1+SX) L=li; }); return L; })();
+    /* ★ 12-18 0:33 형 "다 노래가 마무리를 안짓고 그냥 끝내버리는 느낌. 멜로디 선율": 노래 끝 두 줄을 같은 가사로(끝 줄 되풀이, 가요 끝 맺는 꼴). 앞 번은 3음 5음에서 열어 두고, 뒷 번은 3 2 1 로 걸어 내려와 으뜸에 길게 */
+    if(finOK && finLast>=1 && !window.__VOX_FINTAG_OFF){ finJ.lines=finJ.lines.slice(); finJ.lines[finLast-1]=finJ.lines[finLast]; }
     if(window.__VOX_OLDMEL){
     jobs.forEach(function(J){ const F=opt.feel||null, rg=(F && F.reg && J.en<=1)?F.reg:0; const lo=V[0]+BAND[J.en][0]+rg, hi=V[0]+(BAND[J.en][1]!=null?BAND[J.en][1]:(J.en===3?V[2]-V[0]-1:V[1]-V[0]-1))+rg; prev=null;
       J.lines.forEach(function(line, li){ const kind=J.lab.split(/[ -]/)[0].toLowerCase(); const rnd=rngOf(hashS((F && F.hook && J.en>=2)?(kind+'|'+line+'|'+(opt.seed||0)):(kind+'|'+li+'|'+line.replace(/\s/g,'').length+'|'+(opt.seed||0))));   /* 훅 결: 같은 후렴 줄은 늘 같은 리듬 */
@@ -106696,6 +106698,7 @@ function applyPreset(solo){
         let guard=0; while(sum()>endP && guard++<80){ const i4=gaps.lastIndexOf(4); if(i4>=0){ gaps[i4]=2; continue; } const i2=gaps.lastIndexOf(2); if(i2>=0){ gaps[i2]=1; continue; } if(endP<length-4){ endP+=Math.max(1,Math.round(half/4)); continue; } break; }
         guard=0; while(sum()<endP && guard++<80){ const need=endP-sum(); const ix=[]; gaps.forEach(function(v,k){ if(flat[k][1] && v<8) ix.push(k); }); const pool=ix.length?ix:gaps.map(function(v,k){ return k; }).filter(function(k){ return gaps[k]<6; });
           if(!pool.length){ if(gaps.length) gaps[0]+=need; break; } const k=pool[Math.floor(rnd()*pool.length)]; gaps[k]+=Math.min(need, 2); }
+        if(finOK && J===finJ && li===finLast && gaps.length>=2 && gaps[gaps.length-1]<4){ const need=4-gaps[gaps.length-1]; for(let k=gaps.length-2;k>=0 && gaps[gaps.length-1]<4;k--){ while(gaps[k]>2 && gaps[gaps.length-1]<4){ gaps[k]--; gaps[gaps.length-1]++; } } }   /* 끝 줄: 으뜸 앞 음(2음)은 한 박 넘게 */
         if(!gaps.length) endP=0; const pos=[0]; gaps.forEach(function(g){ pos.push(pos[pos.length-1]+g); });
         const lastLen=Math.max(4, length-2-pos[n-1]);
         /* ③ 음높이 */
@@ -106718,6 +106721,9 @@ function applyPreset(solo){
             if(k===n-1){ pcs=ch?triad(ch[1]):S.sc; if(ch){ const tr=triad(ch[1]); if(li%2===1 && tr.indexOf(S.ton)>=0) pcs=[S.ton]; else if(li%2===0){ const op=tr.filter(function(q){ return q!==S.ton; }); if(op.length) pcs=op; } } }
             else pcs=(strong[k] && ch)?triad(ch[1]):S.sc;
             if(FL && k===n-1) pcs=[scaleAt(J.t1-BAR).ton];
+            if(F2 && k===n-1 && ch){ const tn=scaleAt(J.t1-BAR).ton; const op=triad(ch[1]).filter(function(q){ return q!==tn; }); if(op.length) pcs=op; }
+            if(FL && n>=3 && k>=n-3){ const S1=scaleAt(J.t1-BAR), tn=S1.ton, mi=(S1.sc.indexOf((tn+3)%12)>=0 && S1.sc.indexOf((tn+4)%12)<0); let tm=null; for(let x=lo;x<=hi;x++){ if(((x%12)+12)%12===tn && (tm==null || Math.abs(x-(lo+(hi-lo)*0.35))<Math.abs(tm-(lo+(hi-lo)*0.35)))) tm=x; }
+              if(tm!=null){ const want=[tm+(mi?3:4), tm+2, tm][k-(n-3)]; P[k]=want; pv=want; continue; } }
             if(FL && k===n-1 && landed){ let b0=null; for(let x=lo-2;x<=hi+2;x++){ if(((x%12)+12)%12!==pcs[0]) continue; if(b0==null || Math.abs(x-(pv!=null?pv:tgt))<Math.abs(b0-(pv!=null?pv:tgt))) b0=x; } if(b0!=null){ P[k]=b0; pv=b0; continue; } }
             let best=null, bc=1e9; for(let x=lo-2;x<=hi+2;x++){ if(pcs.indexOf(((x%12)+12)%12)<0) continue; const c=cost(x,k,tgt); if(c<bc){ bc=c; best=x; } }
             if(best==null || bc>=30){ const alt=S.sc; for(let x=lo-2;x<=hi+2;x++){ if(alt.indexOf(((x%12)+12)%12)<0) continue; const c=cost(x,k,tgt)+4; if(c<bc){ bc=c; best=x; } } }
@@ -106730,7 +106736,7 @@ function applyPreset(solo){
         /* ⑤ 음 넣기(끝 줄 끝 음절은 예전처럼 으뜸화음 마디 머리로) */
         for(let k=0;k<n;k++){ const sy=flat[k][0]; let t=T[k]; let d=(k<n-1)?gaps[k]:lastLen; let FEND=false;
           if(FL && k===n-1 && landed) FEND=true;
-          prev=P[k]; notes.push({c:J.coda?1:0, t:Math.round(t), d:FEND?Math.round(BAR-SX):Math.max(SX, Math.round((d*SX-(d>=2?SX/2:10))*((F && F.len && k<n-1 && d<=4)?F.len:1))), m:P[k], sy:sy}); } }); });
+          prev=P[k]; notes.push({c:J.coda?1:0, t:Math.round(t), d:FEND?Math.round(BAR-SX):Math.max(SX, Math.round((d*SX-Math.min(SX/4,20))*((F && F.len && k<n-1 && d<=4)?F.len:1))), m:P[k], sy:sy}); } }); });   /* ★ 12-18 0:33 형 "박자 안맞는것 같아": 음마다 16분 반을 떼고 불러(8분이 16분 반 길이) 뚝뚝 끊겨 박에서 밀린 듯 들렸음. 이어 부름(다음 음 바로 앞까지) */
     }
     /* 트랙 다시 쓰기 */
     const sungR=jobs.map(function(J){ return [J.t0,J.t1]; }); const inSung=function(t){ return sungR.some(function(r){ return t>=r[0] && t<r[1]; }); };
