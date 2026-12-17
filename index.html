@@ -45616,6 +45616,8 @@ function beatTagEnd(){ const S=state.sections; if(!S||S.length<4||window.__BEAT_
   if(!L||L.type!=='Outro'||L.runMix||L.lofiMix||L.houseMix||L.waveMix||state.endStyle==='loop'||!BEAT_TAG_END[state.genre]) return;
   let src=null; for(let i=S.length-2;i>=0;i--){ if((STYPES[S[i].type]||{}).energy>=5){ src=S[i]; break; } } if(!src) return;
   const TB=Math.min(8,Math.max(4,Math.round((src.bars||8)/4)*4)); const T=newSection(src.type,TB,src.vix|0);   /* 길이는 앞 훅과 같은 4의 배수(최대 8): 훅 선율 되풀이가 앞 훅 길이로 붙어 태그를 넘어 끝 뒤까지 노래하던 것 막음 */ T.chords=src.chords.slice(); T._tag=1; ['arp','arpPat','arpRate','keyShift','tempo','swing'].forEach(k=>{ if(src[k]!=null) T[k]=src[k]; }); S[S.length-1]=T; }
+/* ★ 2026-12-17 훅 태그로 맺는 곡의 끝 화음(피날레 부머 싱잉볼): 첫 구간 첫 화음을 으뜸으로 쳐서 태그가 V 다음 I 로 닫힌 뒤에 엉뚱한 화음(누디스코 씨앗 7: 태그 Eb Ab 뒤 끝 화음 Fm7)이 났음. 태그 곡은 태그 끝 화음(으뜸)으로 */
+function beatHomeSym(){ const S=state.sections||[], L=S[S.length-1]; if(L && L._tag && L.chords && L.chords.length) return L.chords[L.chords.length-1]; return S[0].chords[0]; }
 function beatTagCad(){ const S=state.sections, L=S&&S[S.length-1]; if(!L||!L._tag||!L.chords||L.chords.length<2) return;
   const pc=keyPc(), mk=curMode(); const ton=romanToSym(applyMode(['I'],mk)[0],pc), dom=romanToSym(applyMode(['V'],mk)[0],pc);
   const rpc=y=>{const c=chordFromSym(y);return c?((c.bass%12)+12)%12:null;};
@@ -47775,7 +47777,7 @@ function arrange(){
     if(ES==='finale'){ // 마지막 마디 = 종지: 홈 코드(근음위치) 서스테인 + 킥·크래시 원샷
       Object.keys(tr).forEach(k=>{if(k==='fx')return;tr[k]=tr[k].filter(n=>n.t<lastBar0-1e-6);});
       cadencePrep(lastBar0-LB);
-      const hc=chordFromSym(state.sections[0].chords[0]);
+      const hc=chordFromSym(beatHomeSym());
       if(hc){
         hc.notes.forEach((n,vi)=>tr.chords.push({t:lastBar0,dur:LB-0.1,midi:n,vel:vi===hc.notes.length-1?82:72}));
         let pl=48+((hc.bass%12)+12)%12;if(pl>59)pl-=12;
@@ -47786,7 +47788,7 @@ function arrange(){
       }
     } else if(ES==='finaleBoom'){ // 그루브는 마지막 박까지 → 새 1마디 첫박에 부머 최대 → 잔향으로 마무리
       tailQ=LB;const B0=cur;cadencePrep(B0-LB);
-      const hc=chordFromSym(state.sections[0].chords[0]);
+      const hc=chordFromSym(beatHomeSym());
       if(hc){
         tr.kick.push({t:B0,vel:122});tr.crash.push({t:B0,vel:114});   // 부머 = 저역 원샷+크래시
         tr.fx.push({type:'impact',t:B0});                              // 미리듣기 붐 + FX Cue 기록
@@ -47798,7 +47800,7 @@ function arrange(){
       }
     } else if(ES==='finaleBowl'){ // 그루브 종료 → 새 2마디: 싱잉볼 한 번 + 홈 코드 여운 (명상형)
       tailQ=2*LB;const B0=cur;cadencePrep(B0-LB);
-      const hc=chordFromSym(state.sections[0].chords[0]);
+      const hc=chordFromSym(beatHomeSym());
       if(hc){
         tr.fx.push({type:'bowl',t:B0});                                // 싱잉볼 (미리듣기 7초 감쇠 + FX Cue)
         hc.notes.forEach((n,vi)=>tr.chords.push({t:B0,dur:2*LB-0.3,midi:n,vel:vi===hc.notes.length-1?62:52}));
@@ -51149,7 +51151,7 @@ function beatKeyMode(){ const k=keyPc(); let t=k, mi=0;
   try{ let mn=0, mj=0, rm=0; state.sections.forEach(function(sec){ (sec.chords||[]).forEach(function(cs){ const hc=chordFromSym(cs); if(!hc||hc.notes.length<2) return;
         const r=((hc.bass%12)+12)%12, third=((hc.notes[1]-hc.notes[0])%12+12)%12; if(r===k){ if(third===3) mn++; else if(third===4) mj++; }   /* sus 화음은 장단을 정하지 않음 */ else if(((r-k+12)%12)===9 && third===3) rm++; }); });
     if(mn>mj){ t=k; mi=1; }
-    else if(!mn && !mj){ const hc=chordFromSym(state.sections[0].chords[0]);
+    else if(!mn && !mj){ const hc=chordFromSym(beatHomeSym());
       if(hc&&hc.notes.length>1&&((hc.notes[1]-hc.notes[0])%12+12)%12===3){ const r=((hc.bass%12)+12)%12; if(r===k){ t=k; mi=1; } else if(((r-k+12)%12)===9){ t=r; mi=1; } } } }catch(e){}
   const KEYSF=[0,-5,2,-3,4,-1,-6,1,-4,3,-2,5]; const rel=mi?(t+3)%12:t;
   return {tonic:t, minor:mi, sf:KEYSF[rel], rel:rel}; }
@@ -86271,6 +86273,7 @@ function cleanMelody(mel, steps, opts){ if(!mel||!mel.length) return mel; opts=o
       const HOOK_L={'코러스':0,'코러스변주':3,'하이라이트':0,'드롭':0,'B파트':5}; const VERSE_L=['벌스','A파트'];
       let role=null,rseed=null,regShift=0,peakCap=81; // 기본(브릿지·간주·솔로 등): 81 캡
       if(songMotif && HOOK_L[sec.label]!=null){ role='hook'; rseed=(songMotif.seed+HOOK_L[sec.label])>>>0; peakCap=null; if(sec.label==='하이라이트'||sec.label==='드롭') regShift=(MEL_LIFT[gsel]!=null?MEL_LIFT[gsel]:7); } // 훅: 캡 없음(정점 소유), 리프트는 장르 성격별
+      else if(songMotif && sec.label==='아웃트로' && sec.bigOutro && !window.__PLAY_SOFT_OUTRO){ role='hook'; rseed=(songMotif.seed+HOOK_L['하이라이트'])>>>0; peakCap=null; regShift=(MEL_LIFT[gsel]!=null?MEL_LIFT[gsel]:7); }   /* ★ 2026-12-17 형 "선율이 엔딩으로 가야하는데 선율라인이 힘을 잃잖아": 곡 최고 단계로 세운 아웃트로는 선율도 훅 자리(하이라이트처럼 들어 올림, 으뜸으로 닫힘). 예전엔 성긴 벌스 결 선율에 첫 동기를 두 배로 늘여 느슨했음 */
       else if(songMotif && VERSE_L.indexOf(sec.label)>=0){ role='verse'; rseed=(songMotif.seed^0x9E3779B9)>>>0; regShift=-3; peakCap=78; }
       if(sec.motifSeed!=null){ rseed=(sec.motifSeed)>>>0; role=role||'verse'; } /* 전개부: 새 모티브(주제와 대비) — 이후 재현부에서 원래 모티브로 복귀 */
       const myIdx=currentSong.indexOf(sec); let _stRef=null; /* 경계 연결 기준: 이전 섹션 멜로디의 마지막 음 */
@@ -86365,7 +86368,7 @@ function cleanMelody(mel, steps, opts){ if(!mel||!mel.length) return mel; opts=o
             if(_isOut||_isHi){ const _prev=currentSong.slice(0,Math.max(0,myIdx));
               const _src=_isOut?_prev.find(s=>s.label!=='인트로'&&s.mels&&s.mels[0]&&s.mels[0].length>=4):_prev.find(s=>(s.label==='코러스'||s.label==='코러스변주')&&s.mels&&s.mels[0]&&s.mels[0].length>=4);
               if(_src){ const _S=_src.mels[0].slice().sort((x,y)=>(x.bar-y.bar)||(x.pos-y.pos)); const _b0=_S[0].bar; let _H=_S.filter(n=>n.bar===_b0).slice(0,5); if(_H.length<3) _H=_S.filter(n=>n.bar>=_b0&&n.bar<_b0+2).slice(0,4);   /* ★ 11-29 10:56 형 "모티브라는건 진짜 모티브만": 두 마디 머리가 아니라 첫 마디 동기(세 음에서 다섯 음)만 */
-                const _hb=(_H[_H.length-1].bar-_b0)+1; const _aug=_isOut&&steps.length>=4, _mul=_aug?2:1, _span=_hb*_mul;
+                const _hb=(_H[_H.length-1].bar-_b0)+1; const _aug=_isOut&&steps.length>=4&&!sec.bigOutro, _mul=_aug?2:1, _span=_hb*_mul;
                 if(_H.length>=3 && steps.length>=_span){ const _ks=(sec.keyShift||0)-(_src.keyShift||0); const _o=m.slice().sort((x,y)=>(x.bar-y.bar)||(x.pos-y.pos)); const _ref=_o[0].midi;
                   const _mq0=meterQuarters(); const _Kf=m.filter(n=>n.bar>=_span).sort((x,y)=>(x.bar-y.bar)||(x.pos-y.pos))[0]; let _oc=0, _bs=1e9; for(let o=-24;o<=24;o+=12){ const a=Math.abs(_H[0].midi+_ks+o-_ref)+(_Kf?Math.abs(_H[_H.length-1].midi+_ks+o-_Kf.midi):0); if(a<_bs){ _bs=a; _oc=o; } }   /* 머리 첫 음은 원래 첫 음 둘레, 끝 음은 이어지는 음 둘레가 되게 옥타브를 고름 */
                   const _N=_H.map(n=>{ const q=((n.bar-_b0)+n.pos)*_mul; const b=Math.floor(q+1e-9); return {bar:b, pos:Math.max(0,q-b), midi:n.midi+_ks+_oc, dur:(n.dur||0.5)*_mul}; }).filter(n=>n.bar<_span);
@@ -95063,10 +95066,10 @@ LOUNGE_MODE=['major','minor','modal','major','modal','minor','major','modal'];
       if(ES.rit>0.02 && oBars>0 && !(loungeMode && gsel==='wellorch' && lastSecM && lastSecM.resonance)){   /* 끝이 울림이면 기본 템포 리타르단도 건너뜀 */
         /* ★ 2026-10-20 형 템포 검증: 세 걸음(0.90 → 0.80 → 0.60)이라 한 번에 10~25% 씩 툭툭 떨어졌음(발라드 75 → 66 → 50).
            이제 처음 빠르기(그 구간 빠르기)에서 끝 빠르기까지 박마다, 처음엔 살짝 끝으로 갈수록 많이(지휘자의 리타르단도). 시작과 끝 값은 예전과 같음 */
-        const _o0=Math.round(bpm*secTempoMul(lastSecM)), _oEnd=mul(ES.type==='hit'?0.72:0.60), _beatT=Math.round(TPQ*4/(+String(currentSig||'4/4').split(' ')[0].split('/')[1]||4)), _len=oBars*measureTickO;
+        const _big=!!(lastSecM && lastSecM.bigOutro && !window.__PLAY_SOFT_OUTRO); const _o0=Math.round(bpm*secTempoMul(lastSecM)), _oEnd=mul(_big?0.88:(ES.type==='hit'?0.72:0.60)), _beatT=Math.round(TPQ*4/(+String(currentSig||'4/4').split(' ')[0].split('/')[1]||4)), _len=(_big?1:oBars)*measureTickO;   /* ★ 2026-12-17 큰 아웃트로는 끝 마디만 조금(0.88) 늦춤: 세 마디 내내 121 에서 104 로 늦어져 오르는 맺음이 주저앉았음 */
         const _nB=Math.max(2, Math.round(_len/_beatT)); let _lastB=-1; const _ritFloor2=Math.min(_ritFloor, Math.max(40, Math.round(_o0*0.85)));   /* ★ 2026-10-23 감사2: 바다(48)처럼 하한 48 에 붙은 느린 곡은 끝 늦춤이 하나도 없었음 → 그 곡 빠르기의 85% 까지는 늦춤 */
         for(let k=0;k<=_nB;k++){ const u=k/_nB, e=u*u*(1.6-0.6*u); const b=Math.max(_ritFloor2, Math.round(_o0+(Math.min(_oEnd,Math.max(_ritFloor2,Math.round(_o0*0.85)))-_o0)*e));
-          if(b!==_lastB){ tempoEvs.push({tick:oStart+Math.round(_len*u), bpm:b, rit:(k>0?_o0:undefined)}); _lastB=b; } } } } // 끝: 버튼은 덜, 롤/테일은 더 늘어짐
+          if(b!==_lastB){ tempoEvs.push({tick:oStart+(_big?(oBars-1)*measureTickO:0)+Math.round(_len*u), bpm:b, rit:(k>0?_o0:undefined)}); _lastB=b; } } } } // 끝: 버튼은 덜, 롤/테일은 더 늘어짐
     try{ window.__SIGAT=currentSig; }catch(e){}
     const sgB=currentSig.split(' ')[0], sgN=+sgB.split('/')[0]||4, sgD=+sgB.split('/')[1]||4, sgDd=Math.round(Math.log2(sgD))||2;
     const secLabelEn={'인트로':'Intro','벌스':'Verse','프리코러스':'Pre-Chorus','코러스':'Chorus','코러스변주':'Chorus var','간주':'Interlude','브릿지':'Bridge','하이라이트':'Highlight','솔로':'Solo','아웃트로':'Outro','전개부':'Development (new motif)'};
@@ -106302,7 +106305,9 @@ function applyPreset(solo){
     let num=4, den=4; C.forEach(function(e){ if(e.meta===0x58 && e.t===0){ num=e.d[0]; den=1<<e.d[1]; } }); const BAR=ppq*4*num/den, S16=BAR/SX;
     const marks=[], chords=[], keys=[]; let end=0;
     M.T.forEach(function(E){ E.forEach(function(e){ end=Math.max(end,e.t); }); });
-    C.forEach(function(e){ if(e.meta===0x06){ const s=u8d(e.d); if(/^\* /.test(s)) chords.push([e.t, s.slice(2).trim()]); else if(!/^(>>>|<<<)/.test(s)) marks.push([e.t, s.split(' [')[0].split(' L')[0].trim()]); }
+    /* ★ 2026-12-17 끝 표지(<< Song End, 끝, 뒤 여백, <<< END) 뒤 여백은 곡이 아님: 마지막 구간을 파일 끝까지 잡아 끝 화음 뒤 여백에 줄 하나를 더 부르고 그 줄이 잘려 끝 음이 사라졌음(밴드 K밴드 씨앗 7) */
+    (C||[]).forEach(function(e){ if(e.meta===0x06 || e.meta===0x01){ const s=u8d(e.d).replace(/^~o /,''); if(/^(<< Song End|끝, 뒤 여백|<<< END)/.test(s) && e.t>0 && e.t<end) end=e.t; } });
+    C.forEach(function(e){ if(e.meta===0x06){ const s=u8d(e.d); if(/^\* /.test(s)) chords.push([e.t, s.slice(2).trim()]); else if(!/^(>>>|<<<)/.test(s)){ const lv=/ L(\d)-/.exec(s); marks.push([e.t, s.split(' [')[0].split(' L')[0].trim(), lv?+lv[1]:0]); } }
       if(e.meta===0x59){ const sf=(e.d[0]>127)?e.d[0]-256:e.d[0], mi=e.d[1]; const maj=FIFTH_MAJ[(sf+12)%12]; keys.push([e.t, mi?(maj+9)%12:maj, !!mi]); } });
     marks.sort(function(a,b){ return a[0]-b[0]; }); chords.sort(function(a,b){ return a[0]-b[0]; }); keys.sort(function(a,b){ return a[0]-b[0]; });
     const at=function(L,t,d){ let v=d; for(let k=0;k<L.length;k++){ if(L[k][0]<=t) v=L[k]; else break; } return v; };
@@ -106319,7 +106324,14 @@ function applyPreset(solo){
     const noVerse=!marks.some(function(m){ return /^verse/i.test(m[1]); }); const chIdx=[]; marks.forEach(function(m,i){ if(/^chorus/i.test(m[1])) chIdx.push(i); });
     marks.forEach(function(m,i){ let lab=m[1]; const t0=m[0], t1=(i+1<marks.length)?marks[i+1][0]:end; const nb=Math.round((t1-t0)/BAR); const nL=Math.max(1,Math.floor(nb/2)); let lines=null, en=null;
       if(noVerse && /^chorus/i.test(lab) && LY.verse && LY.verse.length){ const q=chIdx.indexOf(i); if(q<chIdx.length-1 && q%2===0) lab='Verse'; }
+      /* ★ 2026-12-17 형 "선율이 엔딩으로 가야하는데 지금 선율라인이 힘을 잃잖아": Play 아웃트로를 앱이 곡 최고 단계로 세운 곡(표지 L4 넘음)은 아웃트로가 노래 구간이 아니라
+         노래 선율이 마지막 하이라이트에서 끊기고 맺음 네 마디가 비었음(잰 것: 플레이 팝 씨앗 7, 아웃트로 노래 음 0). 후렴 끝 줄을 되풀이해 부르며 맺음 */
+      let outroJob=false, t1x=t1;
+      if(/^outro/i.test(lab) && (m[2]||0)>=4 && LY.chorus && LY.chorus.length && !window.__VOX_OUTRO_OFF){ en=3; outroJob=true;
+        let lc=-1; chords.forEach(function(c){ if(c[0]>=t0 && c[0]<t1) lc=Math.max(lc,c[0]); }); if(lc>=0) t1x=Math.min(t1, lc+BAR); }
       ENER.forEach(function(x){ if(en==null && x[0].test(lab)) en=x[1]; }); if(en==null) return; let cyc=true;
+      if(outroJob){ const nbx=Math.round((t1x-t0)/BAR), nLx=Math.max(1,Math.floor(nbx/2)); const L=LY.chorus; const use=[]; for(let k=0;k<nLx;k++) use.push(L[(L.length-nLx+k+L.length*4)%L.length]);
+        jobs.push({lab:lab, t0:t0, t1:t1x, en:en, lines:use, per:2, outro:1}); return; }
       if(/^verse/i.test(lab) && LY.verse && LY.verse.length){ lines=LY.verse[cnt.verse%LY.verse.length].slice(); cnt.verse++;   /* 벌스는 한 절, 구간이 절 두 배 넘게 길면 다음 절까지 */
         if(nL>=2*lines.length){ lines=lines.concat(LY.verse[cnt.verse%LY.verse.length]); cnt.verse++; } cyc=false; }
       else if(/^pre/i.test(lab) && LY.pre && LY.pre.length){ lines=LY.pre[cnt.pre%LY.pre.length]; cnt.pre++; cyc=false; }
@@ -106328,22 +106340,29 @@ function applyPreset(solo){
       if(!lines || !lines.length) return; const use=[]; const nU=cyc?nL:Math.min(nL, lines.length); for(let k=0;k<nU;k++) use.push(lines[k%lines.length]);   /* 벌스 프리 브리지는 남는 마디를 악기로(되풀이 안 함), 후렴은 되풀이 */
       jobs.push({lab:lab, t0:t0, t1:t1, en:en, lines:use, per:2}); });
     const notes=[]; let prev=null;
+    /* ★ 2026-12-17 형 "선율이 엔딩으로 가야하는데 지금 선율라인이 힘을 잃잖아": 곡 마지막 구간(Play 큰 아웃트로, Band 후렴 태그, Beat 훅 태그)의 노래가
+       다른 후렴과 같은 아치로 부르다 끝 화음 전에 아무 음에서나 멈췄음(잰 것: 비트 누디스코 씨앗 7 마지막 음 B플랫이 끝 화음 한 마디 앞에서 끝남, 밴드 K밴드 마지막 후렴 최고음이 앞 후렴보다 낮음).
+       마지막 구간 노래: 끝 앞 줄은 높은 칸 가까이, 끝 줄은 절정을 뒤쪽(62%)에 높은 칸 꼭대기로, 끝 음절은 끝 화음 근음으로 내려앉아 끝 화음 마디까지 길게 */
+    const lastMk=marks.length?marks[marks.length-1][0]:0, finJ=jobs.length?jobs[jobs.length-1]:null, finOK=!!(finJ && finJ.t0>=lastMk && !window.__VOX_FIN_OFF);
+    const finRoot=(function(){ if(!finOK) return null; let c=null; chords.forEach(function(x){ if(x[0]>=finJ.t0 && x[0]<finJ.t1-BAR/2) c=x; }); if(!c) return null; const ton=scaleAt(finJ.t1-BAR).ton; return (triad(c[1]).indexOf(ton)>=0)?ton:pcOf(c[1])[0]; })();   /* 끝 화음 근음: 조표 으뜸음이 마지막 화음 안에 있으면 으뜸음(비트 표지 화음이 끝 마디에서 처음 화음으로 돌아가 적힘), 아니면 마지막 화음 근음(전조한 Play) */
+    const finLast=(function(){ if(!finOK) return -1; let L=-1; finJ.lines.forEach(function(line,li){ const tl=finJ.t0+li*finJ.per*BAR; if(tl+finJ.per*S16*SX<=finJ.t1+SX) L=li; }); return L; })();
     jobs.forEach(function(J){ const F=opt.feel||null, rg=(F && F.reg && J.en<=1)?F.reg:0; const lo=V[0]+BAND[J.en][0]+rg, hi=V[0]+(BAND[J.en][1]!=null?BAND[J.en][1]:(J.en===3?V[2]-V[0]-1:V[1]-V[0]-1))+rg; prev=null;
       J.lines.forEach(function(line, li){ const kind=J.lab.split(/[ -]/)[0].toLowerCase(); const rnd=rngOf(hashS((F && F.hook && J.en>=2)?(kind+'|'+line+'|'+(opt.seed||0)):(kind+'|'+li+'|'+line.replace(/\s/g,'').length+'|'+(opt.seed||0))));   /* 훅 결: 같은 후렴 줄은 늘 같은 리듬 */
         const tl=J.t0+li*J.per*BAR, length=J.per*S16; if(tl+length*SX>J.t1+SX) return; let R=null; const st=[0,0,2][Math.floor(rnd()*3)];
         R=rhythm(sylls(line), st, length, rnd, F); if(!R) return;
-        const peak=0.45+rnd()*0.25, top=hi-Math.floor(rnd()*3), base=lo+Math.floor(rnd()*3);
-        R.forEach(function(x,k){ const sy=x[0], p=x[1], d=x[2]; const t=tl+p*SX; const u=k/Math.max(1,R.length-1);
+        const FIN=(finOK && J===finJ), FL=(FIN && li===finLast), F2=(FIN && li===finLast-1);
+        const peak=FL?0.62:(0.45+rnd()*0.25), top=FL?hi:(F2?hi-1:hi-Math.floor(rnd()*3)), base=FL?Math.round(lo+(hi-lo)*0.45):(F2?Math.round(lo+(hi-lo)*0.3):lo+Math.floor(rnd()*3));   /* 끝 두 줄은 바닥도 올려 높은 칸에서 부름 */
+        R.forEach(function(x,k){ const sy=x[0], p=x[1], d=x[2]; let t=tl+p*SX; if(FL && k===R.length-1 && finRoot!=null){ const bt=t-J.t0, nb=Math.ceil(bt/BAR-1e-6); t=J.t0+nb*BAR; }   /* 끝 음절은 다음 마디 첫 박(끝 화음 자리)에 내려앉음: 마디 가운데 딸림 위에서 미리 으뜸을 부르면 반음 부딪힘으로 옮겨졌음 */ const u=k/Math.max(1,R.length-1);
           const tgt=base+(top-base)*(u<=peak?u/peak:Math.max(0,1-(u-peak)/(1-peak)*0.8));
           const ch=at(chords,t+SX/2,null), S=scaleAt(t); const strong=(p%8===0)||d>=6||k===R.length-1;
-          let pcs=(strong && ch)?triad(ch[1]):S.sc; if(k===R.length-1 && li%2===1 && ch && triad(ch[1]).indexOf(S.ton)>=0) pcs=[S.ton];
+          let pcs=(strong && ch)?triad(ch[1]):S.sc; if(k===R.length-1 && li%2===1 && ch && triad(ch[1]).indexOf(S.ton)>=0) pcs=[S.ton]; const FEND=(FL && k===R.length-1 && finRoot!=null); if(FEND) pcs=[finRoot];
           const snd=sounding(t, t+d*SX); let best=null, bc=1e9;
           const pick=function(P, extra){ for(let x2=lo-2;x2<=hi+2;x2++){ if(P.indexOf(x2%12)<0) continue; let c=Math.abs(x2-tgt)+extra;
             if(prev!=null){ const iv=Math.abs(x2-prev); c+=(iv<=2)?0:(iv<=7?(iv-2)*0.6:99); }
             if(snd[(x2+1)%12] || snd[(x2+11)%12]) c+=(d>=4)?30:4;
             if(c<bc){ bc=c; best=x2; } } };
           pick(pcs, 0); if(bc>=30 && pcs!==S.sc) pick(S.sc.filter(function(q){ return snd[q]; }), 3);   /* 화음 음이 다 반주와 반음이면 그때 울리는 반주 음 가운데 음계 음(텐션 겹침)으로 */
-          if(best==null) return; prev=best; notes.push({t:Math.round(t), d:Math.max(SX, Math.round((d*SX-(d>=2?SX/2:10))*((F && F.len && k<R.length-1 && d<=4)?F.len:1))), m:best, sy:sy}); }); }); });
+          if(best==null) return; prev=best; notes.push({t:Math.round(t), d:FEND?Math.round(BAR-SX):Math.max(SX, Math.round((d*SX-(d>=2?SX/2:10))*((F && F.len && k<R.length-1 && d<=4)?F.len:1))), m:best, sy:sy}); }); }); });   /* 끝 음절은 끝 화음 마디 끝 16분 앞까지 */
     /* 트랙 다시 쓰기 */
     const sungR=jobs.map(function(J){ return [J.t0,J.t1]; }); const inSung=function(t){ return sungR.some(function(r){ return t>=r[0] && t<r[1]; }); };
     const used={}; M.T.forEach(function(E){ E.forEach(function(e){ if(e.b && (e.b[0]&0xF0)!==0xF0) used[e.b[0]&15]=1; }); });
@@ -106353,7 +106372,9 @@ function applyPreset(solo){
     M.T.forEach(function(E,ti){ const nm=nameOf(E); if(isMel(nm)){ const drop={}; M.T[ti]=E.filter(function(e){ if(!e.b) return true; const hi=e.b[0]&0xF0, k=(e.b[0]&15)*128+e.b[1];
       if(hi===0x90 && e.b[2]>0 && inSung(e.t)){ drop[k]=(drop[k]||0)+1; return false; } if((hi===0x80 || (hi===0x90 && e.b[2]===0)) && drop[k]){ drop[k]--; return false; } return true; }); } });
     const VT=M.T[vi]; let vch=6; VT.forEach(function(e){ if(e.b && (e.b[0]&0xF0)===0xC0) vch=e.b[0]&15; });
-    const keep=VT.filter(function(e){ return !(e.b && ((e.b[0]&0xF0)===0x90 || (e.b[0]&0xF0)===0x80)) && e.meta!==0x05; });
+    /* ★ 2026-12-17: 보컬 가이드가 원래 선율 트랙인 장르는 노래 안 부르는 아웃트로에서 원래 선율까지 지워져 맺음이 반주만 남았음. 노래 안 부르는 마지막 아웃트로는 원래 선율을 남김 */
+    const oMk=marks.length && /^outro/i.test(marks[marks.length-1][1]) && !jobs.some(function(J){ return J.outro; }) ? marks[marks.length-1][0] : null;
+    const keep=VT.filter(function(e){ if(oMk!=null && e.b && ((e.b[0]&0xF0)===0x90 || (e.b[0]&0xF0)===0x80) && e.t>=oMk-SX) return true; return !(e.b && ((e.b[0]&0xF0)===0x90 || (e.b[0]&0xF0)===0x80)) && e.meta!==0x05; });
     notes.forEach(function(n){ if(n.sy && n.sy!=='_') keep.push({t:n.t, o:-1, meta:0x05, d:u8e(n.sy)}); keep.push({t:n.t, o:1, b:[0x90|vch, n.m, 96]}); keep.push({t:n.t+n.d, o:0, b:[0x80|vch, n.m, 0]}); });
     M.T[vi]=keep;
     const out=write(M); const ms=notes.map(function(n){ return n.m; });
