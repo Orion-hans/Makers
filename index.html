@@ -10844,7 +10844,6 @@ window.__gmonoFix=function(r){ try{ if(window.__GMONO===false || !window.__variP
     window.__GMONO_REPORT=k; if(k) return window.__variWrite(M); }catch(e){ window.__gmonoErr=String(e&&e.stack||e); } return r; };
 (function(){ const wrap=function(){ const ms=window.__midiSafety; if(!ms || ms.__gmono) return; const f=function(u8){ return window.__gmonoFix(ms.apply(this,arguments)); }; Object.keys(ms).forEach(function(q){ f[q]=ms[q]; }); f.__gmono=true; window.__midiSafety=f; };   /* 맨 바깥(모든 손질 뒤)에서: 문서를 다 읽은 뒤 감쌈 */
   if(document.readyState==='complete') setTimeout(wrap,0); else window.addEventListener('load',function(){ setTimeout(wrap,0); }); })();
-
 /* ★ 2026-12-17 형 "응 좋아 니 말대로 하자. 제대로 한번 넣어줘. 전체 다 구현"(영화음악 작곡법 책 정리 뒤 선율 규칙): 선율 모양 다듬기(__melShape).
    잰 것(Makers 824d771, 씨앗 7 21, 214곡, 선율 트랙): 4도 넘게 뛴 다음 음이 바로 반대로 또 4도 넘게 뛰는 지그재그가 Play 41% Beat 35% Band 29%(노래 트랙 7~9%), 뛴 뒤 반대로 한 걸음 받는 것은 9%.
    8마디 악구에서 꼭대기 음이 한 번만 나오는 것 37~52%, 세 번 넘게 23~41%. 꼭대기가 5~7마디에 서는 것 28~38%, 1~2마디 32~47%.
@@ -10859,9 +10858,10 @@ window.__gmonoFix=function(r){ try{ if(window.__GMONO===false || !window.__variP
    끄기 window.__MELSHAPE_OFF. 결과 window.__melShapeLast, 오류 window.__melShapeErr */
 window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || !u8 || !u8.length || W.__MELSHAPE_OFF || opt) return u8;
   const CX=W.__STAGE_CTX||{}; const app=String(CX.app||''); if(!/^(play|band|beat)$/.test(app)) return u8;
-  if(CX.loop||CX.amb5||CX.wamb||CX.well||CX.score||CX.seatFn||CX.userMel) return u8;
+  if(CX.loop||CX.amb5||CX.wamb||CX.well||CX.score||CX.userMel) return u8;
+  if(CX.seatFn==='__soloSeat' || CX.seatFn==='__EXG_SEAT') return u8;   /* 독주곡과 전시곡은 형이 마디마다 짚어 정한 가락 */
   const g=String(CX.genre||'').replace(/^[a-z]+:/,'');
-  if((W.__SONGEND_AMB && W.__SONGEND_AMB.test(g)) || /ambient|^exhibit|^carol|^fusion|^chanbul|^gugakOrch|meditation|soundmed|recharge|yoga/i.test(g) || /wellorch/.test(String(CX.ens||''))) return u8;
+  if((W.__SONGEND_AMB && W.__SONGEND_AMB.test(g)) || /ambient|^exhibit|^carol|^solo|^daegeum|meditation|soundmed|recharge|yoga/i.test(g) || /wellorch/.test(String(CX.ens||''))) return u8;
   try{ const H=W.SO_HUB; if(H && H.importedMelody && H.importedMelody.length && (!H.melSrc || H.melSrc[app]!=='own')) return u8; }catch(e){}
   const M=X.parse(u8); const ppq=M.ppq;
   const dec=function(a){ try{ return new TextDecoder('utf-8').decode(new Uint8Array(a)); }catch(e){ return ''; } }, enc=function(s){ return Array.from(new TextEncoder().encode(s)); };
@@ -10875,17 +10875,22 @@ window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
   const beatLen=function(t){ let k=TS[0]; TS.forEach(function(x){ if(x.t<=t) k=x; }); return Math.round(ppq*4/k.den)*((k.den===8 && k.num%3===0)?3:1); };
   const strong=function(t){ const b=barOf(t), p=t-BS[b], L=(BS[b+1]||BS[b]+ppq*4)-BS[b]; return p<ppq/16 || Math.abs(p-L/2)<ppq/16; };
   /* 트랙과 음 */
-  const SKIP=/Timp|팀파니|탐탐|심벌|Cymbal|Impact|효과음|\bFX\b|Gran Cassa|그란 카사|Tam[ -]?tam|\bKit\b|드럼|Drum|Perc|타악|Glock|Bell|벨|Riser|Noise|Vinyl/i;
+  const SKIP=/Timp|팀파니|탐탐|심벌|Cymbal|Impact|효과음|\bFX\b|Gran Cassa|그란 카사|Tam[ -]?tam|\bKit\b|드럼|Drum|Perc|타악|Glock|Bell|벨|Riser|Noise|Vinyl|Janggu|장구|Kkwaeng|꽹과리|\bBuk\b|북|\bJing\b|징|Samulnori|사물|Bara|Moktak|목탁|Woodblock/i;   /* 장구 꽹과리 북 징은 건반 자리가 음높이가 아님(짝 음으로 옮기면 안 됨) */
   const TR=M.T.map(function(E,ti){ const ne=E.find(function(e){ return e.meta===0x03; }); const nm=ne?dec(ne.d):''; const bare=nm.replace(/^\s*\[[^\]]*\]\s*/,'');
     const sung=E.some(function(e){ return e.meta===0x05 || (e.meta===0x01 && /^SO sung/.test(dec(e.d))); }) || /Vocal Guide|보컬 선율|SO sung/.test(nm);
     const on={}, N=[]; E.forEach(function(e){ if(!e.b) return; const h=e.b[0]&0xF0, c=e.b[0]&15; if(c===9) return; if(h===0x90&&e.b[2]>0){ (on[c*128+e.b[1]]=on[c*128+e.b[1]]||[]).push(e); } else if((h===0x80||(h===0x90&&e.b[2]===0))&&on[c*128+e.b[1]]&&on[c*128+e.b[1]].length){ const o=on[c*128+e.b[1]].shift(); N.push({a:o.t,z:e.t,m:e.b[1],on:o,off:e}); } });
     const KS=(W.__dsKsSet&&W.__dsKsSet(nm))||null; const L=N.filter(function(n){ return n.m>=24 && n.z>n.a && !(KS && KS.has(n.m)); }).sort(function(p,q){ return (p.a-q.a)||(q.m-p.m); });
     return {ti:ti, nm:nm, bare:bare, sung:sung, N:L, skip:ti===0 || SKIP.test(nm) || !L.length}; });
-  const LEADRE=/선율|Melody|Lead|리드|Vocal|보컬/i, NOTLEAD=/대선율|Counter|카운터|Pad|패드|Bass|베이스|Arp|아르페|Pluck|플럭|Chord|코드|Comp|컴핑|Stab|스탭|Pizz|피치카토|Stac|스타카토|Short|짧은|Riff|리프|Harmon|화음|Backing|코러스|Choir|합창|Ensemble|Section|섹션|Strum|스트럼/i;
-  const LEADS=TR.filter(function(t){ if(t.skip) return false; if(!(t.sung || (LEADRE.test(t.bare) && !NOTLEAD.test(t.bare)))) return false;
+  /* 트랙 이름은 '패치 | 역할' 꼴. 패치 이름의 (Melody) 같은 말(Electric Mint (Melody) 는 리듬 기타에도 씀)은 보지 않고 역할만 봄: Play Band 'Melody - 악기', 노래 'Vocal Guide', Beat 'Lead, 설명' */
+  const roleOf=function(nm){ let r=(nm.indexOf(' | ')>=0)?nm.split(' | ').pop():nm; return r.replace(/\[[^\]]*\]/g,'').replace(/\([^)]*\)/g,'').trim(); };
+  const LEADRE=/^(Melody|Vocal Guide|Lead\b|리드|선율|주선율|노래)/i, NOTLEAD=/Counter|대선율|카운터|Bed|Build|Arpeggio|Riff/i;
+  /* ★ 12-17 11:14 형 "당연히 다 넣어야해. 요즘 국악도 구조가 다 같아": 퓨전국악(연주곡 노래곡), 국악관현악, 찬불가 노래곡에도. 이 곡들은 역할 이름이 악기 이름이라 선율 관악 찰현(대금 피리 소금 해금 태평소 단소)을 선율로 봄 */
+  const GUKG=/^(fusionGugak|gugakOrch|chanbulSong)$/.test(g), GUKLEAD=/^(Daegeum|Deageum|Piri|Sogeum|Haegeum|Taepyeongso|Danso)\b/i;
+  const rawRole=function(nm){ return (nm.indexOf(' | ')>=0)?nm.split(' | ').pop():nm; };
+  const LEADS=TR.filter(function(t){ if(t.skip) return false; const ro=roleOf(t.nm), rr=rawRole(t.nm); if(!(t.sung || ((LEADRE.test(ro) || (GUKG && GUKLEAD.test(ro))) && !NOTLEAD.test(rr)))) return false;
     const L=t.N; if(L.length<16) return false; let ov=0; for(let i=1;i<L.length;i++) if(L[i].a<L[i-1].z-ppq/8) ov++; const md=L.map(function(n){ return n.m; }).sort(function(a,b){ return a-b; })[L.length>>1];
     return ov<L.length*0.15 && md>=52; });
-  const REP={g:g, app:app, leads:LEADS.map(function(t){ return t.bare.slice(0,28); }), pkWin:0, pkOk:0, pkFix:0, pkNotes:0, pkSkip:0, zz:0, zzFix:0, zzKeep:0, dbl:0};
+  const REP={g:g, app:app, leads:LEADS.map(function(t){ return roleOf(t.nm).slice(0,28); }), pkWin:0, pkOk:0, pkFix:0, pkNotes:0, pkSkip:0, zz:0, zzFix:0, zzKeep:0, dbl:0};
   if(!LEADS.length){ W.__melShapeLast=REP; return u8; }
   /* 반주 음을 마디 칸에 넣어 둠 */
   const ALLP=TR.filter(function(t){ return !t.skip; });
@@ -10898,17 +10903,18 @@ window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
     const H=new Array(12).fill(0); const b=barOf(a); for(let q=Math.max(0,b-2);q<=b+2;q++) (bucket[q]||[]).forEach(function(x){ if(x.t===lead) return; const s=Math.max(x.n.a,BS[Math.max(0,b-2)]), e=Math.min(x.n.z,BS[Math.min(BS.length-1,b+3)]||x.n.z); if(e>s) H[x.n.m%12]+=(e-s); });
     return H.map(function(v,i){ return [v,i]; }).filter(function(p){ return p[0]>0; }).sort(function(p,q){ return q[0]-p[0]; }).slice(0,7).map(function(p){ return p[1]; }); };
   /* 짝 음: 같은 자리 같은 음이름으로 겹친 다른 트랙 음(앞이나 뒤 선율 음도 그 트랙이 겹칠 때만) */
-  const partOf=function(L,i){ const n=L.N[i]; const R=[]; near(n.a,n.a+1).forEach(function(x){ if(x.t===L || x.n===n) return; if(Math.abs(x.n.a-n.a)>ppq/16 || x.n.m%12!==n.m%12) return; const dz=Math.abs((x.n.z-x.n.a)-(n.z-n.a)); if(dz>Math.max(ppq/4,(n.z-n.a)*0.35)) return;
+  const partOf=function(L,i){ const n=L.N[i]; const R=[]; near(n.a,n.a+1).forEach(function(x){ if(x.t===L || x.n===n) return; if(Math.abs(x.n.a-n.a)>ppq/16 || x.n.m%12!==n.m%12 || x.n.m<48 || /Bass|베이스|Basses|Contrabass|콘트라/i.test(x.t.nm)) return;   /* 베이스 자리는 근음이라 짝으로 안 옮김 */ const dz=Math.abs((x.n.z-x.n.a)-(n.z-n.a)); if(dz>Math.max(ppq/4,(n.z-n.a)*0.35)) return;
       const nb=[L.N[i-1],L.N[i+1]].filter(Boolean); if(!nb.some(function(y){ return x.t.N.some(function(w){ return Math.abs(w.a-y.a)<=ppq/16 && w.m%12===y.m%12; }); })) return; R.push(x); }); return R; };
   const LO={}, HI={}; LEADS.forEach(function(L){ const ms=L.N.map(function(n){ return n.m; }); LO[L.ti]=Math.min.apply(null,ms); HI[L.ti]=Math.max.apply(null,ms); });
   const setM=function(n,m){ n.on.b=[n.on.b[0],m,n.on.b[2]]; n.off.b=[n.off.b[0],m,n.off.b[2]]; n.m=m; };
   /* 옮겨도 되는 음인지 */
   const okAt=function(L,i,x){ const n=L.N[i]; if(x<LO[L.ti] || x>HI[L.ti]) return false; const sc=scaleAt(n.a,L); if(sc.length>=5 && sc.indexOf(x%12)<0) return false;
-    const P=partOf(L,i); const S=near(n.a,n.z).filter(function(y){ return y.t!==L && P.indexOf(y)<0 && Math.min(n.z,y.n.z)-Math.max(n.a,y.n.a)>=ppq/8; });
+    if(L.N.some(function(y){ return y!==n && y.m===x && y.a<n.z && y.z>n.a; })) return false;   /* 같은 트랙에 겹치는 같은 높이 음이 생기면 음 짝이 깨짐 */
+    const P=partOf(L,i); const dlt=x-n.m; if(P.some(function(p){ const m2=p.n.m+dlt; return p.t.N.some(function(y){ return y!==p.n && y.m===m2 && y.a<p.n.z && y.z>p.n.a; }); })) return false; const S=near(n.a,n.z).filter(function(y){ return y.t!==L && P.indexOf(y)<0 && Math.min(n.z,y.n.z)-Math.max(n.a,y.n.a)>=ppq/8; });
     if(S.some(function(s){ const a=Math.abs(x-s.n.m); if(a>13) return false; const d=a%12; return d===1 || d===11; })) return false;
     if(strong(n.a) && n.z-n.a>=ppq){ const CH=S.filter(function(y){ return y.n.a<=n.a+ppq/8 && y.n.z>n.a+ppq/4; }).map(function(y){ return y.n.m%12; }); if(CH.length>=2 && CH.indexOf(x%12)<0) return false; }
     return true; };
-  const move=function(L,i,x){ const n=L.N[i], dlt=x-n.m; partOf(L,i).forEach(function(y){ const m2=y.n.m+dlt; if(m2>=24 && m2<=108){ setM(y.n,m2); REP.dbl++; } }); setM(n,x); };
+  const MOV=[]; const move=function(L,i,x){ const n=L.N[i], dlt=x-n.m; const grp=[{n:n,o:n.m,t:L}]; partOf(L,i).forEach(function(y){ const m2=y.n.m+dlt; if(m2>=24 && m2<=108){ grp.push({n:y.n,o:y.n.m,t:y.t}); setM(y.n,m2); REP.dbl++; } }); setM(n,x); MOV.push(grp); };
   const contig=function(p,q){ return p && q && q.a-p.z<=ppq; };
   /* 악구 나누기: 구간 표지(별표 글 빼고) 안에서 8마디씩 */
   const MK=[]; C0.forEach(function(e){ if(e.meta===0x06){ const s=dec(e.d); if(s && !/^\*/.test(s.trim())) MK.push(barOf(e.t+ppq/8)); } }); const lastBar=barOf(END);
@@ -10940,6 +10946,10 @@ window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
       for(const k of [1,2,3,4]){ const x=b.m+dir*k; if(x===b.m) continue; if(dOk && Math.abs(d.m-x)>Math.max(Math.abs(d.m-c.m),5)) continue; if(!okAt(L,i+1,x)) continue; move(L,i+1,x); REP.zzFix++; done=true; break; }
       if(!done) REP.zzKeep++; }
   });
+  /* 마지막 지킴: 옮긴 음이 같은 트랙의 같은 높이 음과 겹치면 그 옮김(짝 음까지)을 되돌림 */
+  for(let it=0;it<4;it++){ let back=0; for(let k=MOV.length-1;k>=0;k--){ const G=MOV[k]; if(!G) continue; const hit=G.some(function(q){ return q.t.N.some(function(y){ return y!==q.n && y.m===q.n.m && y.a<q.n.z && y.z>q.n.a; }); });
+      if(hit){ G.forEach(function(q){ setM(q.n,q.o); }); MOV[k]=null; back++; REP.undo=(REP.undo||0)+1; } } if(!back) break; }
+  if(!MOV.some(Boolean)){ W.__melShapeLast=REP; return u8; }
   W.__melShapeLast=REP; if(!REP.pkNotes && !REP.zzFix) return u8;
   C0.push({t:0,o:9e6,meta:0x01,d:enc('SO melshape p'+REP.pkNotes+' z'+REP.zzFix)});
   return X.write(M); }catch(e){ window.__melShapeErr=String(e&&e.stack||e); return u8; } };
@@ -23921,7 +23931,6 @@ window.__gmonoFix=function(r){ try{ if(window.__GMONO===false || !window.__variP
     window.__GMONO_REPORT=k; if(k) return window.__variWrite(M); }catch(e){ window.__gmonoErr=String(e&&e.stack||e); } return r; };
 (function(){ const wrap=function(){ const ms=window.__midiSafety; if(!ms || ms.__gmono) return; const f=function(u8){ return window.__gmonoFix(ms.apply(this,arguments)); }; Object.keys(ms).forEach(function(q){ f[q]=ms[q]; }); f.__gmono=true; window.__midiSafety=f; };   /* 맨 바깥(모든 손질 뒤)에서: 문서를 다 읽은 뒤 감쌈 */
   if(document.readyState==='complete') setTimeout(wrap,0); else window.addEventListener('load',function(){ setTimeout(wrap,0); }); })();
-
 /* ★ 2026-12-17 형 "응 좋아 니 말대로 하자. 제대로 한번 넣어줘. 전체 다 구현"(영화음악 작곡법 책 정리 뒤 선율 규칙): 선율 모양 다듬기(__melShape).
    잰 것(Makers 824d771, 씨앗 7 21, 214곡, 선율 트랙): 4도 넘게 뛴 다음 음이 바로 반대로 또 4도 넘게 뛰는 지그재그가 Play 41% Beat 35% Band 29%(노래 트랙 7~9%), 뛴 뒤 반대로 한 걸음 받는 것은 9%.
    8마디 악구에서 꼭대기 음이 한 번만 나오는 것 37~52%, 세 번 넘게 23~41%. 꼭대기가 5~7마디에 서는 것 28~38%, 1~2마디 32~47%.
@@ -23936,9 +23945,10 @@ window.__gmonoFix=function(r){ try{ if(window.__GMONO===false || !window.__variP
    끄기 window.__MELSHAPE_OFF. 결과 window.__melShapeLast, 오류 window.__melShapeErr */
 window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || !u8 || !u8.length || W.__MELSHAPE_OFF || opt) return u8;
   const CX=W.__STAGE_CTX||{}; const app=String(CX.app||''); if(!/^(play|band|beat)$/.test(app)) return u8;
-  if(CX.loop||CX.amb5||CX.wamb||CX.well||CX.score||CX.seatFn||CX.userMel) return u8;
+  if(CX.loop||CX.amb5||CX.wamb||CX.well||CX.score||CX.userMel) return u8;
+  if(CX.seatFn==='__soloSeat' || CX.seatFn==='__EXG_SEAT') return u8;   /* 독주곡과 전시곡은 형이 마디마다 짚어 정한 가락 */
   const g=String(CX.genre||'').replace(/^[a-z]+:/,'');
-  if((W.__SONGEND_AMB && W.__SONGEND_AMB.test(g)) || /ambient|^exhibit|^carol|^fusion|^chanbul|^gugakOrch|meditation|soundmed|recharge|yoga/i.test(g) || /wellorch/.test(String(CX.ens||''))) return u8;
+  if((W.__SONGEND_AMB && W.__SONGEND_AMB.test(g)) || /ambient|^exhibit|^carol|^solo|^daegeum|meditation|soundmed|recharge|yoga/i.test(g) || /wellorch/.test(String(CX.ens||''))) return u8;
   try{ const H=W.SO_HUB; if(H && H.importedMelody && H.importedMelody.length && (!H.melSrc || H.melSrc[app]!=='own')) return u8; }catch(e){}
   const M=X.parse(u8); const ppq=M.ppq;
   const dec=function(a){ try{ return new TextDecoder('utf-8').decode(new Uint8Array(a)); }catch(e){ return ''; } }, enc=function(s){ return Array.from(new TextEncoder().encode(s)); };
@@ -23952,17 +23962,22 @@ window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
   const beatLen=function(t){ let k=TS[0]; TS.forEach(function(x){ if(x.t<=t) k=x; }); return Math.round(ppq*4/k.den)*((k.den===8 && k.num%3===0)?3:1); };
   const strong=function(t){ const b=barOf(t), p=t-BS[b], L=(BS[b+1]||BS[b]+ppq*4)-BS[b]; return p<ppq/16 || Math.abs(p-L/2)<ppq/16; };
   /* 트랙과 음 */
-  const SKIP=/Timp|팀파니|탐탐|심벌|Cymbal|Impact|효과음|\bFX\b|Gran Cassa|그란 카사|Tam[ -]?tam|\bKit\b|드럼|Drum|Perc|타악|Glock|Bell|벨|Riser|Noise|Vinyl/i;
+  const SKIP=/Timp|팀파니|탐탐|심벌|Cymbal|Impact|효과음|\bFX\b|Gran Cassa|그란 카사|Tam[ -]?tam|\bKit\b|드럼|Drum|Perc|타악|Glock|Bell|벨|Riser|Noise|Vinyl|Janggu|장구|Kkwaeng|꽹과리|\bBuk\b|북|\bJing\b|징|Samulnori|사물|Bara|Moktak|목탁|Woodblock/i;   /* 장구 꽹과리 북 징은 건반 자리가 음높이가 아님(짝 음으로 옮기면 안 됨) */
   const TR=M.T.map(function(E,ti){ const ne=E.find(function(e){ return e.meta===0x03; }); const nm=ne?dec(ne.d):''; const bare=nm.replace(/^\s*\[[^\]]*\]\s*/,'');
     const sung=E.some(function(e){ return e.meta===0x05 || (e.meta===0x01 && /^SO sung/.test(dec(e.d))); }) || /Vocal Guide|보컬 선율|SO sung/.test(nm);
     const on={}, N=[]; E.forEach(function(e){ if(!e.b) return; const h=e.b[0]&0xF0, c=e.b[0]&15; if(c===9) return; if(h===0x90&&e.b[2]>0){ (on[c*128+e.b[1]]=on[c*128+e.b[1]]||[]).push(e); } else if((h===0x80||(h===0x90&&e.b[2]===0))&&on[c*128+e.b[1]]&&on[c*128+e.b[1]].length){ const o=on[c*128+e.b[1]].shift(); N.push({a:o.t,z:e.t,m:e.b[1],on:o,off:e}); } });
     const KS=(W.__dsKsSet&&W.__dsKsSet(nm))||null; const L=N.filter(function(n){ return n.m>=24 && n.z>n.a && !(KS && KS.has(n.m)); }).sort(function(p,q){ return (p.a-q.a)||(q.m-p.m); });
     return {ti:ti, nm:nm, bare:bare, sung:sung, N:L, skip:ti===0 || SKIP.test(nm) || !L.length}; });
-  const LEADRE=/선율|Melody|Lead|리드|Vocal|보컬/i, NOTLEAD=/대선율|Counter|카운터|Pad|패드|Bass|베이스|Arp|아르페|Pluck|플럭|Chord|코드|Comp|컴핑|Stab|스탭|Pizz|피치카토|Stac|스타카토|Short|짧은|Riff|리프|Harmon|화음|Backing|코러스|Choir|합창|Ensemble|Section|섹션|Strum|스트럼/i;
-  const LEADS=TR.filter(function(t){ if(t.skip) return false; if(!(t.sung || (LEADRE.test(t.bare) && !NOTLEAD.test(t.bare)))) return false;
+  /* 트랙 이름은 '패치 | 역할' 꼴. 패치 이름의 (Melody) 같은 말(Electric Mint (Melody) 는 리듬 기타에도 씀)은 보지 않고 역할만 봄: Play Band 'Melody - 악기', 노래 'Vocal Guide', Beat 'Lead, 설명' */
+  const roleOf=function(nm){ let r=(nm.indexOf(' | ')>=0)?nm.split(' | ').pop():nm; return r.replace(/\[[^\]]*\]/g,'').replace(/\([^)]*\)/g,'').trim(); };
+  const LEADRE=/^(Melody|Vocal Guide|Lead\b|리드|선율|주선율|노래)/i, NOTLEAD=/Counter|대선율|카운터|Bed|Build|Arpeggio|Riff/i;
+  /* ★ 12-17 11:14 형 "당연히 다 넣어야해. 요즘 국악도 구조가 다 같아": 퓨전국악(연주곡 노래곡), 국악관현악, 찬불가 노래곡에도. 이 곡들은 역할 이름이 악기 이름이라 선율 관악 찰현(대금 피리 소금 해금 태평소 단소)을 선율로 봄 */
+  const GUKG=/^(fusionGugak|gugakOrch|chanbulSong)$/.test(g), GUKLEAD=/^(Daegeum|Deageum|Piri|Sogeum|Haegeum|Taepyeongso|Danso)\b/i;
+  const rawRole=function(nm){ return (nm.indexOf(' | ')>=0)?nm.split(' | ').pop():nm; };
+  const LEADS=TR.filter(function(t){ if(t.skip) return false; const ro=roleOf(t.nm), rr=rawRole(t.nm); if(!(t.sung || ((LEADRE.test(ro) || (GUKG && GUKLEAD.test(ro))) && !NOTLEAD.test(rr)))) return false;
     const L=t.N; if(L.length<16) return false; let ov=0; for(let i=1;i<L.length;i++) if(L[i].a<L[i-1].z-ppq/8) ov++; const md=L.map(function(n){ return n.m; }).sort(function(a,b){ return a-b; })[L.length>>1];
     return ov<L.length*0.15 && md>=52; });
-  const REP={g:g, app:app, leads:LEADS.map(function(t){ return t.bare.slice(0,28); }), pkWin:0, pkOk:0, pkFix:0, pkNotes:0, pkSkip:0, zz:0, zzFix:0, zzKeep:0, dbl:0};
+  const REP={g:g, app:app, leads:LEADS.map(function(t){ return roleOf(t.nm).slice(0,28); }), pkWin:0, pkOk:0, pkFix:0, pkNotes:0, pkSkip:0, zz:0, zzFix:0, zzKeep:0, dbl:0};
   if(!LEADS.length){ W.__melShapeLast=REP; return u8; }
   /* 반주 음을 마디 칸에 넣어 둠 */
   const ALLP=TR.filter(function(t){ return !t.skip; });
@@ -23975,17 +23990,18 @@ window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
     const H=new Array(12).fill(0); const b=barOf(a); for(let q=Math.max(0,b-2);q<=b+2;q++) (bucket[q]||[]).forEach(function(x){ if(x.t===lead) return; const s=Math.max(x.n.a,BS[Math.max(0,b-2)]), e=Math.min(x.n.z,BS[Math.min(BS.length-1,b+3)]||x.n.z); if(e>s) H[x.n.m%12]+=(e-s); });
     return H.map(function(v,i){ return [v,i]; }).filter(function(p){ return p[0]>0; }).sort(function(p,q){ return q[0]-p[0]; }).slice(0,7).map(function(p){ return p[1]; }); };
   /* 짝 음: 같은 자리 같은 음이름으로 겹친 다른 트랙 음(앞이나 뒤 선율 음도 그 트랙이 겹칠 때만) */
-  const partOf=function(L,i){ const n=L.N[i]; const R=[]; near(n.a,n.a+1).forEach(function(x){ if(x.t===L || x.n===n) return; if(Math.abs(x.n.a-n.a)>ppq/16 || x.n.m%12!==n.m%12) return; const dz=Math.abs((x.n.z-x.n.a)-(n.z-n.a)); if(dz>Math.max(ppq/4,(n.z-n.a)*0.35)) return;
+  const partOf=function(L,i){ const n=L.N[i]; const R=[]; near(n.a,n.a+1).forEach(function(x){ if(x.t===L || x.n===n) return; if(Math.abs(x.n.a-n.a)>ppq/16 || x.n.m%12!==n.m%12 || x.n.m<48 || /Bass|베이스|Basses|Contrabass|콘트라/i.test(x.t.nm)) return;   /* 베이스 자리는 근음이라 짝으로 안 옮김 */ const dz=Math.abs((x.n.z-x.n.a)-(n.z-n.a)); if(dz>Math.max(ppq/4,(n.z-n.a)*0.35)) return;
       const nb=[L.N[i-1],L.N[i+1]].filter(Boolean); if(!nb.some(function(y){ return x.t.N.some(function(w){ return Math.abs(w.a-y.a)<=ppq/16 && w.m%12===y.m%12; }); })) return; R.push(x); }); return R; };
   const LO={}, HI={}; LEADS.forEach(function(L){ const ms=L.N.map(function(n){ return n.m; }); LO[L.ti]=Math.min.apply(null,ms); HI[L.ti]=Math.max.apply(null,ms); });
   const setM=function(n,m){ n.on.b=[n.on.b[0],m,n.on.b[2]]; n.off.b=[n.off.b[0],m,n.off.b[2]]; n.m=m; };
   /* 옮겨도 되는 음인지 */
   const okAt=function(L,i,x){ const n=L.N[i]; if(x<LO[L.ti] || x>HI[L.ti]) return false; const sc=scaleAt(n.a,L); if(sc.length>=5 && sc.indexOf(x%12)<0) return false;
-    const P=partOf(L,i); const S=near(n.a,n.z).filter(function(y){ return y.t!==L && P.indexOf(y)<0 && Math.min(n.z,y.n.z)-Math.max(n.a,y.n.a)>=ppq/8; });
+    if(L.N.some(function(y){ return y!==n && y.m===x && y.a<n.z && y.z>n.a; })) return false;   /* 같은 트랙에 겹치는 같은 높이 음이 생기면 음 짝이 깨짐 */
+    const P=partOf(L,i); const dlt=x-n.m; if(P.some(function(p){ const m2=p.n.m+dlt; return p.t.N.some(function(y){ return y!==p.n && y.m===m2 && y.a<p.n.z && y.z>p.n.a; }); })) return false; const S=near(n.a,n.z).filter(function(y){ return y.t!==L && P.indexOf(y)<0 && Math.min(n.z,y.n.z)-Math.max(n.a,y.n.a)>=ppq/8; });
     if(S.some(function(s){ const a=Math.abs(x-s.n.m); if(a>13) return false; const d=a%12; return d===1 || d===11; })) return false;
     if(strong(n.a) && n.z-n.a>=ppq){ const CH=S.filter(function(y){ return y.n.a<=n.a+ppq/8 && y.n.z>n.a+ppq/4; }).map(function(y){ return y.n.m%12; }); if(CH.length>=2 && CH.indexOf(x%12)<0) return false; }
     return true; };
-  const move=function(L,i,x){ const n=L.N[i], dlt=x-n.m; partOf(L,i).forEach(function(y){ const m2=y.n.m+dlt; if(m2>=24 && m2<=108){ setM(y.n,m2); REP.dbl++; } }); setM(n,x); };
+  const MOV=[]; const move=function(L,i,x){ const n=L.N[i], dlt=x-n.m; const grp=[{n:n,o:n.m,t:L}]; partOf(L,i).forEach(function(y){ const m2=y.n.m+dlt; if(m2>=24 && m2<=108){ grp.push({n:y.n,o:y.n.m,t:y.t}); setM(y.n,m2); REP.dbl++; } }); setM(n,x); MOV.push(grp); };
   const contig=function(p,q){ return p && q && q.a-p.z<=ppq; };
   /* 악구 나누기: 구간 표지(별표 글 빼고) 안에서 8마디씩 */
   const MK=[]; C0.forEach(function(e){ if(e.meta===0x06){ const s=dec(e.d); if(s && !/^\*/.test(s.trim())) MK.push(barOf(e.t+ppq/8)); } }); const lastBar=barOf(END);
@@ -24017,6 +24033,10 @@ window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
       for(const k of [1,2,3,4]){ const x=b.m+dir*k; if(x===b.m) continue; if(dOk && Math.abs(d.m-x)>Math.max(Math.abs(d.m-c.m),5)) continue; if(!okAt(L,i+1,x)) continue; move(L,i+1,x); REP.zzFix++; done=true; break; }
       if(!done) REP.zzKeep++; }
   });
+  /* 마지막 지킴: 옮긴 음이 같은 트랙의 같은 높이 음과 겹치면 그 옮김(짝 음까지)을 되돌림 */
+  for(let it=0;it<4;it++){ let back=0; for(let k=MOV.length-1;k>=0;k--){ const G=MOV[k]; if(!G) continue; const hit=G.some(function(q){ return q.t.N.some(function(y){ return y!==q.n && y.m===q.n.m && y.a<q.n.z && y.z>q.n.a; }); });
+      if(hit){ G.forEach(function(q){ setM(q.n,q.o); }); MOV[k]=null; back++; REP.undo=(REP.undo||0)+1; } } if(!back) break; }
+  if(!MOV.some(Boolean)){ W.__melShapeLast=REP; return u8; }
   W.__melShapeLast=REP; if(!REP.pkNotes && !REP.zzFix) return u8;
   C0.push({t:0,o:9e6,meta:0x01,d:enc('SO melshape p'+REP.pkNotes+' z'+REP.zzFix)});
   return X.write(M); }catch(e){ window.__melShapeErr=String(e&&e.stack||e); return u8; } };
@@ -41590,7 +41610,6 @@ window.__gmonoFix=function(r){ try{ if(window.__GMONO===false || !window.__variP
     window.__GMONO_REPORT=k; if(k) return window.__variWrite(M); }catch(e){ window.__gmonoErr=String(e&&e.stack||e); } return r; };
 (function(){ const wrap=function(){ const ms=window.__midiSafety; if(!ms || ms.__gmono) return; const f=function(u8){ return window.__gmonoFix(ms.apply(this,arguments)); }; Object.keys(ms).forEach(function(q){ f[q]=ms[q]; }); f.__gmono=true; window.__midiSafety=f; };   /* 맨 바깥(모든 손질 뒤)에서: 문서를 다 읽은 뒤 감쌈 */
   if(document.readyState==='complete') setTimeout(wrap,0); else window.addEventListener('load',function(){ setTimeout(wrap,0); }); })();
-
 /* ★ 2026-12-17 형 "응 좋아 니 말대로 하자. 제대로 한번 넣어줘. 전체 다 구현"(영화음악 작곡법 책 정리 뒤 선율 규칙): 선율 모양 다듬기(__melShape).
    잰 것(Makers 824d771, 씨앗 7 21, 214곡, 선율 트랙): 4도 넘게 뛴 다음 음이 바로 반대로 또 4도 넘게 뛰는 지그재그가 Play 41% Beat 35% Band 29%(노래 트랙 7~9%), 뛴 뒤 반대로 한 걸음 받는 것은 9%.
    8마디 악구에서 꼭대기 음이 한 번만 나오는 것 37~52%, 세 번 넘게 23~41%. 꼭대기가 5~7마디에 서는 것 28~38%, 1~2마디 32~47%.
@@ -41605,9 +41624,10 @@ window.__gmonoFix=function(r){ try{ if(window.__GMONO===false || !window.__variP
    끄기 window.__MELSHAPE_OFF. 결과 window.__melShapeLast, 오류 window.__melShapeErr */
 window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || !u8 || !u8.length || W.__MELSHAPE_OFF || opt) return u8;
   const CX=W.__STAGE_CTX||{}; const app=String(CX.app||''); if(!/^(play|band|beat)$/.test(app)) return u8;
-  if(CX.loop||CX.amb5||CX.wamb||CX.well||CX.score||CX.seatFn||CX.userMel) return u8;
+  if(CX.loop||CX.amb5||CX.wamb||CX.well||CX.score||CX.userMel) return u8;
+  if(CX.seatFn==='__soloSeat' || CX.seatFn==='__EXG_SEAT') return u8;   /* 독주곡과 전시곡은 형이 마디마다 짚어 정한 가락 */
   const g=String(CX.genre||'').replace(/^[a-z]+:/,'');
-  if((W.__SONGEND_AMB && W.__SONGEND_AMB.test(g)) || /ambient|^exhibit|^carol|^fusion|^chanbul|^gugakOrch|meditation|soundmed|recharge|yoga/i.test(g) || /wellorch/.test(String(CX.ens||''))) return u8;
+  if((W.__SONGEND_AMB && W.__SONGEND_AMB.test(g)) || /ambient|^exhibit|^carol|^solo|^daegeum|meditation|soundmed|recharge|yoga/i.test(g) || /wellorch/.test(String(CX.ens||''))) return u8;
   try{ const H=W.SO_HUB; if(H && H.importedMelody && H.importedMelody.length && (!H.melSrc || H.melSrc[app]!=='own')) return u8; }catch(e){}
   const M=X.parse(u8); const ppq=M.ppq;
   const dec=function(a){ try{ return new TextDecoder('utf-8').decode(new Uint8Array(a)); }catch(e){ return ''; } }, enc=function(s){ return Array.from(new TextEncoder().encode(s)); };
@@ -41621,17 +41641,22 @@ window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
   const beatLen=function(t){ let k=TS[0]; TS.forEach(function(x){ if(x.t<=t) k=x; }); return Math.round(ppq*4/k.den)*((k.den===8 && k.num%3===0)?3:1); };
   const strong=function(t){ const b=barOf(t), p=t-BS[b], L=(BS[b+1]||BS[b]+ppq*4)-BS[b]; return p<ppq/16 || Math.abs(p-L/2)<ppq/16; };
   /* 트랙과 음 */
-  const SKIP=/Timp|팀파니|탐탐|심벌|Cymbal|Impact|효과음|\bFX\b|Gran Cassa|그란 카사|Tam[ -]?tam|\bKit\b|드럼|Drum|Perc|타악|Glock|Bell|벨|Riser|Noise|Vinyl/i;
+  const SKIP=/Timp|팀파니|탐탐|심벌|Cymbal|Impact|효과음|\bFX\b|Gran Cassa|그란 카사|Tam[ -]?tam|\bKit\b|드럼|Drum|Perc|타악|Glock|Bell|벨|Riser|Noise|Vinyl|Janggu|장구|Kkwaeng|꽹과리|\bBuk\b|북|\bJing\b|징|Samulnori|사물|Bara|Moktak|목탁|Woodblock/i;   /* 장구 꽹과리 북 징은 건반 자리가 음높이가 아님(짝 음으로 옮기면 안 됨) */
   const TR=M.T.map(function(E,ti){ const ne=E.find(function(e){ return e.meta===0x03; }); const nm=ne?dec(ne.d):''; const bare=nm.replace(/^\s*\[[^\]]*\]\s*/,'');
     const sung=E.some(function(e){ return e.meta===0x05 || (e.meta===0x01 && /^SO sung/.test(dec(e.d))); }) || /Vocal Guide|보컬 선율|SO sung/.test(nm);
     const on={}, N=[]; E.forEach(function(e){ if(!e.b) return; const h=e.b[0]&0xF0, c=e.b[0]&15; if(c===9) return; if(h===0x90&&e.b[2]>0){ (on[c*128+e.b[1]]=on[c*128+e.b[1]]||[]).push(e); } else if((h===0x80||(h===0x90&&e.b[2]===0))&&on[c*128+e.b[1]]&&on[c*128+e.b[1]].length){ const o=on[c*128+e.b[1]].shift(); N.push({a:o.t,z:e.t,m:e.b[1],on:o,off:e}); } });
     const KS=(W.__dsKsSet&&W.__dsKsSet(nm))||null; const L=N.filter(function(n){ return n.m>=24 && n.z>n.a && !(KS && KS.has(n.m)); }).sort(function(p,q){ return (p.a-q.a)||(q.m-p.m); });
     return {ti:ti, nm:nm, bare:bare, sung:sung, N:L, skip:ti===0 || SKIP.test(nm) || !L.length}; });
-  const LEADRE=/선율|Melody|Lead|리드|Vocal|보컬/i, NOTLEAD=/대선율|Counter|카운터|Pad|패드|Bass|베이스|Arp|아르페|Pluck|플럭|Chord|코드|Comp|컴핑|Stab|스탭|Pizz|피치카토|Stac|스타카토|Short|짧은|Riff|리프|Harmon|화음|Backing|코러스|Choir|합창|Ensemble|Section|섹션|Strum|스트럼/i;
-  const LEADS=TR.filter(function(t){ if(t.skip) return false; if(!(t.sung || (LEADRE.test(t.bare) && !NOTLEAD.test(t.bare)))) return false;
+  /* 트랙 이름은 '패치 | 역할' 꼴. 패치 이름의 (Melody) 같은 말(Electric Mint (Melody) 는 리듬 기타에도 씀)은 보지 않고 역할만 봄: Play Band 'Melody - 악기', 노래 'Vocal Guide', Beat 'Lead, 설명' */
+  const roleOf=function(nm){ let r=(nm.indexOf(' | ')>=0)?nm.split(' | ').pop():nm; return r.replace(/\[[^\]]*\]/g,'').replace(/\([^)]*\)/g,'').trim(); };
+  const LEADRE=/^(Melody|Vocal Guide|Lead\b|리드|선율|주선율|노래)/i, NOTLEAD=/Counter|대선율|카운터|Bed|Build|Arpeggio|Riff/i;
+  /* ★ 12-17 11:14 형 "당연히 다 넣어야해. 요즘 국악도 구조가 다 같아": 퓨전국악(연주곡 노래곡), 국악관현악, 찬불가 노래곡에도. 이 곡들은 역할 이름이 악기 이름이라 선율 관악 찰현(대금 피리 소금 해금 태평소 단소)을 선율로 봄 */
+  const GUKG=/^(fusionGugak|gugakOrch|chanbulSong)$/.test(g), GUKLEAD=/^(Daegeum|Deageum|Piri|Sogeum|Haegeum|Taepyeongso|Danso)\b/i;
+  const rawRole=function(nm){ return (nm.indexOf(' | ')>=0)?nm.split(' | ').pop():nm; };
+  const LEADS=TR.filter(function(t){ if(t.skip) return false; const ro=roleOf(t.nm), rr=rawRole(t.nm); if(!(t.sung || ((LEADRE.test(ro) || (GUKG && GUKLEAD.test(ro))) && !NOTLEAD.test(rr)))) return false;
     const L=t.N; if(L.length<16) return false; let ov=0; for(let i=1;i<L.length;i++) if(L[i].a<L[i-1].z-ppq/8) ov++; const md=L.map(function(n){ return n.m; }).sort(function(a,b){ return a-b; })[L.length>>1];
     return ov<L.length*0.15 && md>=52; });
-  const REP={g:g, app:app, leads:LEADS.map(function(t){ return t.bare.slice(0,28); }), pkWin:0, pkOk:0, pkFix:0, pkNotes:0, pkSkip:0, zz:0, zzFix:0, zzKeep:0, dbl:0};
+  const REP={g:g, app:app, leads:LEADS.map(function(t){ return roleOf(t.nm).slice(0,28); }), pkWin:0, pkOk:0, pkFix:0, pkNotes:0, pkSkip:0, zz:0, zzFix:0, zzKeep:0, dbl:0};
   if(!LEADS.length){ W.__melShapeLast=REP; return u8; }
   /* 반주 음을 마디 칸에 넣어 둠 */
   const ALLP=TR.filter(function(t){ return !t.skip; });
@@ -41644,17 +41669,18 @@ window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
     const H=new Array(12).fill(0); const b=barOf(a); for(let q=Math.max(0,b-2);q<=b+2;q++) (bucket[q]||[]).forEach(function(x){ if(x.t===lead) return; const s=Math.max(x.n.a,BS[Math.max(0,b-2)]), e=Math.min(x.n.z,BS[Math.min(BS.length-1,b+3)]||x.n.z); if(e>s) H[x.n.m%12]+=(e-s); });
     return H.map(function(v,i){ return [v,i]; }).filter(function(p){ return p[0]>0; }).sort(function(p,q){ return q[0]-p[0]; }).slice(0,7).map(function(p){ return p[1]; }); };
   /* 짝 음: 같은 자리 같은 음이름으로 겹친 다른 트랙 음(앞이나 뒤 선율 음도 그 트랙이 겹칠 때만) */
-  const partOf=function(L,i){ const n=L.N[i]; const R=[]; near(n.a,n.a+1).forEach(function(x){ if(x.t===L || x.n===n) return; if(Math.abs(x.n.a-n.a)>ppq/16 || x.n.m%12!==n.m%12) return; const dz=Math.abs((x.n.z-x.n.a)-(n.z-n.a)); if(dz>Math.max(ppq/4,(n.z-n.a)*0.35)) return;
+  const partOf=function(L,i){ const n=L.N[i]; const R=[]; near(n.a,n.a+1).forEach(function(x){ if(x.t===L || x.n===n) return; if(Math.abs(x.n.a-n.a)>ppq/16 || x.n.m%12!==n.m%12 || x.n.m<48 || /Bass|베이스|Basses|Contrabass|콘트라/i.test(x.t.nm)) return;   /* 베이스 자리는 근음이라 짝으로 안 옮김 */ const dz=Math.abs((x.n.z-x.n.a)-(n.z-n.a)); if(dz>Math.max(ppq/4,(n.z-n.a)*0.35)) return;
       const nb=[L.N[i-1],L.N[i+1]].filter(Boolean); if(!nb.some(function(y){ return x.t.N.some(function(w){ return Math.abs(w.a-y.a)<=ppq/16 && w.m%12===y.m%12; }); })) return; R.push(x); }); return R; };
   const LO={}, HI={}; LEADS.forEach(function(L){ const ms=L.N.map(function(n){ return n.m; }); LO[L.ti]=Math.min.apply(null,ms); HI[L.ti]=Math.max.apply(null,ms); });
   const setM=function(n,m){ n.on.b=[n.on.b[0],m,n.on.b[2]]; n.off.b=[n.off.b[0],m,n.off.b[2]]; n.m=m; };
   /* 옮겨도 되는 음인지 */
   const okAt=function(L,i,x){ const n=L.N[i]; if(x<LO[L.ti] || x>HI[L.ti]) return false; const sc=scaleAt(n.a,L); if(sc.length>=5 && sc.indexOf(x%12)<0) return false;
-    const P=partOf(L,i); const S=near(n.a,n.z).filter(function(y){ return y.t!==L && P.indexOf(y)<0 && Math.min(n.z,y.n.z)-Math.max(n.a,y.n.a)>=ppq/8; });
+    if(L.N.some(function(y){ return y!==n && y.m===x && y.a<n.z && y.z>n.a; })) return false;   /* 같은 트랙에 겹치는 같은 높이 음이 생기면 음 짝이 깨짐 */
+    const P=partOf(L,i); const dlt=x-n.m; if(P.some(function(p){ const m2=p.n.m+dlt; return p.t.N.some(function(y){ return y!==p.n && y.m===m2 && y.a<p.n.z && y.z>p.n.a; }); })) return false; const S=near(n.a,n.z).filter(function(y){ return y.t!==L && P.indexOf(y)<0 && Math.min(n.z,y.n.z)-Math.max(n.a,y.n.a)>=ppq/8; });
     if(S.some(function(s){ const a=Math.abs(x-s.n.m); if(a>13) return false; const d=a%12; return d===1 || d===11; })) return false;
     if(strong(n.a) && n.z-n.a>=ppq){ const CH=S.filter(function(y){ return y.n.a<=n.a+ppq/8 && y.n.z>n.a+ppq/4; }).map(function(y){ return y.n.m%12; }); if(CH.length>=2 && CH.indexOf(x%12)<0) return false; }
     return true; };
-  const move=function(L,i,x){ const n=L.N[i], dlt=x-n.m; partOf(L,i).forEach(function(y){ const m2=y.n.m+dlt; if(m2>=24 && m2<=108){ setM(y.n,m2); REP.dbl++; } }); setM(n,x); };
+  const MOV=[]; const move=function(L,i,x){ const n=L.N[i], dlt=x-n.m; const grp=[{n:n,o:n.m,t:L}]; partOf(L,i).forEach(function(y){ const m2=y.n.m+dlt; if(m2>=24 && m2<=108){ grp.push({n:y.n,o:y.n.m,t:y.t}); setM(y.n,m2); REP.dbl++; } }); setM(n,x); MOV.push(grp); };
   const contig=function(p,q){ return p && q && q.a-p.z<=ppq; };
   /* 악구 나누기: 구간 표지(별표 글 빼고) 안에서 8마디씩 */
   const MK=[]; C0.forEach(function(e){ if(e.meta===0x06){ const s=dec(e.d); if(s && !/^\*/.test(s.trim())) MK.push(barOf(e.t+ppq/8)); } }); const lastBar=barOf(END);
@@ -41686,6 +41712,10 @@ window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
       for(const k of [1,2,3,4]){ const x=b.m+dir*k; if(x===b.m) continue; if(dOk && Math.abs(d.m-x)>Math.max(Math.abs(d.m-c.m),5)) continue; if(!okAt(L,i+1,x)) continue; move(L,i+1,x); REP.zzFix++; done=true; break; }
       if(!done) REP.zzKeep++; }
   });
+  /* 마지막 지킴: 옮긴 음이 같은 트랙의 같은 높이 음과 겹치면 그 옮김(짝 음까지)을 되돌림 */
+  for(let it=0;it<4;it++){ let back=0; for(let k=MOV.length-1;k>=0;k--){ const G=MOV[k]; if(!G) continue; const hit=G.some(function(q){ return q.t.N.some(function(y){ return y!==q.n && y.m===q.n.m && y.a<q.n.z && y.z>q.n.a; }); });
+      if(hit){ G.forEach(function(q){ setM(q.n,q.o); }); MOV[k]=null; back++; REP.undo=(REP.undo||0)+1; } } if(!back) break; }
+  if(!MOV.some(Boolean)){ W.__melShapeLast=REP; return u8; }
   W.__melShapeLast=REP; if(!REP.pkNotes && !REP.zzFix) return u8;
   C0.push({t:0,o:9e6,meta:0x01,d:enc('SO melshape p'+REP.pkNotes+' z'+REP.zzFix)});
   return X.write(M); }catch(e){ window.__melShapeErr=String(e&&e.stack||e); return u8; } };
@@ -77292,7 +77322,6 @@ window.__gmonoFix=function(r){ try{ if(window.__GMONO===false || !window.__variP
     window.__GMONO_REPORT=k; if(k) return window.__variWrite(M); }catch(e){ window.__gmonoErr=String(e&&e.stack||e); } return r; };
 (function(){ const wrap=function(){ const ms=window.__midiSafety; if(!ms || ms.__gmono) return; const f=function(u8){ return window.__gmonoFix(ms.apply(this,arguments)); }; Object.keys(ms).forEach(function(q){ f[q]=ms[q]; }); f.__gmono=true; window.__midiSafety=f; };   /* 맨 바깥(모든 손질 뒤)에서: 문서를 다 읽은 뒤 감쌈 */
   if(document.readyState==='complete') setTimeout(wrap,0); else window.addEventListener('load',function(){ setTimeout(wrap,0); }); })();
-
 /* ★ 2026-12-17 형 "응 좋아 니 말대로 하자. 제대로 한번 넣어줘. 전체 다 구현"(영화음악 작곡법 책 정리 뒤 선율 규칙): 선율 모양 다듬기(__melShape).
    잰 것(Makers 824d771, 씨앗 7 21, 214곡, 선율 트랙): 4도 넘게 뛴 다음 음이 바로 반대로 또 4도 넘게 뛰는 지그재그가 Play 41% Beat 35% Band 29%(노래 트랙 7~9%), 뛴 뒤 반대로 한 걸음 받는 것은 9%.
    8마디 악구에서 꼭대기 음이 한 번만 나오는 것 37~52%, 세 번 넘게 23~41%. 꼭대기가 5~7마디에 서는 것 28~38%, 1~2마디 32~47%.
@@ -77307,9 +77336,10 @@ window.__gmonoFix=function(r){ try{ if(window.__GMONO===false || !window.__variP
    끄기 window.__MELSHAPE_OFF. 결과 window.__melShapeLast, 오류 window.__melShapeErr */
 window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || !u8 || !u8.length || W.__MELSHAPE_OFF || opt) return u8;
   const CX=W.__STAGE_CTX||{}; const app=String(CX.app||''); if(!/^(play|band|beat)$/.test(app)) return u8;
-  if(CX.loop||CX.amb5||CX.wamb||CX.well||CX.score||CX.seatFn||CX.userMel) return u8;
+  if(CX.loop||CX.amb5||CX.wamb||CX.well||CX.score||CX.userMel) return u8;
+  if(CX.seatFn==='__soloSeat' || CX.seatFn==='__EXG_SEAT') return u8;   /* 독주곡과 전시곡은 형이 마디마다 짚어 정한 가락 */
   const g=String(CX.genre||'').replace(/^[a-z]+:/,'');
-  if((W.__SONGEND_AMB && W.__SONGEND_AMB.test(g)) || /ambient|^exhibit|^carol|^fusion|^chanbul|^gugakOrch|meditation|soundmed|recharge|yoga/i.test(g) || /wellorch/.test(String(CX.ens||''))) return u8;
+  if((W.__SONGEND_AMB && W.__SONGEND_AMB.test(g)) || /ambient|^exhibit|^carol|^solo|^daegeum|meditation|soundmed|recharge|yoga/i.test(g) || /wellorch/.test(String(CX.ens||''))) return u8;
   try{ const H=W.SO_HUB; if(H && H.importedMelody && H.importedMelody.length && (!H.melSrc || H.melSrc[app]!=='own')) return u8; }catch(e){}
   const M=X.parse(u8); const ppq=M.ppq;
   const dec=function(a){ try{ return new TextDecoder('utf-8').decode(new Uint8Array(a)); }catch(e){ return ''; } }, enc=function(s){ return Array.from(new TextEncoder().encode(s)); };
@@ -77323,17 +77353,22 @@ window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
   const beatLen=function(t){ let k=TS[0]; TS.forEach(function(x){ if(x.t<=t) k=x; }); return Math.round(ppq*4/k.den)*((k.den===8 && k.num%3===0)?3:1); };
   const strong=function(t){ const b=barOf(t), p=t-BS[b], L=(BS[b+1]||BS[b]+ppq*4)-BS[b]; return p<ppq/16 || Math.abs(p-L/2)<ppq/16; };
   /* 트랙과 음 */
-  const SKIP=/Timp|팀파니|탐탐|심벌|Cymbal|Impact|효과음|\bFX\b|Gran Cassa|그란 카사|Tam[ -]?tam|\bKit\b|드럼|Drum|Perc|타악|Glock|Bell|벨|Riser|Noise|Vinyl/i;
+  const SKIP=/Timp|팀파니|탐탐|심벌|Cymbal|Impact|효과음|\bFX\b|Gran Cassa|그란 카사|Tam[ -]?tam|\bKit\b|드럼|Drum|Perc|타악|Glock|Bell|벨|Riser|Noise|Vinyl|Janggu|장구|Kkwaeng|꽹과리|\bBuk\b|북|\bJing\b|징|Samulnori|사물|Bara|Moktak|목탁|Woodblock/i;   /* 장구 꽹과리 북 징은 건반 자리가 음높이가 아님(짝 음으로 옮기면 안 됨) */
   const TR=M.T.map(function(E,ti){ const ne=E.find(function(e){ return e.meta===0x03; }); const nm=ne?dec(ne.d):''; const bare=nm.replace(/^\s*\[[^\]]*\]\s*/,'');
     const sung=E.some(function(e){ return e.meta===0x05 || (e.meta===0x01 && /^SO sung/.test(dec(e.d))); }) || /Vocal Guide|보컬 선율|SO sung/.test(nm);
     const on={}, N=[]; E.forEach(function(e){ if(!e.b) return; const h=e.b[0]&0xF0, c=e.b[0]&15; if(c===9) return; if(h===0x90&&e.b[2]>0){ (on[c*128+e.b[1]]=on[c*128+e.b[1]]||[]).push(e); } else if((h===0x80||(h===0x90&&e.b[2]===0))&&on[c*128+e.b[1]]&&on[c*128+e.b[1]].length){ const o=on[c*128+e.b[1]].shift(); N.push({a:o.t,z:e.t,m:e.b[1],on:o,off:e}); } });
     const KS=(W.__dsKsSet&&W.__dsKsSet(nm))||null; const L=N.filter(function(n){ return n.m>=24 && n.z>n.a && !(KS && KS.has(n.m)); }).sort(function(p,q){ return (p.a-q.a)||(q.m-p.m); });
     return {ti:ti, nm:nm, bare:bare, sung:sung, N:L, skip:ti===0 || SKIP.test(nm) || !L.length}; });
-  const LEADRE=/선율|Melody|Lead|리드|Vocal|보컬/i, NOTLEAD=/대선율|Counter|카운터|Pad|패드|Bass|베이스|Arp|아르페|Pluck|플럭|Chord|코드|Comp|컴핑|Stab|스탭|Pizz|피치카토|Stac|스타카토|Short|짧은|Riff|리프|Harmon|화음|Backing|코러스|Choir|합창|Ensemble|Section|섹션|Strum|스트럼/i;
-  const LEADS=TR.filter(function(t){ if(t.skip) return false; if(!(t.sung || (LEADRE.test(t.bare) && !NOTLEAD.test(t.bare)))) return false;
+  /* 트랙 이름은 '패치 | 역할' 꼴. 패치 이름의 (Melody) 같은 말(Electric Mint (Melody) 는 리듬 기타에도 씀)은 보지 않고 역할만 봄: Play Band 'Melody - 악기', 노래 'Vocal Guide', Beat 'Lead, 설명' */
+  const roleOf=function(nm){ let r=(nm.indexOf(' | ')>=0)?nm.split(' | ').pop():nm; return r.replace(/\[[^\]]*\]/g,'').replace(/\([^)]*\)/g,'').trim(); };
+  const LEADRE=/^(Melody|Vocal Guide|Lead\b|리드|선율|주선율|노래)/i, NOTLEAD=/Counter|대선율|카운터|Bed|Build|Arpeggio|Riff/i;
+  /* ★ 12-17 11:14 형 "당연히 다 넣어야해. 요즘 국악도 구조가 다 같아": 퓨전국악(연주곡 노래곡), 국악관현악, 찬불가 노래곡에도. 이 곡들은 역할 이름이 악기 이름이라 선율 관악 찰현(대금 피리 소금 해금 태평소 단소)을 선율로 봄 */
+  const GUKG=/^(fusionGugak|gugakOrch|chanbulSong)$/.test(g), GUKLEAD=/^(Daegeum|Deageum|Piri|Sogeum|Haegeum|Taepyeongso|Danso)\b/i;
+  const rawRole=function(nm){ return (nm.indexOf(' | ')>=0)?nm.split(' | ').pop():nm; };
+  const LEADS=TR.filter(function(t){ if(t.skip) return false; const ro=roleOf(t.nm), rr=rawRole(t.nm); if(!(t.sung || ((LEADRE.test(ro) || (GUKG && GUKLEAD.test(ro))) && !NOTLEAD.test(rr)))) return false;
     const L=t.N; if(L.length<16) return false; let ov=0; for(let i=1;i<L.length;i++) if(L[i].a<L[i-1].z-ppq/8) ov++; const md=L.map(function(n){ return n.m; }).sort(function(a,b){ return a-b; })[L.length>>1];
     return ov<L.length*0.15 && md>=52; });
-  const REP={g:g, app:app, leads:LEADS.map(function(t){ return t.bare.slice(0,28); }), pkWin:0, pkOk:0, pkFix:0, pkNotes:0, pkSkip:0, zz:0, zzFix:0, zzKeep:0, dbl:0};
+  const REP={g:g, app:app, leads:LEADS.map(function(t){ return roleOf(t.nm).slice(0,28); }), pkWin:0, pkOk:0, pkFix:0, pkNotes:0, pkSkip:0, zz:0, zzFix:0, zzKeep:0, dbl:0};
   if(!LEADS.length){ W.__melShapeLast=REP; return u8; }
   /* 반주 음을 마디 칸에 넣어 둠 */
   const ALLP=TR.filter(function(t){ return !t.skip; });
@@ -77346,17 +77381,18 @@ window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
     const H=new Array(12).fill(0); const b=barOf(a); for(let q=Math.max(0,b-2);q<=b+2;q++) (bucket[q]||[]).forEach(function(x){ if(x.t===lead) return; const s=Math.max(x.n.a,BS[Math.max(0,b-2)]), e=Math.min(x.n.z,BS[Math.min(BS.length-1,b+3)]||x.n.z); if(e>s) H[x.n.m%12]+=(e-s); });
     return H.map(function(v,i){ return [v,i]; }).filter(function(p){ return p[0]>0; }).sort(function(p,q){ return q[0]-p[0]; }).slice(0,7).map(function(p){ return p[1]; }); };
   /* 짝 음: 같은 자리 같은 음이름으로 겹친 다른 트랙 음(앞이나 뒤 선율 음도 그 트랙이 겹칠 때만) */
-  const partOf=function(L,i){ const n=L.N[i]; const R=[]; near(n.a,n.a+1).forEach(function(x){ if(x.t===L || x.n===n) return; if(Math.abs(x.n.a-n.a)>ppq/16 || x.n.m%12!==n.m%12) return; const dz=Math.abs((x.n.z-x.n.a)-(n.z-n.a)); if(dz>Math.max(ppq/4,(n.z-n.a)*0.35)) return;
+  const partOf=function(L,i){ const n=L.N[i]; const R=[]; near(n.a,n.a+1).forEach(function(x){ if(x.t===L || x.n===n) return; if(Math.abs(x.n.a-n.a)>ppq/16 || x.n.m%12!==n.m%12 || x.n.m<48 || /Bass|베이스|Basses|Contrabass|콘트라/i.test(x.t.nm)) return;   /* 베이스 자리는 근음이라 짝으로 안 옮김 */ const dz=Math.abs((x.n.z-x.n.a)-(n.z-n.a)); if(dz>Math.max(ppq/4,(n.z-n.a)*0.35)) return;
       const nb=[L.N[i-1],L.N[i+1]].filter(Boolean); if(!nb.some(function(y){ return x.t.N.some(function(w){ return Math.abs(w.a-y.a)<=ppq/16 && w.m%12===y.m%12; }); })) return; R.push(x); }); return R; };
   const LO={}, HI={}; LEADS.forEach(function(L){ const ms=L.N.map(function(n){ return n.m; }); LO[L.ti]=Math.min.apply(null,ms); HI[L.ti]=Math.max.apply(null,ms); });
   const setM=function(n,m){ n.on.b=[n.on.b[0],m,n.on.b[2]]; n.off.b=[n.off.b[0],m,n.off.b[2]]; n.m=m; };
   /* 옮겨도 되는 음인지 */
   const okAt=function(L,i,x){ const n=L.N[i]; if(x<LO[L.ti] || x>HI[L.ti]) return false; const sc=scaleAt(n.a,L); if(sc.length>=5 && sc.indexOf(x%12)<0) return false;
-    const P=partOf(L,i); const S=near(n.a,n.z).filter(function(y){ return y.t!==L && P.indexOf(y)<0 && Math.min(n.z,y.n.z)-Math.max(n.a,y.n.a)>=ppq/8; });
+    if(L.N.some(function(y){ return y!==n && y.m===x && y.a<n.z && y.z>n.a; })) return false;   /* 같은 트랙에 겹치는 같은 높이 음이 생기면 음 짝이 깨짐 */
+    const P=partOf(L,i); const dlt=x-n.m; if(P.some(function(p){ const m2=p.n.m+dlt; return p.t.N.some(function(y){ return y!==p.n && y.m===m2 && y.a<p.n.z && y.z>p.n.a; }); })) return false; const S=near(n.a,n.z).filter(function(y){ return y.t!==L && P.indexOf(y)<0 && Math.min(n.z,y.n.z)-Math.max(n.a,y.n.a)>=ppq/8; });
     if(S.some(function(s){ const a=Math.abs(x-s.n.m); if(a>13) return false; const d=a%12; return d===1 || d===11; })) return false;
     if(strong(n.a) && n.z-n.a>=ppq){ const CH=S.filter(function(y){ return y.n.a<=n.a+ppq/8 && y.n.z>n.a+ppq/4; }).map(function(y){ return y.n.m%12; }); if(CH.length>=2 && CH.indexOf(x%12)<0) return false; }
     return true; };
-  const move=function(L,i,x){ const n=L.N[i], dlt=x-n.m; partOf(L,i).forEach(function(y){ const m2=y.n.m+dlt; if(m2>=24 && m2<=108){ setM(y.n,m2); REP.dbl++; } }); setM(n,x); };
+  const MOV=[]; const move=function(L,i,x){ const n=L.N[i], dlt=x-n.m; const grp=[{n:n,o:n.m,t:L}]; partOf(L,i).forEach(function(y){ const m2=y.n.m+dlt; if(m2>=24 && m2<=108){ grp.push({n:y.n,o:y.n.m,t:y.t}); setM(y.n,m2); REP.dbl++; } }); setM(n,x); MOV.push(grp); };
   const contig=function(p,q){ return p && q && q.a-p.z<=ppq; };
   /* 악구 나누기: 구간 표지(별표 글 빼고) 안에서 8마디씩 */
   const MK=[]; C0.forEach(function(e){ if(e.meta===0x06){ const s=dec(e.d); if(s && !/^\*/.test(s.trim())) MK.push(barOf(e.t+ppq/8)); } }); const lastBar=barOf(END);
@@ -77388,6 +77424,10 @@ window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
       for(const k of [1,2,3,4]){ const x=b.m+dir*k; if(x===b.m) continue; if(dOk && Math.abs(d.m-x)>Math.max(Math.abs(d.m-c.m),5)) continue; if(!okAt(L,i+1,x)) continue; move(L,i+1,x); REP.zzFix++; done=true; break; }
       if(!done) REP.zzKeep++; }
   });
+  /* 마지막 지킴: 옮긴 음이 같은 트랙의 같은 높이 음과 겹치면 그 옮김(짝 음까지)을 되돌림 */
+  for(let it=0;it<4;it++){ let back=0; for(let k=MOV.length-1;k>=0;k--){ const G=MOV[k]; if(!G) continue; const hit=G.some(function(q){ return q.t.N.some(function(y){ return y!==q.n && y.m===q.n.m && y.a<q.n.z && y.z>q.n.a; }); });
+      if(hit){ G.forEach(function(q){ setM(q.n,q.o); }); MOV[k]=null; back++; REP.undo=(REP.undo||0)+1; } } if(!back) break; }
+  if(!MOV.some(Boolean)){ W.__melShapeLast=REP; return u8; }
   W.__melShapeLast=REP; if(!REP.pkNotes && !REP.zzFix) return u8;
   C0.push({t:0,o:9e6,meta:0x01,d:enc('SO melshape p'+REP.pkNotes+' z'+REP.zzFix)});
   return X.write(M); }catch(e){ window.__melShapeErr=String(e&&e.stack||e); return u8; } };
@@ -115007,7 +115047,6 @@ window.__gmonoFix=function(r){ try{ if(window.__GMONO===false || !window.__variP
     window.__GMONO_REPORT=k; if(k) return window.__variWrite(M); }catch(e){ window.__gmonoErr=String(e&&e.stack||e); } return r; };
 (function(){ const wrap=function(){ const ms=window.__midiSafety; if(!ms || ms.__gmono) return; const f=function(u8){ return window.__gmonoFix(ms.apply(this,arguments)); }; Object.keys(ms).forEach(function(q){ f[q]=ms[q]; }); f.__gmono=true; window.__midiSafety=f; };   /* 맨 바깥(모든 손질 뒤)에서: 문서를 다 읽은 뒤 감쌈 */
   if(document.readyState==='complete') setTimeout(wrap,0); else window.addEventListener('load',function(){ setTimeout(wrap,0); }); })();
-
 /* ★ 2026-12-17 형 "응 좋아 니 말대로 하자. 제대로 한번 넣어줘. 전체 다 구현"(영화음악 작곡법 책 정리 뒤 선율 규칙): 선율 모양 다듬기(__melShape).
    잰 것(Makers 824d771, 씨앗 7 21, 214곡, 선율 트랙): 4도 넘게 뛴 다음 음이 바로 반대로 또 4도 넘게 뛰는 지그재그가 Play 41% Beat 35% Band 29%(노래 트랙 7~9%), 뛴 뒤 반대로 한 걸음 받는 것은 9%.
    8마디 악구에서 꼭대기 음이 한 번만 나오는 것 37~52%, 세 번 넘게 23~41%. 꼭대기가 5~7마디에 서는 것 28~38%, 1~2마디 32~47%.
@@ -115022,9 +115061,10 @@ window.__gmonoFix=function(r){ try{ if(window.__GMONO===false || !window.__variP
    끄기 window.__MELSHAPE_OFF. 결과 window.__melShapeLast, 오류 window.__melShapeErr */
 window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || !u8 || !u8.length || W.__MELSHAPE_OFF || opt) return u8;
   const CX=W.__STAGE_CTX||{}; const app=String(CX.app||''); if(!/^(play|band|beat)$/.test(app)) return u8;
-  if(CX.loop||CX.amb5||CX.wamb||CX.well||CX.score||CX.seatFn||CX.userMel) return u8;
+  if(CX.loop||CX.amb5||CX.wamb||CX.well||CX.score||CX.userMel) return u8;
+  if(CX.seatFn==='__soloSeat' || CX.seatFn==='__EXG_SEAT') return u8;   /* 독주곡과 전시곡은 형이 마디마다 짚어 정한 가락 */
   const g=String(CX.genre||'').replace(/^[a-z]+:/,'');
-  if((W.__SONGEND_AMB && W.__SONGEND_AMB.test(g)) || /ambient|^exhibit|^carol|^fusion|^chanbul|^gugakOrch|meditation|soundmed|recharge|yoga/i.test(g) || /wellorch/.test(String(CX.ens||''))) return u8;
+  if((W.__SONGEND_AMB && W.__SONGEND_AMB.test(g)) || /ambient|^exhibit|^carol|^solo|^daegeum|meditation|soundmed|recharge|yoga/i.test(g) || /wellorch/.test(String(CX.ens||''))) return u8;
   try{ const H=W.SO_HUB; if(H && H.importedMelody && H.importedMelody.length && (!H.melSrc || H.melSrc[app]!=='own')) return u8; }catch(e){}
   const M=X.parse(u8); const ppq=M.ppq;
   const dec=function(a){ try{ return new TextDecoder('utf-8').decode(new Uint8Array(a)); }catch(e){ return ''; } }, enc=function(s){ return Array.from(new TextEncoder().encode(s)); };
@@ -115038,17 +115078,22 @@ window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
   const beatLen=function(t){ let k=TS[0]; TS.forEach(function(x){ if(x.t<=t) k=x; }); return Math.round(ppq*4/k.den)*((k.den===8 && k.num%3===0)?3:1); };
   const strong=function(t){ const b=barOf(t), p=t-BS[b], L=(BS[b+1]||BS[b]+ppq*4)-BS[b]; return p<ppq/16 || Math.abs(p-L/2)<ppq/16; };
   /* 트랙과 음 */
-  const SKIP=/Timp|팀파니|탐탐|심벌|Cymbal|Impact|효과음|\bFX\b|Gran Cassa|그란 카사|Tam[ -]?tam|\bKit\b|드럼|Drum|Perc|타악|Glock|Bell|벨|Riser|Noise|Vinyl/i;
+  const SKIP=/Timp|팀파니|탐탐|심벌|Cymbal|Impact|효과음|\bFX\b|Gran Cassa|그란 카사|Tam[ -]?tam|\bKit\b|드럼|Drum|Perc|타악|Glock|Bell|벨|Riser|Noise|Vinyl|Janggu|장구|Kkwaeng|꽹과리|\bBuk\b|북|\bJing\b|징|Samulnori|사물|Bara|Moktak|목탁|Woodblock/i;   /* 장구 꽹과리 북 징은 건반 자리가 음높이가 아님(짝 음으로 옮기면 안 됨) */
   const TR=M.T.map(function(E,ti){ const ne=E.find(function(e){ return e.meta===0x03; }); const nm=ne?dec(ne.d):''; const bare=nm.replace(/^\s*\[[^\]]*\]\s*/,'');
     const sung=E.some(function(e){ return e.meta===0x05 || (e.meta===0x01 && /^SO sung/.test(dec(e.d))); }) || /Vocal Guide|보컬 선율|SO sung/.test(nm);
     const on={}, N=[]; E.forEach(function(e){ if(!e.b) return; const h=e.b[0]&0xF0, c=e.b[0]&15; if(c===9) return; if(h===0x90&&e.b[2]>0){ (on[c*128+e.b[1]]=on[c*128+e.b[1]]||[]).push(e); } else if((h===0x80||(h===0x90&&e.b[2]===0))&&on[c*128+e.b[1]]&&on[c*128+e.b[1]].length){ const o=on[c*128+e.b[1]].shift(); N.push({a:o.t,z:e.t,m:e.b[1],on:o,off:e}); } });
     const KS=(W.__dsKsSet&&W.__dsKsSet(nm))||null; const L=N.filter(function(n){ return n.m>=24 && n.z>n.a && !(KS && KS.has(n.m)); }).sort(function(p,q){ return (p.a-q.a)||(q.m-p.m); });
     return {ti:ti, nm:nm, bare:bare, sung:sung, N:L, skip:ti===0 || SKIP.test(nm) || !L.length}; });
-  const LEADRE=/선율|Melody|Lead|리드|Vocal|보컬/i, NOTLEAD=/대선율|Counter|카운터|Pad|패드|Bass|베이스|Arp|아르페|Pluck|플럭|Chord|코드|Comp|컴핑|Stab|스탭|Pizz|피치카토|Stac|스타카토|Short|짧은|Riff|리프|Harmon|화음|Backing|코러스|Choir|합창|Ensemble|Section|섹션|Strum|스트럼/i;
-  const LEADS=TR.filter(function(t){ if(t.skip) return false; if(!(t.sung || (LEADRE.test(t.bare) && !NOTLEAD.test(t.bare)))) return false;
+  /* 트랙 이름은 '패치 | 역할' 꼴. 패치 이름의 (Melody) 같은 말(Electric Mint (Melody) 는 리듬 기타에도 씀)은 보지 않고 역할만 봄: Play Band 'Melody - 악기', 노래 'Vocal Guide', Beat 'Lead, 설명' */
+  const roleOf=function(nm){ let r=(nm.indexOf(' | ')>=0)?nm.split(' | ').pop():nm; return r.replace(/\[[^\]]*\]/g,'').replace(/\([^)]*\)/g,'').trim(); };
+  const LEADRE=/^(Melody|Vocal Guide|Lead\b|리드|선율|주선율|노래)/i, NOTLEAD=/Counter|대선율|카운터|Bed|Build|Arpeggio|Riff/i;
+  /* ★ 12-17 11:14 형 "당연히 다 넣어야해. 요즘 국악도 구조가 다 같아": 퓨전국악(연주곡 노래곡), 국악관현악, 찬불가 노래곡에도. 이 곡들은 역할 이름이 악기 이름이라 선율 관악 찰현(대금 피리 소금 해금 태평소 단소)을 선율로 봄 */
+  const GUKG=/^(fusionGugak|gugakOrch|chanbulSong)$/.test(g), GUKLEAD=/^(Daegeum|Deageum|Piri|Sogeum|Haegeum|Taepyeongso|Danso)\b/i;
+  const rawRole=function(nm){ return (nm.indexOf(' | ')>=0)?nm.split(' | ').pop():nm; };
+  const LEADS=TR.filter(function(t){ if(t.skip) return false; const ro=roleOf(t.nm), rr=rawRole(t.nm); if(!(t.sung || ((LEADRE.test(ro) || (GUKG && GUKLEAD.test(ro))) && !NOTLEAD.test(rr)))) return false;
     const L=t.N; if(L.length<16) return false; let ov=0; for(let i=1;i<L.length;i++) if(L[i].a<L[i-1].z-ppq/8) ov++; const md=L.map(function(n){ return n.m; }).sort(function(a,b){ return a-b; })[L.length>>1];
     return ov<L.length*0.15 && md>=52; });
-  const REP={g:g, app:app, leads:LEADS.map(function(t){ return t.bare.slice(0,28); }), pkWin:0, pkOk:0, pkFix:0, pkNotes:0, pkSkip:0, zz:0, zzFix:0, zzKeep:0, dbl:0};
+  const REP={g:g, app:app, leads:LEADS.map(function(t){ return roleOf(t.nm).slice(0,28); }), pkWin:0, pkOk:0, pkFix:0, pkNotes:0, pkSkip:0, zz:0, zzFix:0, zzKeep:0, dbl:0};
   if(!LEADS.length){ W.__melShapeLast=REP; return u8; }
   /* 반주 음을 마디 칸에 넣어 둠 */
   const ALLP=TR.filter(function(t){ return !t.skip; });
@@ -115061,17 +115106,18 @@ window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
     const H=new Array(12).fill(0); const b=barOf(a); for(let q=Math.max(0,b-2);q<=b+2;q++) (bucket[q]||[]).forEach(function(x){ if(x.t===lead) return; const s=Math.max(x.n.a,BS[Math.max(0,b-2)]), e=Math.min(x.n.z,BS[Math.min(BS.length-1,b+3)]||x.n.z); if(e>s) H[x.n.m%12]+=(e-s); });
     return H.map(function(v,i){ return [v,i]; }).filter(function(p){ return p[0]>0; }).sort(function(p,q){ return q[0]-p[0]; }).slice(0,7).map(function(p){ return p[1]; }); };
   /* 짝 음: 같은 자리 같은 음이름으로 겹친 다른 트랙 음(앞이나 뒤 선율 음도 그 트랙이 겹칠 때만) */
-  const partOf=function(L,i){ const n=L.N[i]; const R=[]; near(n.a,n.a+1).forEach(function(x){ if(x.t===L || x.n===n) return; if(Math.abs(x.n.a-n.a)>ppq/16 || x.n.m%12!==n.m%12) return; const dz=Math.abs((x.n.z-x.n.a)-(n.z-n.a)); if(dz>Math.max(ppq/4,(n.z-n.a)*0.35)) return;
+  const partOf=function(L,i){ const n=L.N[i]; const R=[]; near(n.a,n.a+1).forEach(function(x){ if(x.t===L || x.n===n) return; if(Math.abs(x.n.a-n.a)>ppq/16 || x.n.m%12!==n.m%12 || x.n.m<48 || /Bass|베이스|Basses|Contrabass|콘트라/i.test(x.t.nm)) return;   /* 베이스 자리는 근음이라 짝으로 안 옮김 */ const dz=Math.abs((x.n.z-x.n.a)-(n.z-n.a)); if(dz>Math.max(ppq/4,(n.z-n.a)*0.35)) return;
       const nb=[L.N[i-1],L.N[i+1]].filter(Boolean); if(!nb.some(function(y){ return x.t.N.some(function(w){ return Math.abs(w.a-y.a)<=ppq/16 && w.m%12===y.m%12; }); })) return; R.push(x); }); return R; };
   const LO={}, HI={}; LEADS.forEach(function(L){ const ms=L.N.map(function(n){ return n.m; }); LO[L.ti]=Math.min.apply(null,ms); HI[L.ti]=Math.max.apply(null,ms); });
   const setM=function(n,m){ n.on.b=[n.on.b[0],m,n.on.b[2]]; n.off.b=[n.off.b[0],m,n.off.b[2]]; n.m=m; };
   /* 옮겨도 되는 음인지 */
   const okAt=function(L,i,x){ const n=L.N[i]; if(x<LO[L.ti] || x>HI[L.ti]) return false; const sc=scaleAt(n.a,L); if(sc.length>=5 && sc.indexOf(x%12)<0) return false;
-    const P=partOf(L,i); const S=near(n.a,n.z).filter(function(y){ return y.t!==L && P.indexOf(y)<0 && Math.min(n.z,y.n.z)-Math.max(n.a,y.n.a)>=ppq/8; });
+    if(L.N.some(function(y){ return y!==n && y.m===x && y.a<n.z && y.z>n.a; })) return false;   /* 같은 트랙에 겹치는 같은 높이 음이 생기면 음 짝이 깨짐 */
+    const P=partOf(L,i); const dlt=x-n.m; if(P.some(function(p){ const m2=p.n.m+dlt; return p.t.N.some(function(y){ return y!==p.n && y.m===m2 && y.a<p.n.z && y.z>p.n.a; }); })) return false; const S=near(n.a,n.z).filter(function(y){ return y.t!==L && P.indexOf(y)<0 && Math.min(n.z,y.n.z)-Math.max(n.a,y.n.a)>=ppq/8; });
     if(S.some(function(s){ const a=Math.abs(x-s.n.m); if(a>13) return false; const d=a%12; return d===1 || d===11; })) return false;
     if(strong(n.a) && n.z-n.a>=ppq){ const CH=S.filter(function(y){ return y.n.a<=n.a+ppq/8 && y.n.z>n.a+ppq/4; }).map(function(y){ return y.n.m%12; }); if(CH.length>=2 && CH.indexOf(x%12)<0) return false; }
     return true; };
-  const move=function(L,i,x){ const n=L.N[i], dlt=x-n.m; partOf(L,i).forEach(function(y){ const m2=y.n.m+dlt; if(m2>=24 && m2<=108){ setM(y.n,m2); REP.dbl++; } }); setM(n,x); };
+  const MOV=[]; const move=function(L,i,x){ const n=L.N[i], dlt=x-n.m; const grp=[{n:n,o:n.m,t:L}]; partOf(L,i).forEach(function(y){ const m2=y.n.m+dlt; if(m2>=24 && m2<=108){ grp.push({n:y.n,o:y.n.m,t:y.t}); setM(y.n,m2); REP.dbl++; } }); setM(n,x); MOV.push(grp); };
   const contig=function(p,q){ return p && q && q.a-p.z<=ppq; };
   /* 악구 나누기: 구간 표지(별표 글 빼고) 안에서 8마디씩 */
   const MK=[]; C0.forEach(function(e){ if(e.meta===0x06){ const s=dec(e.d); if(s && !/^\*/.test(s.trim())) MK.push(barOf(e.t+ppq/8)); } }); const lastBar=barOf(END);
@@ -115103,6 +115149,10 @@ window.__melShape=function(u8,opt){ try{ const W=window, X=W.__VOXMID; if(!X || 
       for(const k of [1,2,3,4]){ const x=b.m+dir*k; if(x===b.m) continue; if(dOk && Math.abs(d.m-x)>Math.max(Math.abs(d.m-c.m),5)) continue; if(!okAt(L,i+1,x)) continue; move(L,i+1,x); REP.zzFix++; done=true; break; }
       if(!done) REP.zzKeep++; }
   });
+  /* 마지막 지킴: 옮긴 음이 같은 트랙의 같은 높이 음과 겹치면 그 옮김(짝 음까지)을 되돌림 */
+  for(let it=0;it<4;it++){ let back=0; for(let k=MOV.length-1;k>=0;k--){ const G=MOV[k]; if(!G) continue; const hit=G.some(function(q){ return q.t.N.some(function(y){ return y!==q.n && y.m===q.n.m && y.a<q.n.z && y.z>q.n.a; }); });
+      if(hit){ G.forEach(function(q){ setM(q.n,q.o); }); MOV[k]=null; back++; REP.undo=(REP.undo||0)+1; } } if(!back) break; }
+  if(!MOV.some(Boolean)){ W.__melShapeLast=REP; return u8; }
   W.__melShapeLast=REP; if(!REP.pkNotes && !REP.zzFix) return u8;
   C0.push({t:0,o:9e6,meta:0x01,d:enc('SO melshape p'+REP.pkNotes+' z'+REP.zzFix)});
   return X.write(M); }catch(e){ window.__melShapeErr=String(e&&e.stack||e); return u8; } };
