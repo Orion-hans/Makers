@@ -106704,6 +106704,13 @@ function applyPreset(solo){
     const scaleAt=function(t){ const k=at(keys,t,[0,0,false]); const st=k[2]?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]; return {sc:st.map(function(x){ return (k[1]+x)%12; }), ton:k[1]}; };
     let hasVG=false; M.T.forEach(function(E){ if(/Vocal Guide/.test(nameOf(E))) hasVG=true; });
     const isMel=function(nm){ return !hasVG && /\| Melody/.test(nm) && !/Counter/.test(nm); };
+    /* ★ 12-18 10:10 형 "진짜 노래 선율이 리듬에 안맞아 특히 두번째 곡(비트 훅팝)이 심해": 노래 리듬을 가사 음절 수로 고르게 펴서 곡 그루브와 상관없는 자리(4박 뒤 6 14번 16분)에 몰렸음.
+       앱이 그 곡 그루브에 맞춰 지은 원래 선율(보컬 가이드, 없으면 | Melody 트랙)의 음 시작 자리를 노래 리듬의 뼈대로 씀(아래 ①) */
+    const ORIG=[]; M.T.forEach(function(E,ti){ if(!ti) return; const nm=nameOf(E); if(!(hasVG ? /Vocal Guide/.test(nm) : isMel(nm))) return; E.forEach(function(e){ if(e.b && (e.b[0]&0xF0)===0x90 && e.b[2]>0 && (e.b[0]&15)!==9) ORIG.push(e.t); }); });
+    if(!ORIG.length){ M.T.forEach(function(E,ti){ if(!ti) return; const nm=nameOf(E); if(!/\] Lead,|멜로디 리드|\| Lead\b/.test(nm) || /Counter|Pad|Chord/.test(nm)) return; E.forEach(function(e){ if(e.b && (e.b[0]&0xF0)===0x90 && e.b[2]>0 && (e.b[0]&15)!==9) ORIG.push(e.t); }); }); }   /* 비트: 앱 리드 선율('[Retro Synth] Lead, 멜로디 리드') */
+    if(!ORIG.length){ M.T.forEach(function(E,ti){ if(!ti) return; E.forEach(function(e){ if(e.b && (e.b[0]&0xF0)===0x90 && e.b[2]>=70 && (e.b[0]&15)===9 && [35,36,38,40].indexOf(e.b[1])>=0) ORIG.push(e.t); }); }); }   /* 밴드: 원래 선율이 없으면 킥과 스네어 자리(그루브 뼈대) */
+    ORIG.sort(function(a,b){ return a-b; }); for(let k=ORIG.length-1;k>0;k--){ if(ORIG[k]-ORIG[k-1]<ppq/8) ORIG.splice(k,1); }
+    let ORIGUSE=0, ORIGLINES=0;
     const ACC=[]; M.T.forEach(function(E,ti){ if(!ti) return; const nm=nameOf(E); if(/Vocal Guide|Drum|Kick|Perc|Riser|Sleigh|Impact/.test(nm) || isMel(nm)) return; const on={};
       E.forEach(function(e){ if(!e.b) return; const hi=e.b[0]&0xF0, ch=e.b[0]&15; if(ch===9) return; const k=ch*128+e.b[1];
         if(hi===0x90 && e.b[2]>0){ (on[k]=on[k]||[]).push(e.t); } else if((hi===0x80 || (hi===0x90 && e.b[2]===0)) && on[k] && on[k].length){ ACC.push([on[k].shift(), e.t, e.b[1]%12]); } }); });
@@ -106783,8 +106790,16 @@ function applyPreset(solo){
         guard=0; while(sum()<endP && guard++<80){ const need=endP-sum(); const ix=[]; gaps.forEach(function(v,k){ if(flat[k][1] && v<8) ix.push(k); }); const pool=ix.length?ix:gaps.map(function(v,k){ return k; }).filter(function(k){ return gaps[k]<6; });
           if(!pool.length){ if(gaps.length) gaps[0]+=need; break; } const k=pool[Math.floor(rnd()*pool.length)]; gaps[k]+=Math.min(need, 2); }
         if(finOK && J===finJ && li===finLast && gaps.length>=2 && gaps[gaps.length-1]<4){ const need=4-gaps[gaps.length-1]; for(let k=gaps.length-2;k>=0 && gaps[gaps.length-1]<4;k--){ while(gaps[k]>2 && gaps[gaps.length-1]<4){ gaps[k]--; gaps[gaps.length-1]++; } } }   /* 끝 줄: 으뜸 앞 음(2음)은 한 박 넘게 */
-        if(!gaps.length) endP=0; const pos=[0]; gaps.forEach(function(g){ pos.push(pos[pos.length-1]+g); });
-        const lastLen=Math.max(4, length-2-pos[n-1]);
+        if(!gaps.length) endP=0; let pos=[0]; gaps.forEach(function(g){ pos.push(pos[pos.length-1]+g); });
+        /* ① 원래 선율 리듬 뼈대: 이 줄 자리(두 마디) 안 원래 선율 음 시작(16분 칸, 짝수 칸으로 반올림 안 함)을 가져와 음절 수에 맞춤.
+           칸이 남으면 가장 짧은 사이를 합치고(뒤 음을 뺌), 모자라면 가장 긴 사이(8분 둘 넘는)를 반으로 나눔. 끝 음절은 원래 마지막 음 자리. 원래 선율이 세 음 아래면 위 고른 리듬 */
+        if(!window.__VOX_EVENRHY && ORIG.length && !J.coda){ ORIGLINES++; let O=ORIG.filter(function(t){ return t>=tl-SX/2 && t<tl+length*SX-SX; }).map(function(t){ return Math.max(0,Math.round((t-tl)/SX)); });
+          O=O.filter(function(x,i,a){ return a.indexOf(x)===i; }).sort(function(a,b){ return a-b; });
+          if(O.length>=3){ const lim=length-2; let g=0;
+            while(O.length>n && g++<200){ let bi=1, bd=1e9; for(let k=1;k<O.length;k++){ const d=O[k]-O[k-1]+((O[k]%4===0)?0.5:0); if(d<bd){ bd=d; bi=k; } } if(bi===O.length-1 && O.length>2){ O.splice(bi-1,1); } else O.splice(bi,1); }
+            while(O.length<n && g++<400){ let bi=-1, bd=0; for(let k=0;k<O.length;k++){ const nx=(k+1<O.length)?O[k+1]:Math.min(lim, O[k]+8); const d=nx-O[k]; if(d>bd && d>=4){ bd=d; bi=k; } } if(bi<0) break; const nx=(bi+1<O.length)?O[bi+1]:Math.min(lim,O[bi]+8); O.splice(bi+1,0,O[bi]+Math.round((nx-O[bi])/4)*2); }
+            if(O.length===n && O[0]>=0 && O[n-1]<lim){ pos=O.slice(); gaps=pos.slice(1).map(function(x,k){ return x-pos[k]; }); ORIGUSE++; } } }
+        const lastLen=Math.max(2, length-2-pos[n-1]);
         /* ③ 음높이 */
         const FIN=(finOK && J===finJ), FL=(FIN && li===finLast), F2=(FIN && li===finLast-1);
         let peak=FL?0.62:(0.55+rnd()*0.15), top=FL?hi:(F2?hi-1:hi-Math.floor(rnd()*3)), base=FL?Math.round(lo+(hi-lo)*0.45):(F2?Math.round(lo+(hi-lo)*0.3):lo+Math.floor(rnd()*3));
@@ -106845,7 +106860,7 @@ function applyPreset(solo){
       CN.forEach(function(n,k){ const u=CN.length>1?k/(CN.length-1):1; const v=Math.round(82+22*u); CT.push({t:n.t, o:1, b:[0x90|c2, n.m, v]}); CT.push({t:n.t+n.d, o:0, b:[0x80|c2, n.m, 0]}); });   /* 세기는 맺음 안에서 차츰 커짐(82 → 104) */
       M.T.splice(vi+1, 0, CT); }
     const out=write(M); const ms=notes.map(function(n){ return n.m; });
-    window.__VOXIFY.last={notes:notes.length, lyr:notes.filter(function(n){ return n.sy && n.sy!=='_'; }).length, lo:ms.length?__amin(ms):0, hi:ms.length?__amax(ms):0, sung:jobs.filter(function(J){ return !J.coda; }).map(function(J){ return [J.lab, J.t0, J.t1, J.lines.length]; }), coda:jobs.filter(function(J){ return J.coda; }).map(function(J){ return [J.lab, J.t0, J.t1]; }), codaN:notes.filter(function(n){ return n.c; }).length, codaL:jobs.filter(function(J){ return J.coda; }).map(function(J){ return J.lines; }), BAR:BAR, ppq:ppq};
+    window.__VOXIFY.last={notes:notes.length, lyr:notes.filter(function(n){ return n.sy && n.sy!=='_'; }).length, lo:ms.length?__amin(ms):0, hi:ms.length?__amax(ms):0, sung:jobs.filter(function(J){ return !J.coda; }).map(function(J){ return [J.lab, J.t0, J.t1, J.lines.length]; }), coda:jobs.filter(function(J){ return J.coda; }).map(function(J){ return [J.lab, J.t0, J.t1]; }), codaN:notes.filter(function(n){ return n.c; }).length, origRhy:[ORIGUSE,ORIGLINES,ORIG.length], codaL:jobs.filter(function(J){ return J.coda; }).map(function(J){ return J.lines; }), BAR:BAR, ppq:ppq};
     return out; };
 })();
 /*VOX-END*/
