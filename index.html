@@ -106780,7 +106780,7 @@ function applyPreset(solo){
     if(!ORIG.length){ M.T.forEach(function(E,ti){ if(!ti) return; const nm=nameOf(E); if(!/\] Lead,|멜로디 리드|\| Lead\b/.test(nm) || /Counter|Pad|Chord/.test(nm)) return; E.forEach(function(e){ if(e.b && (e.b[0]&0xF0)===0x90 && e.b[2]>0 && (e.b[0]&15)!==9) ORIG.push(e.t); }); }); }   /* 비트: 앱 리드 선율('[Retro Synth] Lead, 멜로디 리드') */
     if(!ORIG.length){ M.T.forEach(function(E,ti){ if(!ti) return; E.forEach(function(e){ if(e.b && (e.b[0]&0xF0)===0x90 && e.b[2]>=70 && (e.b[0]&15)===9 && [35,36,38,40].indexOf(e.b[1])>=0) ORIG.push(e.t); }); }); }   /* 밴드: 원래 선율이 없으면 킥과 스네어 자리(그루브 뼈대) */
     ORIG.sort(function(a,b){ return a-b; }); for(let k=ORIG.length-1;k>0;k--){ if(ORIG[k]-ORIG[k-1]<ppq/8) ORIG.splice(k,1); }
-    let ORIGUSE=0, ORIGLINES=0;
+    let ORIGUSE=0, ORIGLINES=0, PLAINR=0; let BPM=120; { const t0=(M.T[0]||[]).find(function(e){ return e.meta===0x51 && e.d && e.d.length>=3; }); if(t0) BPM=60000000/((t0.d[0]<<16)|(t0.d[1]<<8)|t0.d[2]); }
     const ACC=[]; M.T.forEach(function(E,ti){ if(!ti) return; const nm=nameOf(E); if(/Vocal Guide|Drum|Kick|Perc|Riser|Sleigh|Impact/.test(nm) || isMel(nm)) return; const on={};
       E.forEach(function(e){ if(!e.b) return; const hi=e.b[0]&0xF0, ch=e.b[0]&15; if(ch===9) return; const k=ch*128+e.b[1];
         if(hi===0x90 && e.b[2]>0){ (on[k]=on[k]||[]).push(e.t); } else if((hi===0x80 || (hi===0x90 && e.b[2]===0)) && on[k] && on[k].length){ ACC.push([on[k].shift(), e.t, e.b[1]%12]); } }); });
@@ -106865,6 +106865,11 @@ function applyPreset(solo){
            칸이 남으면 가장 짧은 사이를 합치고(뒤 음을 뺌), 모자라면 가장 긴 사이(8분 둘 넘는)를 반으로 나눔. 끝 음절은 원래 마지막 음 자리. 원래 선율이 세 음 아래면 위 고른 리듬 */
         if(!window.__VOX_EVENRHY && ORIG.length && !J.coda){ ORIGLINES++; let O=ORIG.filter(function(t){ return t>=tl-SX/2 && t<tl+length*SX-SX; }).map(function(t){ return Math.max(0,Math.round((t-tl)/SX)); });
           O=O.filter(function(x,i,a){ return a.indexOf(x)===i; }).sort(function(a,b){ return a-b; });
+          /* ★ 12-18 14:39 형 "훅팝은 왜 안맞는지 봐바 리듬꼴도 안맞고 노래가 이상해": 비트 훅팝 원래 리드가 박마다 4분음표뿐이라 노래가 행진하듯 박만 찍었음(반 마디 둘, 4분 넷 되풀이).
+             원래 선율이 거의 박 머리뿐이고(85% 넘게) 사이가 한두 가지면 뼈대로 안 쓰고, 빠른 곡(박 88 넘게)은 그루브 리듬꼴(엇박, 당김, 3+3+2)에서 고름. 같은 구간(후렴끼리, 벌스끼리)은 같은 꼴이라 훅 리듬이 귀에 남음 */
+          if(O.length>=3 && length===32){ const onB=O.filter(function(x){ return x%4===0; }).length/O.length; const gs={}; O.slice(1).forEach(function(x,k){ gs[x-O[k]]=1; });
+            if(onB>=0.85 && Object.keys(gs).length<=2 && BPM>=88){ const CELLS=[[0,2,4,7,10,12,14,16,18,20,23,26,28],[2,4,6,8,11,14,18,20,22,24,27],[0,3,6,8,10,12,16,19,22,24,26],[0,2,3,6,8,10,14,16,18,19,22,24,26],[2,4,6,10,12,18,20,22,26,28],[0,4,6,8,11,14,16,20,22,24,27]];
+              O=CELLS[hashS(kind+'|cell|'+(opt.seed||0))%CELLS.length].slice(); PLAINR++; } }
           if(O.length>=3){ const lim=length-2; let g=0;
             while(O.length>n && g++<200){ let bi=1, bd=1e9; for(let k=1;k<O.length;k++){ const d=O[k]-O[k-1]+((O[k]%4===0)?0.5:0); if(d<bd){ bd=d; bi=k; } } if(bi===O.length-1 && O.length>2){ O.splice(bi-1,1); } else O.splice(bi,1); }
             while(O.length<n && g++<400){ let bi=-1, bd=0; for(let k=0;k<O.length;k++){ const nx=(k+1<O.length)?O[k+1]:Math.min(lim, O[k]+8); const d=nx-O[k]; if(d>bd && d>=4){ bd=d; bi=k; } } if(bi<0) break; const nx=(bi+1<O.length)?O[bi+1]:Math.min(lim,O[bi]+8); O.splice(bi+1,0,O[bi]+Math.round((nx-O[bi])/4)*2); }
@@ -106905,7 +106910,7 @@ function applyPreset(solo){
         /* ⑤ 음 넣기(끝 줄 끝 음절은 예전처럼 으뜸화음 마디 머리로) */
         for(let k=0;k<n;k++){ const sy=flat[k][0]; let t=T[k]; let d=(k<n-1)?gaps[k]:lastLen; let FEND=false;
           if(FL && k===n-1 && landed) FEND=true;
-          prev=P[k]; notes.push({c:J.coda?1:0, t:Math.round(t), d:FEND?Math.round(BAR-SX):Math.max(SX, Math.round((d*SX-Math.min(SX/4,20))*((F && F.len && k<n-1 && d<=4)?F.len:1))), m:P[k], sy:sy}); } }); });   /* ★ 12-18 0:33 형 "박자 안맞는것 같아": 음마다 16분 반을 떼고 불러(8분이 16분 반 길이) 뚝뚝 끊겨 박에서 밀린 듯 들렸음. 이어 부름(다음 음 바로 앞까지) */
+          prev=P[k]; notes.push({c:J.coda?1:0, t:Math.round(t), d:FEND?Math.round(BAR-SX):Math.max(SX, Math.round((d*SX-Math.min(SX/4,20))*((F && F.len && k<n-1 && d<=2)?Math.max(0.75,F.len):1))), m:P[k], sy:sy}); } }); });   /* ★ 12-18 0:33 형 "박자 안맞는것 같아": 음마다 16분 반을 떼고 불러(8분이 16분 반 길이) 뚝뚝 끊겨 박에서 밀린 듯 들렸음. 이어 부름(다음 음 바로 앞까지) */
     }
     /* 트랙 다시 쓰기 */
     const sungR=jobs.map(function(J){ return [J.t0,J.t1]; }); const inSung=function(t){ return sungR.some(function(r){ return t>=r[0] && t<r[1]; }); };
@@ -106930,7 +106935,7 @@ function applyPreset(solo){
       CN.forEach(function(n,k){ const u=CN.length>1?k/(CN.length-1):1; const v=Math.round(82+22*u); CT.push({t:n.t, o:1, b:[0x90|c2, n.m, v]}); CT.push({t:n.t+n.d, o:0, b:[0x80|c2, n.m, 0]}); });   /* 세기는 맺음 안에서 차츰 커짐(82 → 104) */
       M.T.splice(vi+1, 0, CT); }
     const out=write(M); const ms=notes.map(function(n){ return n.m; });
-    window.__VOXIFY.last={notes:notes.length, lyr:notes.filter(function(n){ return n.sy && n.sy!=='_'; }).length, lo:ms.length?__amin(ms):0, hi:ms.length?__amax(ms):0, sung:jobs.filter(function(J){ return !J.coda; }).map(function(J){ return [J.lab, J.t0, J.t1, J.lines.length]; }), coda:jobs.filter(function(J){ return J.coda; }).map(function(J){ return [J.lab, J.t0, J.t1]; }), codaN:notes.filter(function(n){ return n.c; }).length, origRhy:[ORIGUSE,ORIGLINES,ORIG.length], codaL:jobs.filter(function(J){ return J.coda; }).map(function(J){ return J.lines; }), BAR:BAR, ppq:ppq};
+    window.__VOXIFY.last={plainR:PLAINR, notes:notes.length, lyr:notes.filter(function(n){ return n.sy && n.sy!=='_'; }).length, lo:ms.length?__amin(ms):0, hi:ms.length?__amax(ms):0, sung:jobs.filter(function(J){ return !J.coda; }).map(function(J){ return [J.lab, J.t0, J.t1, J.lines.length]; }), coda:jobs.filter(function(J){ return J.coda; }).map(function(J){ return [J.lab, J.t0, J.t1]; }), codaN:notes.filter(function(n){ return n.c; }).length, origRhy:[ORIGUSE,ORIGLINES,ORIG.length], codaL:jobs.filter(function(J){ return J.coda; }).map(function(J){ return J.lines; }), BAR:BAR, ppq:ppq};
     return out; };
 })();
 /*VOX-END*/
