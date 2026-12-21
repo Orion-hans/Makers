@@ -63050,7 +63050,7 @@ function __brightFactory(X){
     verse:'벌스', pre:'프리코러스', chorus:'후렴', post:'간주', bridge:'브릿지', solo:'솔로', bdown:'비움', rise:'차오름', fchorus:'마지막 후렴', coda:'맺음', hinge:'경첩', lead:'들어가기'};
   const OPKO={hook:'후렴 후크로 세게 열고 확 비움', lyrical:'느린 빠르기로 대금 피아노 서정, 못갖춘마디로 본 빠르기', riff:'가야금 리프 하나에 드럼 베이스 현이 차례로', perc:'장구와 드럼이 주고받고 쾅', swell:'현이 부풀어 첫 박 쾅', motif:'모티브를 두 배 느리게 먼저', color:'♭VI ♭VII 빌린 화음으로 낯설게 열고 본 조'};
   const TRKO={pickup:'못갖춘마디 가락', baton:'바통(다음 악기가 앞 끝음을 받아 이음)', stop:'멈춤 숨 고르기 뒤 쾅', build:'차오름(스네어 몰이, 현 부풂, 가야금 훑기)', hinge:'경첩 마디', pivot:'조 바꿈 다리(새 조 V7, 이끔음)', drop:'첫 박 쾅 뒤 비움', tie:'끝음을 다음 구간까지 끌어 이음', open:'sus4 에서 V 로 열어 둠'};
-  const ENDKO={bam:'쌓아 올린 뒤 빰 (길게)', bambam:'빰 빰 화음 바뀜 / 빠~~ / 밤!', long:'빠~~ 엔딩 화음 길게 부풀린 뒤 밤!', rit:'느려지며 으뜸 화음 길게'};
+  const ENDKO={hold:'빠~~~~~~~~ 네 마디 부풀린 뒤 밤!', hits:'빰 빰 빰 빰 (두 화음으로 올라감) 빠~~~~ 밤!', bam:'빠~~ 두 마디 부풀린 뒤 밤!', rit:'느려지며 빠~~ 으뜸 화음 길게 울림'};
 
   function build(seed, SUB, opt){ opt=opt||{}; seed=(seed>>>0)||1;
     const R=rngOf(seed), pick=function(a){ return a[Math.floor(R()*a.length)]; }, chance=function(p){ return R()<p; };
@@ -63097,8 +63097,10 @@ function __brightFactory(X){
     add('rise',4,3,5,{prog:'rise', mel:'Bfrag', build:true});
     const up=+(opt.up!=null?opt.up:wpick({2:.55,1:.3,3:.15}));
     add('fchorus',16,5,5,{prog:'chorus', mel:'H3', key:+up});
-    const endK=opt.endK||wpick({bam:1,bambam:1,long:1,rit:.7});
-    const codaBody=8; const codaTail=(endK==='bambam')?3:1;   /* ★ 12-21 형 "4+1 은 짧다, 8+1 은 돼야 엔딩 코드라인이 나온다": 맺음 몸통은 늘 8마디(4+4), 끝 빰 1마디 또는 빰 빰 밤 3마디 */
+    const endK=opt.endK||wpick({hold:1,hits:1,bam:.6,rit:.5});
+    /* ★ 12-21 밤 형 "마지막 높은 으뜸음이 짧다, 마디수 늘려 길게, 빰 빰 빰 빰 빠~~~~ 밤, 빠~~~~~~~~ 밤, 다채롭되 진짜 엔딩 에너지": 끝 마디들 역할(빰 둘 / 부풂 / 밤 / 울림) */
+    const TAILR={hold:['swell','swell','swell','swell','bam'], hits:['hit2','hit2','swell','swell','bam'], bam:['swell','swell','bam'], rit:['swell','swell','ring']}[endK];
+    const codaBody=8; const codaTail=TAILR.length;   /* ★ 12-21 형 "4+1 은 짧다, 8+1 은 돼야 엔딩 코드라인이 나온다": 맺음 몸통은 늘 8마디(4+4), 끝 빰 1마디 또는 빰 빰 밤 3마디 */
     add('coda',codaBody+codaTail,4,5,{prog:'coda', mel:'coda', body:codaBody, tail:codaTail, key:+up, build:true});
     /* 길이 맞추기(3분 35초 ~ 4분 35초): 짧으면 첫 후렴, 둘째 벌스, 브릿지, 솔로를 차례로 두 배, 그래도 짧으면 둘째 후렴 뒤 간주 */
     { const secOf=function(x){ return x.bars*MTR[x.m].S/4*60/(qpm*(x.tf||1)); }; const tot=function(){ return secs.reduce(function(a,x){ return a+secOf(x); },0); };
@@ -63111,6 +63113,8 @@ function __brightFactory(X){
     /* ── 마디 표 ── */
     const bars=[]; let U=0; secs.forEach(function(s,si){ s.b0=bars.length; s.u0=U; for(let j=0;j<s.bars;j++){ const M=MTR[s.m]; bars.push({si:si, j:j, m:s.m, S:M.S, u0:U}); U+=M.S; } s.u1=U; });
     const NB=bars.length, UEND=U;
+    const roleT=function(B){ const s=secs[B.si]; return (s.type==='coda' && B.j>=s.body)?TAILR[B.j-s.body]:null; };
+    const hitsOf=function(B){ const M=MTR[B.m]; return M.acc.length>1?M.acc.slice(0,2):[0,B.S/2]; };
     const EofBar=function(b){ const B=bars[b], s=secs[B.si]; const f=(s.bars>1)?B.j/(s.bars-1):1; let e=s.E0+(s.E1-s.E0)*(s.build?Math.max(0,(f-0.5)*2):f); return Math.max(0,Math.min(5,e)); };
     bars.forEach(function(B,b){ B.E=EofBar(b); B.Ei=Math.round(B.E); });
     /* ── 화음 ── */
@@ -63135,7 +63139,7 @@ function __brightFactory(X){
         if(s.type==='introHook' && j===s.bars-1) c=[7,'M'];
         if(s.type==='bridge' && j===s.bars-1) c=[7,'sus4'];
         if(s.type==='lead') c=s.lc.ch;
-        if(s.type==='coda' && j>=s.body){ const k=j-s.body; c=(s.tail===3)?([[8,'M'],[10,'M'],[0,'M']][k]):[0,'M']; }
+        if(s.type==='coda' && j>=s.body){ const k=j-s.body; const pb=bars[s.b0+s.body-1]; const lastC=pb&&pb.c?pb.c[0]:0; c=(endK==='hits' && k<2)?((lastC===10)?[[5,'M'],[7,'M']]:[[8,'M'],[10,'M']])[k]:[0,'M']; }   /* 몸통이 ♭VI ♭VII 로 끝나면 빰 빰은 IV V 로 */
         if(B.c==null) B.c=c; } });
     /* 조 바꿈 다리: 다음 구간의 조가 바뀌면 이 구간 끝 마디는 새 조의 V7 */
     secs.forEach(function(s,si){ const n=secs[si+1]; if(!n || n.tonic===s.tonic) return; const B=bars[s.u1?s.b0+s.bars-1:0]; B.c=[7,'7']; B.pivotTo=n.tonic; s.pivot=true; });
@@ -63194,13 +63198,13 @@ function __brightFactory(X){
     const realize=function(L,k,oct){ const r=RNG[k]; const base=baseOf(k)+(oct||0);
       const raw=L.map(function(x){ const B=bars[barAt(x.u)]; return pitchOf(x.g,B.tonic,base)+(x.acc||0); });
       let bs=0, bsc=null; const nOut=raw.filter(function(m){ return m<r[0]||m>r[1]; }).length; if(nOut>raw.length*0.6) [0,12,-12,24,-24].forEach(function(sh){ let sc=Math.abs(sh)*0.02; raw.forEach(function(m){ const t=m+sh; if(t<r[0]) sc+=r[0]-t; if(t>r[1]) sc+=t-r[1]; }); if(bsc==null||sc<bsc){ bsc=sc; bs=sh; } });   /* 넷에 하나 넘게 음역 밖일 때만 구간 가락 통째로 옥타브 옮김(음마다 접어 생기는 뜀을 막음) */
-      return L.map(function(x,i){ let m=raw[i]+bs; if(m>r[1] && m-r[1]<=7) m=r[1]-(m-r[1]); else if(m<r[0] && r[0]-m<=7) m=r[0]+(r[0]-m); while(m<r[0]) m+=12; while(m>r[1]) m-=12; return {u:x.u,d:x.d,m:m,g:x.g,cad:x.cad,acc:x.acc}; }); };   /* 음역 밖 조금 넘는 음은 그 자리에서 되접음(옥타브 뜀 없이) */
+      return L.map(function(x,i){ let m=raw[i]+bs; if(m>r[1] && m-r[1]<=7) m=r[1]-(m-r[1]); else if(m<r[0] && r[0]-m<=7) m=r[0]+(r[0]-m); while(m<r[0]) m+=12; while(m>r[1]) m-=12; return {u:x.u,d:x.d,m:m,g:x.g,cad:x.cad,acc:x.acc,rep:x.rep,tailHold:x.tailHold,endNote:x.endNote}; }); };   /* 음역 밖 조금 넘는 음은 그 자리에서 되접음(옥타브 뜀 없이) */
     /* 가락 맞춤: 음 모양(목표 높이)을 따라가되 센박과 한 박 넘는 음은 그 마디 화음 음, 약박은 음계 음. 앞 음과 같은 음, 7반음 넘는 뜀에 벌점(같은 음이 몰려 굳지 않게) */
     const fitLine=function(N,k){ const r=RNG[k]||[0,127]; let prev=null, prev2=null;
       N.forEach(function(x,i){ const B=bars[barAt(x.u)]; const pos=x.u-B.u0; const M=MTR[B.m]; const bl=M.dp===3?6:4; const strong=M.acc.indexOf(pos)>=0 || x.d>=bl || !!x.cad;
         const inSc=function(t){ return MAJ.indexOf(pcOf(t-B.tonic))>=0; }; const tgt=x.m; let best=null, bsc=1e9;
-        for(let t=tgt-5;t<=tgt+5;t++){ if(t<r[0]||t>r[1]) continue; if(!inSc(t) && !(B.pivotTo!=null && B.pcs.indexOf(pcOf(t))>=0)) continue; const ct=B.pcs.indexOf(pcOf(t))>=0; if(strong && !ct) continue;
-          let sc=Math.abs(t-tgt); if(prev!=null){ if(t===prev) sc+=(x.d>=bl*2 && !x.cad)?0.8:2.2; if(prev2!=null && t===prev2 && t!==prev) sc+=0.3; const lp=Math.abs(t-prev); if(lp>7) sc+=(lp-7)*0.8; }
+        for(let t=tgt-5;t<=tgt+5;t++){ if(t<r[0]||t>r[1]) continue; if(!inSc(t) && B.pcs.indexOf(pcOf(t))<0) continue;   /* 빌린 화음(♭VI ♭VII 등)의 화음 음은 음계 밖이어도 씀 */ const ct=B.pcs.indexOf(pcOf(t))>=0; if(strong && !ct) continue;
+          let sc=Math.abs(t-tgt); if(prev!=null){ if(t===prev) sc+=x.rep?0:((x.d>=bl*2 && !x.cad)?0.8:2.2); if(prev2!=null && t===prev2 && t!==prev) sc+=0.3; const lp=Math.abs(t-prev); if(lp>7) sc+=(lp-7)*0.8; }
           if(x.cad && pcOf(t-B.tonic)===pcOf(tgt-B.tonic)) sc-=3; if(sc<bsc){ bsc=sc; best=t; } }
         if(best!=null) x.m=best; prev2=prev; prev=x.m; }); return N; };
     const snapChord=function(N,k){ return fitLine(N,k); };
@@ -63262,15 +63266,18 @@ function __brightFactory(X){
         for(let k2=0;k2<2;k2++){ const b0=s.b0+k2*2; const A=unitNotes(M2,b0,2,0,1); const mx=Math.max.apply(null,A.map(function(x){ return x.g; })); A.forEach(function(x){ x.g+=top-k2-mx; L.push(x); }); }
         for(let k2=0;k2<4;k2++){ const BB=bars[s.b0+4+k2]; if(k2<3){ const A=unitNotes(M2,s.b0+4+k2,1,0,2); const g0=A.length?A[0].g:0; A.forEach(function(x){ x.g+=2+k2-g0; L.push(x); }); }
           else { const c=cellFor(BB.m,3); let p=0, g=3; c.forEach(function(d,ii){ L.push({u:BB.u0+p,d:d,g:Math.min(6,g)}); g++; p+=d; }); L[L.length-1].g=6; } }
-        const BT=bars[s.b0+s.body]; L.push({u:BT.u0,d:(UEND-BT.u0),g:7,cad:true,endNote:true}); }
+        let tb=s.b0+s.body; if(endK==='hits'){ [[5,5],[6,6]].forEach(function(gg,q){   /* ♭6 ♭6 | ♭7 ♭7 → 8 */ const BB=bars[tb+q]; hitsOf(BB).forEach(function(u,ii){ L.push({u:BB.u0+u,d:2,g:gg[ii],cad:true,rep:ii===1}); }); }); tb+=2; }
+        const BS=bars[tb], BL=bars[s.b0+s.bars-1];
+        if(TAILR[TAILR.length-1]==='bam'){ L.push({u:BS.u0,d:BL.u0-BS.u0,g:7,cad:true,tailHold:true}); L.push({u:BL.u0,d:3,g:7,cad:true,endNote:true}); }
+        else L.push({u:BS.u0,d:UEND-BS.u0,g:7,cad:true,endNote:true,tailHold:true}); }
       if(!L || !L.length) return;
       if(si>0 && secs[si-1].pivot && L.length){ const g0=L[0].g; const C=[0,2,7,9]; let bg=C[0]; C.forEach(function(c){ if(Math.abs(c-g0)<Math.abs(bg-g0)) bg=c; }); L[0].g=bg; }   /* 조 바꿈 뒤 첫 음은 새 조 으뜸이나 3음(이끔음에서 걸어 들어옴) */
       let N=fitLine(smooth(realize(L,k),k),k);
       /* 끝음: 맺음 구간 끝은 으뜸음, 나머지 구간 끝 긴 음은 다음 구간 앞 반 박 비움(이음 자리) */
-      N.forEach(function(x){ const b=barAt(x.u); put(k,x.u,x.d,x.m,vel(b,(s.type==='chorus'||s.type==='fchorus')?6:4),{sec:si,lead:true,cad:x.cad}); });
+      N.forEach(function(x){ const b=barAt(x.u); put(k,x.u,x.d,x.m,vel(b,(s.type==='chorus'||s.type==='fchorus')?6:4),{sec:si,lead:true,cad:x.cad,tailHold:x.tailHold}); });
       leadSecs.push(si); firstOf[si]=N[0]; lastOf[si]=N[N.length-1];
       /* 겹침(같이 부름): 옥타브 위나 아래 */
-      if(r.dbl){ const rd=RNG[r.dbl]; N.forEach(function(x){ let m=x.m-12; if(m<rd[0]) m=x.m+12; if(m>rd[1]) m=x.m; if(m<rd[0]||m>rd[1]) return; const b=barAt(x.u); put(r.dbl,x.u,x.d,m,vel(b,0),{sec:si,dbl:true}); }); }
+      if(r.dbl){ const rd=RNG[r.dbl]; N.forEach(function(x){ let m=x.m-12; if(m<rd[0]) m=x.m+12; if(m>rd[1]) m=x.m; if(m<rd[0]||m>rd[1]) return; const b=barAt(x.u); put(r.dbl,x.u,x.d,m,vel(b,0),{sec:si,dbl:true,tailHold:x.tailHold}); }); }
       /* 태평소: 마지막 후렴과 맺음, 긴 음만 높이 질러 줌 */
       if(r.tp && useTP){ const T=N.map(function(x){ let m=x.m; while(m<70) m+=12; while(m>86) m-=12; return {u:x.u,d:x.d,m:m,cad:x.cad}; }); T.forEach(function(x,i){ const B=bars[barAt(x.u)]; if(x.d>=Math.min(8,B.S/2) || x.cad) put('tp',x.u,x.d,x.m,vel(barAt(x.u),8),{sec:si}); }); }
       /* 현 맨 위 성부 옥타브 겹침 */
@@ -63323,7 +63330,11 @@ function __brightFactory(X){
         /* 피아노 */
         const pat=tailBar?'hit':(r.pn==='lyr'?'lyr':(r.pn==='alone'?'arp8':patFor(B.si,mk,E))); const v=vel(b,-10); const lo=E>=3?55:52; const V=voic(B,lo,E>=3?4:3); const bassN=((B.root+36-36)%12)+36+(B.root<4?12:0);
         const P=function(u,m,vv,d){ if(u<lim) put('pn',B.u0+u,Math.min(d,lim-u),m,vv); };
-        if(pat==='hit'){ const k=B.j-s.body; const last=(B.j===s.bars-1); V.concat([bassN,bassN+12]).forEach(function(m){ P(0,m,v+20,last?S:(s.tail===3?S/2:S)); }); if(s.tail===3 && k<2){ V.forEach(function(m){ P(S/2,m,v+16,S/2); }); } }
+        if(pat==='hit'){ const tr=roleT(B); const VV=V.concat([bassN,bassN+12]); const nx=bars[b+1]; const lastSwell=(tr==='swell' && nx && roleT(nx)!=='swell');
+          if(tr==='hit2') hitsOf(B).forEach(function(u){ VV.forEach(function(m){ P(u,m,v+22,3); }); });
+          else if(tr==='swell'){ VV.forEach(function(m){ P(0,m,v+14,S); }); if(lastSwell){ const T=V.concat(V.map(function(m){ return m+12; })).sort(function(a,c){ return a-c; }); for(let u=S/2,i=0;u<S;u+=1,i++) P(u,T[Math.min(T.length-1,i)],v+4+i*3,1); } }
+          else if(tr==='bam') VV.forEach(function(m){ P(0,m,v+28,4); });
+          else VV.forEach(function(m){ P(0,m,v+24,S); }); }
         else if(pat==='pad'||pat==='lyr'){ V.forEach(function(m){ P(0,m,v,S); }); P(0,bassN,v,S); if(pat==='lyr'){ for(let u=0;u<S;u+=(M.dp===3?2:4)){ const m=V[(u/(M.dp===3?2:4))%V.length]+12; P(u,m,v-6,M.dp===3?2:4); } } }
         else if(pat==='arp8'||pat==='arp16'||pat==='b68'||pat==='b54'||pat==='b34'){ const st=(pat==='arp16')?1:2; const seq=[0,1,2,3,2,1]; P(0,bassN,v+4,S); for(let u=0,i=0;u<S;u+=st,i++){ const m=V[seq[i%seq.length]%V.length]+(i%6>=3?12:0); P(u,m,v-(u%4?6:0),st*2); } }
         else if(pat==='pop8'||pat==='pound8'){ P(0,bassN,v+6,S); for(let u=0;u<S;u+=2){ if(pat==='pop8' && (u%4)===2 && u!==6) continue; V.forEach(function(m){ P(u,m,v+(M.beats.indexOf(u)>=0?6:-4),2); }); } }
@@ -63336,20 +63347,21 @@ function __brightFactory(X){
       }
       /* 현 받침 */
       if(E>=1 && !(s.type==='introPerc') && !(s.type==='introRiff' && B.j<6)){ const V=voic(B,E>=3?60:55,4); const vv=vel(b,-14+E*2); const dur=stopHere?lim:S;
-        if(tailBar){ V.forEach(function(m){ put('st',B.u0,dur,m+12,vv+10); }); }
+        if(tailBar){ const tr=roleT(B); if(tr==='hit2') hitsOf(B).forEach(function(u){ V.forEach(function(m){ put('st',B.u0+u,2,m+12,vv+14); }); }); else if(tr==='bam') V.forEach(function(m){ put('st',B.u0,3,m+12,vv+20); put('st',B.u0,3,m,vv+16); }); else V.forEach(function(m){ put('st',B.u0,S,m+12,vv+10); put('st',B.u0,S,m,vv+4); }); }
         else if(kind==='run' && E>=3 && !r.str8 && s.type!=='bdown'){ for(let u=0;u<lim;u+=4) V.slice(0,3).forEach(function(m){ put('st',B.u0+u,4,m+12,vv+(u%8?-6:2)); }); }
         else V.forEach(function(m){ put('st',B.u0,dur,m,vv); }); }
       /* 베이스 */
       if(E>=1 && s.type!=='introLyr' && !(s.type==='introRiff' && B.j<4) && !(s.type==='introPerc' && B.j<3) && !(s.type==='introSwell' && B.j<3)){ const root=36+((B.root-36)%12+12)%12; const rt=root<40?root+12:root; const vb=vel(b,-2);
         const nx=bars[b+1]; const nr=nx?(36+((nx.root-36)%12+12)%12):rt; const ap=(nr!==rt)?(nr>rt?nr-1:nr+1):rt+7; const L=[];
-        if(tailBar){ L.push([0,lim,rt-12]); }
+        if(tailBar){ const tr=roleT(B); if(tr==='hit2') hitsOf(B).forEach(function(u){ L.push([u,2,rt-12]); }); else if(tr==='bam') L.push([0,3,rt-12]); else L.push([0,lim,rt-12]); }
         else if(E<=1) L.push([0,lim,rt]);
         else if(E===2){ M.acc.forEach(function(u,i){ L.push([u,(M.acc[i+1]||S)-u,rt]); }); if(lim===S) L.push([S-2,2,ap]); }
         else if(E===3){ for(let u=0;u<lim;u+=(M.dp===3?2:2)){ const onB=M.beats.indexOf(u)>=0; if(!onB && R()<0.5) continue; L.push([u,2,(u===S-2)?ap:(u%8===4&&kind==='feast'?rt+12:rt)]); } }
         else { for(let u=0;u<lim;u+=2) L.push([u,2,(u===S-2)?ap:((u/2)%4===3?rt+7:rt)]); }
         L.forEach(function(x){ if(x[0]<lim) put('bs',B.u0+x[0],Math.min(x[1],lim-x[0]),Math.max(28,x[2]),vb+(M.acc.indexOf(x[0])>=0?6:0)); }); }
       /* 가야금 펼침, 리프 */
-      if(COL.gy && r.lead!=='gy' && (E>=2 || s.type==='introRiff' || s.type==='introColor')){ const pent=PEN.map(function(x){ return (B.tonic+x)%12; }); const T=[]; for(let m=55;m<=79;m++) if(pent.indexOf(pcOf(m))>=0 && (B.pcs.indexOf(pcOf(m))>=0 || E>=4)) T.push(m);
+      if(COL.gy && tailBar && roleT(B)==='swell'){ const pent=PEN.map(function(x){ return (B.tonic+x)%12; }); const T=[]; for(let m=55;m<=86;m++) if(pent.indexOf(pcOf(m))>=0) T.push(m); const n=T.length; for(let i=0;i<n;i++) put('gy',B.u0+i*(S/2)/n,S-i*(S/2)/n,T[i],50+Math.round(i*40/n)); }
+      else if(COL.gy && !tailBar && r.lead!=='gy' && (E>=2 || s.type==='introRiff' || s.type==='introColor')){ const pent=PEN.map(function(x){ return (B.tonic+x)%12; }); const T=[]; for(let m=55;m<=79;m++) if(pent.indexOf(pcOf(m))>=0 && (B.pcs.indexOf(pcOf(m))>=0 || E>=4)) T.push(m);
         const riff=(s.type==='introRiff'||s.type==='post'); const st=riff?2:(E>=4?2:(MTR[mk].dp===3?2:4)); const seq=riff?[0,2,1,3,2,4,3,1]:[0,1,2,3,4,3,2,1];
         if(T.length) for(let u=0,i=0;u<lim;u+=st,i++){ put('gy',B.u0+u,st,T[seq[i%seq.length]%T.length],vel(b,riff?-2:-12)); } }
       /* 가야금 훑기: 차오름 끝, 후렴 앞 */
@@ -63367,7 +63379,12 @@ function __brightFactory(X){
     const D=function(u,n,v,d){ put('dr',u,d||1,n,Math.max(1,Math.min(127,Math.round(v)))); };
     for(let b=0;b<NB;b++){ const B=bars[b], s=secs[B.si], E=B.Ei, M=MTR[B.m], S=B.S, u0=B.u0; const v=vel(b,6); const lastBar=(B.j===s.bars-1); const tailBar=s.type==='coda' && B.j>=s.body;
       if(s.type==='lead') continue;
-      if(tailBar){ const k=B.j-s.body; D(u0,49,v+12,8); D(u0,36,v+10,2); if(s.tail===3 && k<2){ D(u0+S/2,49,v+8,4); D(u0+S/2,36,v+6,2); D(u0+S/2,38,v+4,2); } if(B.j===s.bars-1 && endK!=='bam'){ for(let u=0;u<S-2;u+=1) D(u0+u,(u<S/2)?51:49,40+u*3,1); D(u0+S-2,49,v+16,2); D(u0+S-2,36,v+14,2); } continue; }
+      if(tailBar){ const tr=roleT(B); const nx=bars[b+1]; const firstSw=(tr==='swell' && roleT(bars[b-1])!=='swell'), lastSw=(tr==='swell' && nx && roleT(nx)!=='swell');
+        if(tr==='hit2'){ hitsOf(B).forEach(function(u){ D(u0+u,49,v+14,4); D(u0+u,36,v+12,2); D(u0+u,38,v+10,2); }); D(u0+S-2,38,v-6,1); D(u0+S-1,38,v,1); }
+        else if(tr==='swell'){ if(firstSw){ D(u0,49,v+14,8); D(u0,36,v+12,2); } const sw=[]; for(let q=b;bars[q] && roleT(bars[q])==='swell';q++) sw.push(q); let i0=0; for(let q=b-1;bars[q] && roleT(bars[q])==='swell';q--) i0++; const n=i0+sw.length; for(let u=0;u<S;u+=1){ const f=(i0*S+u)/(n*S); D(u0+u,(u%2)?51:49,26+Math.round(f*70),1); } if(lastSw){ for(let u=S/2;u<S;u+=1) D(u0+u,(u<S*3/4)?45:(u%2?41:38),60+(u-S/2)*5,1); } }
+        else if(tr==='bam'){ D(u0,49,v+18,8); D(u0,57,v+16,8); D(u0,36,v+16,2); D(u0,38,v+14,2); }
+        else { D(u0,49,v+16,8); D(u0,36,v+14,2); for(let u=2;u<S;u+=1) D(u0+u,51,30+u*4,1); }
+        continue; }
       if(E<2 && s.type!=='introPerc'){ if(E===1 && s.type!=='introLyr' && s.type!=='introSwell' && s.type!=='introMotif'){ M.acc.forEach(function(u){ D(u0+u,37,v-20); }); } if(s.type==='introSwell' && lastBar){ for(let u=0;u<S;u++) D(u0+u,38,30+u*5,1); } continue; }
       const fz=fillAt[b]; const fStart=(fz==='stop')?M.beats[M.beats.length-1]:(fz==='build'||fz==='pivot')?Math.floor(S/2):(fz==='mid'?S-M.beats[1]:(fz==='small'||fz==='pickup'||fz==='baton'||fz==='tie')?S-2:S);
       const doFill=(fz && fz!=='drop' && fz!=='hinge') || false;
@@ -63389,7 +63406,7 @@ function __brightFactory(X){
         else { const TOM=[48,45,41]; for(let u=0;u<n;u++){ D(u0+fStart+u,(u<n/3)?38:TOM[Math.min(2,Math.floor((u-n/3)*3/Math.max(1,n*2/3)))],v-6+u,1); } } }
     }
     /* ── 장구 꽹과리 ── */
-    for(let b=0;b<NB && useJ;b++){ const B=bars[b], s=secs[B.si], E=B.Ei, M=MTR[B.m], S=B.S, u0=B.u0; const tailBar=s.type==='coda' && B.j>=s.body; if(s.type==='lead') continue; if(tailBar){ put('jg',u0,2,48,vel(b,6)); continue; }
+    for(let b=0;b<NB && useJ;b++){ const B=bars[b], s=secs[B.si], E=B.Ei, M=MTR[B.m], S=B.S, u0=B.u0; const tailBar=s.type==='coda' && B.j>=s.body; if(s.type==='lead') continue; if(tailBar){ const tr=roleT(B); if(tr==='hit2') hitsOf(B).forEach(function(u){ put('jg',u0+u,2,48,vel(b,8)); }); else if(tr==='swell'){ const nx=bars[b+1]; if(roleT(bars[b-1])!=='swell') put('jg',u0,2,48,vel(b,6)); if(nx && roleT(nx)!=='swell') for(let u=S/2;u<S;u+=1) put('jg',u0+u,1,57,50+(u-S/2)*6); } else put('jg',u0,2,48,vel(b,12)); continue; }
       const percIntro=(s.type==='introPerc'); if(!percIntro && (E<3 || (kind==='sing' && E<4))) continue; const v=vel(b,percIntro?10:-2);
       if(percIntro && (B.j===1)) continue;
       const JG=function(u,n,vv){ put('jg',u0+u,1,n,vv==null?v:vv); };
@@ -63402,14 +63419,15 @@ function __brightFactory(X){
     secs.forEach(function(s){ if(s.type!=='introPerc') return; [1,3].forEach(function(j){ const B=bars[s.b0+j]; if(!B) return; const v=VEL[3]; const TOM=[48,48,45,45,41,41]; for(let u=0;u<B.S;u+=2) D(B.u0+u,TOM[Math.floor(u*6/B.S)],v+u); if(j===3) D(B.u0+B.S-2,49,v+10,2); }); });
     /* ── 빠르기: 서정 도입 느리게, 멈춤 숨 고르기 0.9 배, 맺음 끝 느려짐 ── */
     const TEMPO=[]; secs.forEach(function(s,si){ const f=s.tf||1; TEMPO.push([s.u0,qpm*f]); if(s.trn==='stop'){ const lb=bars[s.b0+s.bars-1]; const M=MTR[lb.m]; const fs=M.beats[M.beats.length-1]; TEMPO.push([lb.u0+fs+2,qpm*0.9]); }
-      if(s.type==='coda'){ const BT=bars[s.b0+s.body]; if(endK==='rit'){ for(let q=0;q<4;q++) TEMPO.push([bars[s.b0+s.bars-2].u0+q*Math.floor(bars[s.b0+s.bars-2].S/4),qpm*(1-0.08*(q+1))]); TEMPO.push([bars[s.b0+s.bars-1].u0,qpm*0.62]); }
-        if(endK==='long'){ TEMPO.push([bars[s.b0+s.bars-1].u0,qpm*0.7]); } } });
+      if(s.type==='coda'){ const t0=s.b0+s.body, tn=s.bars-s.body; const fq=qpm*(s.key!=null?1:1);
+        if(endK==='rit'){ for(let k=0;k<tn;k++){ const BB=bars[t0+k]; for(let q=0;q<4;q++) TEMPO.push([BB.u0+q*BB.S/4,fq*(k===tn-1?0.6:(1-0.05*(k*4+q+1)))]); } }
+        else { const BS=bars[t0+tn-2]; TEMPO.push([BS.u0+BS.S/2,fq*0.9]); TEMPO.push([BS.u0+BS.S*3/4,fq*0.8]); TEMPO.push([bars[t0+tn-1].u0,fq*0.85]); } } });
     TEMPO.sort(function(a,b){ return a[0]-b[0]; });
     /* ── 맺음 끝: 길게 뻗는 소리. 마지막 마디 모든 지속 악기 끝까지, 끝 꼴마다 ── */
-    { const s=secs[secs.length-1]; const BL=bars[NB-1]; const hold=BL.S*(endK==='long'||endK==='rit'?2:1);
-      ['st','pn'].forEach(function(k){ (NOTES[k]||[]).forEach(function(x){ if(x.u>=BL.u0) x.d=Math.max(x.d,hold); }); });
-      [s.role.lead,s.role.dbl,'tp'].forEach(function(k){ if(!k||!NOTES[k]) return; NOTES[k].forEach(function(x){ if(x.u>=BL.u0) x.d=hold; }); });
-      if(endK==='long'||endK==='rit'){ const T=[]; for(let m=55;m<=84;m++) if(PEN.map(function(x){ return (BL.tonic+x)%12; }).indexOf(pcOf(m))>=0) T.push(m); if(COL.gy) T.forEach(function(m,i){ put('gy',BL.u0+i*0.5,hold-i*0.5,m,60+i); }); for(let u=0;u<hold;u+=1) D(BL.u0+u,(u<hold-1)?49:49,30+Math.min(80,u*3),1); D(BL.u0+hold,49,118,8); D(BL.u0+hold,36,116,4); voic(BL,48,4).forEach(function(m){ put('pn',BL.u0+hold,8,m,110); put('st',BL.u0+hold,4,m+12,110); }); } }
+    { const s=secs[secs.length-1]; const BL=bars[NB-1];
+      if(endK==='rit'){ ['st','pn'].forEach(function(k){ (NOTES[k]||[]).forEach(function(x){ if(x.u>=BL.u0) x.d=Math.max(x.d,BL.S); }); });
+        const T=[]; for(let m=55;m<=84;m++) if(PEN.map(function(x){ return (BL.tonic+x)%12; }).indexOf(pcOf(m))>=0) T.push(m); if(COL.gy) T.forEach(function(m,i){ put('gy',BL.u0+i*0.5,BL.S-i*0.5,m,60+i); }); }
+      else { /* 밤: 짧게 치고 울림만 남김, 이끎 겹침 태평소는 짧게 */ [s.role.lead,s.role.dbl,'tp'].forEach(function(k){ if(!k||!NOTES[k]) return; NOTES[k].forEach(function(x){ if(x.u>=BL.u0) x.d=3; }); }); } }
     /* ── 크기 곡선(CC11): 관 찰현 구간마다 숨, 현은 기운 따라, 차오름 부풂 ── */
     const CCL={}; const cc=function(k,u,v){ (CCL[k]=CCL[k]||[]).push([u,Math.max(0,Math.min(127,Math.round(v)))]); };
     /* ── 들어가기 한 마디 ── */
@@ -63420,8 +63438,8 @@ function __brightFactory(X){
       else { for(let u=0;u<S;u++) D(u0+u,51,22+Math.round(u*48/S),1); }
       if(soft || opening==='hook'){ voic(B,55,4).forEach(function(m){ put('st',u0,S,m,soft?46:62); }); cc('st',u0,soft?24:40); cc('st',u0+S*0.5,soft?52:70); cc('st',u0+S-1,soft?88:112); }
       if(opening!=='perc' && COL.gy){ const pent=PEN.map(function(x){ return (B.tonic+x)%12; }); const T=[]; for(let m=55;m<=84;m++) if(pent.indexOf(pcOf(m))>=0) T.push(m); const n=Math.min(10,T.length); for(let i=0;i<n;i++) put('gy',u0+S-4+i*4/n,0.6,T[T.length-n+i],(soft?44:60)+i*2); } }
-    ['dg','hg','pr','sg','tp'].forEach(function(k){ (NOTES[k]||[]).forEach(function(x){ if(x.d<6) return; const b=barAt(x.u); const base=62+bars[b].Ei*9; cc(k,x.u,base-6); cc(k,x.u+x.d*0.45,base+10); cc(k,x.u+x.d*0.95,base-2); }); });
-    for(let b=0;b<NB;b++){ const B=bars[b], s=secs[B.si]; const e=B.E; if(s.type==='lead') continue; cc('st',B.u0,48+e*14); if(B.j===s.bars-1 && (s.trn==='build'||s.trn==='pivot')){ cc('st',B.u0,44); cc('st',B.u0+B.S-1,118); } if(s.type==='introSwell'){ cc('st',B.u0,30+B.j*24); } }
+    ['dg','hg','pr','sg','tp'].forEach(function(k){ (NOTES[k]||[]).forEach(function(x){ if(x.d<6) return; const b=barAt(x.u); const base=62+bars[b].Ei*9; if(x.tailHold){ cc(k,x.u,base-14); cc(k,x.u+x.d*0.6,base+8); cc(k,x.u+x.d*0.97,127); return; } cc(k,x.u,base-6); cc(k,x.u+x.d*0.45,base+10); cc(k,x.u+x.d*0.95,base-2); }); });
+    for(let b=0;b<NB;b++){ const B=bars[b], s=secs[B.si]; const e=B.E; if(s.type==='lead') continue; const trc=roleT(B); if(trc==='swell'||trc==='ring'){ let i0=0; for(let q=b-1;bars[q] && roleT(bars[q])===trc;q--) i0++; let n=i0; for(let q=b;bars[q] && roleT(bars[q])===trc;q++) n++; cc('st',B.u0,60+60*i0/n); cc('st',B.u0+B.S-1,60+60*(i0+1)/n); continue; } if(trc){ cc('st',B.u0,120); continue; } cc('st',B.u0,48+e*14); if(B.j===s.bars-1 && (s.trn==='build'||s.trn==='pivot')){ cc('st',B.u0,44); cc('st',B.u0+B.S-1,118); } if(s.type==='introSwell'){ cc('st',B.u0,30+B.j*24); } }
     /* ── MIDI ── */
     const PREU=2*bars[0].S; const tk=function(u){ return Math.round((PREU+u)*SX); };
     const TR={pn:['Kontakt > Cinematic Studio Piano/CSP Piano | Piano',7,80,0], st:['Strings/Studio Strings/Section Instruments/Kensington | Strings',3,72,48], gt:['Guitar/Roots Rock | Electric Guitar',8,66,27],
@@ -63458,7 +63476,7 @@ function __brightFactory(X){
       secs:secs.map(function(s,si){ return {i:si, type:s.type, ko:KO[s.type], bars:s.bars, m:s.m, E0:s.E0, E1:s.E1, key:NNF[s.tonic], lead:s.role.lead, dbl:s.role.dbl||null, ans:s.role.ans||null, trn:s.trn||null, trnKo:TRKO[s.trn]||'', t:0}; }),
       tempo:TEMPO, NB:NB, UEND:UEND, PREU:2*bars[0].S, bars:bars.map(function(B){ return [B.u0,B.S,B.m,B.root,B.q,B.tonic,Math.round(B.E*10)/10,B.si]; })};
     /* 구간 시각(초) */
-    { const secAt=function(u){ let t=0, cu=0, q=TEMPO[0][1]; TEMPO.forEach(function(x){ if(x[0]<=u){ t+=(x[0]-cu)*60/(q*4); cu=x[0]; q=x[1]; } }); return t+(u-cu)*60/(q*4); }; plan.secs.forEach(function(p,i){ p.t=secAt(secs[i].u0); }); plan.dur=secAt(UEND)+(endK==='long'||endK==='rit'?bars[NB-1].S*60/(qpm*4):0); plan.pre=2*bars[0].S*60/(TEMPO[0][1]*4); }
+    { const secAt=function(u){ let t=0, cu=0, q=TEMPO[0][1]; TEMPO.forEach(function(x){ if(x[0]<=u){ t+=(x[0]-cu)*60/(q*4); cu=x[0]; q=x[1]; } }); return t+(u-cu)*60/(q*4); }; plan.secs.forEach(function(p,i){ p.t=secAt(secs[i].u0); }); plan.dur=secAt(UEND); plan.pre=2*bars[0].S*60/(TEMPO[0][1]*4); }
     return {u8:new Uint8Array(out), score:new Uint8Array(so), plan:plan, notes:NOTES, bars:bars};
   }
   return {build:build, KO:KO, OPKO:OPKO, TRKO:TRKO, ENDKO:ENDKO};
@@ -63480,7 +63498,7 @@ if(typeof module!=='undefined') module.exports=__brightFactory;
     L.push('조     : '+B.keyName+', 마지막 후렴부터 '+B.upName+' ('+P.up+' 반음 올라감)'+(P.secs.some(function(s){ return s.type==='bridge' && s.key!==P.secs[0].key; })?', 브릿지는 '+P.secs.filter(function(s){ return s.type==='bridge'; }).map(function(s){ return s.key; })[0]+' 장조':''));
     L.push('박자   : 바탕 '+MK[P.meter]+(used.length>1?', 이 곡에서 쓰는 박자 '+used.map(function(m){ return MK[m]; }).join(' '):'')+'. 빠르기 '+(P.meter==='6/8'?'점4분 = '+Math.round(P.qpm/1.5):'4분 = '+P.qpm)+'. '+mm(B.dur)+'. 0:00 = 2마디 편집 여백 뒤 첫 마디');
     L.push('도입   : 들어가기 한 마디('+({hook:'스네어 몰이와 심벌 부풂',riff:'하이햇 셈',perc:'장구 셈',lyrical:'현 부풂과 가야금 훑기',swell:'현 부풂과 가야금 훑기',motif:'현 부풂과 못갖춘마디 가락',color:'현 부풂과 가야금 훑기'}[P.opening]||'')+') 뒤 '+BRT.OPKO[P.opening]);
-    L.push('맺음   : '+BRT.ENDKO[P.endK]+', 몸통 8마디(앞 넷 새 가락, 뒤 넷 쌓아 오름)에 끝 '+(P.endK==='bambam'?'빰 빰 밤 3마디, 모두 11마디':'1마디, 모두 9마디')+'. 진행과 가락은 후렴과 다름, 노래 없음');
+    L.push('맺음   : '+BRT.ENDKO[P.endK]+', 몸통 8마디(앞 넷 새 가락, 뒤 넷 쌓아 오름)에 끝 '+(function(){ const c=P.secs[P.secs.length-1]; return (c.bars-8)+'마디, 모두 '+c.bars+'마디'; })()+'. 진행과 가락은 후렴과 다름, 노래 없음');
     L.push('■ 짜임 (구간, 시각, 마디, 박자, 조, 기운 0~5, 이끎 / 겹침 / 대답, 다음 구간으로 잇기)');
     P.secs.forEach(function(s,i){ const who=[s.lead?(INST[s.lead]?INST[s.lead].ko:(s.lead==='gy'?'25현 가야금':s.lead))+' 이끎':null, s.dbl?(INST[s.dbl]?INST[s.dbl].ko:s.dbl)+' 겹침':null, s.ans?(INST[s.ans]?INST[s.ans].ko:s.ans)+' 대답':null].filter(Boolean).join(', ');
       L.push('   '+LET[i]+'  '+mm(s.t)+'  '+s.ko+'  ('+s.bars+'마디, '+MK[s.m]+', '+s.key+', 기운 '+s.E0+(s.E1!==s.E0?'→'+s.E1:'')+')  '+(who||'악기만')+(s.trnKo?'  → '+s.trnKo:'')); });
