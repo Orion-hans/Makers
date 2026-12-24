@@ -64847,7 +64847,9 @@ globalThis.__amax=globalThis.__amax||function(a){ let m=-Infinity; for(let x of 
       const SEC=lopt.sec||3600;   /* ★ 2026-11-03 로비: lopt.sec 목표 길이. 남은 시간이 짧아지면 마지막 한두 곡을 남은 시간에 맞춰(후보 넷 가운데 가장 가까운 것) */
       let lastV=false; while(t<(lopt.sec?SEC-100:3600) && i<40){ if(vqi<VQ.length && (lopt.spread?(i>=1 && !lastV && t>=SEC*(vqi+0.3)/VQ.length):(i%2===1))){   /* ★ 2026-12-18 캐롤 종일(lopt.spread): 노래곡을 한 시간에 고루(k 번째 노래는 묶음의 (k+0.3)/n 자리 뒤, 노래곡 둘이 잇달지 않게) */ const e=VQ[vqi]; const Bv=piece(e.seed>>>0, e.sty, e.mel, {vocal:{voice:e.v, lyr:cvLyr(e)}}); const need=Bv.dur+Bv.barSec; if(need+200<(lopt.sec?SEC:3600)-t){ vqi++; list.push(Bv); hist.push(e.sty); VST.push({id:e.id, title:e.title, v:e.v, lang:e.lang, at:t, sec:need}); t+=need; i++; lastV=true; continue; } }
         lastV=false;
-        const st=(sk!=='rnd')?sk:nextSty(); hist.push(st); let mkey=(mk!=='rnd')?mk:'new'; if(mk==='rnd' && R()<0.3 && pdq.length){ const qi=pdq.findIndex(function(k){ return STY[st].meters.indexOf(PD[k].meter)>=0; }); if(qi>=0) mkey=pdq.splice(qi,1)[0]; }   /* 전통 다섯은 한 번씩 고루 띄워서, 나머지는 새 캐롤 */ if(mkey!=='new' && PD[mkey] && STY[st].meters.indexOf(PD[mkey].meter)<0) mkey='new';
+        /* ★ 2026-12-24 형 "한 시간마다 첫번째 두번째 곡이 임팩트 있게": 로비 캐롤 묶음(lopt.sec) 첫 두 곡은 힘 있는 갈래(오케 팝 레트로 재즈 국악 흥 오르간)에서, 그 시간대 무게대로. 그런 갈래가 무게에 없으면 예전대로. 끄기 window.__LOB_OPEN_OFF */
+        const lobStrong=function(){ if(!lopt.sec || i>=2 || window.__LOB_OPEN_OFF) return null; const wf=function(k){ return lopt.wt?(WT[k]||0):(WT[k]||1); }; const c=STK.filter(function(k){ return /^(orch|pop|retro|jazz|gfeast|organ)$/.test(k) && hist.slice(-2).indexOf(k)<0 && wf(k)>0; }); if(!c.length) return null; let tot=0; c.forEach(function(k){ tot+=wf(k); }); let x=R()*tot; for(let q=0;q<c.length;q++){ x-=wf(c[q]); if(x<=0) return c[q]; } return c[c.length-1]; };
+        const st=(sk!=='rnd')?sk:(lobStrong()||nextSty()); hist.push(st); let mkey=(mk!=='rnd')?mk:'new'; if(mk==='rnd' && R()<0.3 && pdq.length){ const qi=pdq.findIndex(function(k){ return STY[st].meters.indexOf(PD[k].meter)>=0; }); if(qi>=0) mkey=pdq.splice(qi,1)[0]; }   /* 전통 다섯은 한 번씩 고루 띄워서, 나머지는 새 캐롤 */ if(mkey!=='new' && PD[mkey] && STY[st].meters.indexOf(PD[mkey].meter)<0) mkey='new';
         let ton=STY[st].keys[Math.floor(R()*STY[st].keys.length)]; if(ton===prevKey) ton=STY[st].keys[(STY[st].keys.indexOf(ton)+1)%STY[st].keys.length]; prevKey=ton;
         const dOn=!!DOK[st] && dr<3 && i-lastDr>=3 && R()<0.7; if(dOn){ dr++; lastDr=i; } const fx=(i%3===1 && fxi<FXQ.length)?FXQ[fxi++]:null;
         let tg=170+Math.floor(R()*120); const br=R()<0.5; let B=null;
@@ -89595,6 +89597,17 @@ LOUNGE_MODE=['major','minor','modal','major','modal','minor','major','modal'];
           if(_tail){ _tail.tailFade=true; }
         }
       }
+      /* ★ 2026-12-24 형 "로비 한 시간마다 첫번째 두번째 곡이 약하다. 듣는 사람에게 첫 곡이 임팩트 있어야 하는데 서서히 고조된다. 모든 구조에서 첫번째 두번째 곡이 임팩트 있고 다이나믹하게":
+         로비가 부를 때만(window.__LOB_OPEN = {seg: 묶음 안 몇째 구간, h: 씨앗}). 묶음 첫 구간의 첫 편은 셋에 둘은 후렴(하이라이트)으로 바로 세게 열고(인트로 뺌), 셋에 하나는 인트로 한 번(4마디)만.
+         둘째 구간부터의 첫 편은 인트로 한 번만(앞 구간에서 이어지므로 다시 낮게 시작하지 않게). 끄기 window.__LOB_OPEN_OFF */
+      const _LO=(window.__LOB_OPEN && !window.__LOB_OPEN_OFF)?window.__LOB_OPEN:null;
+      if(_LO && k===0){ const _ii=secs.findIndex(function(x){ return x.label==='인트로'; });
+        const _hk=secs.filter(function(x){ return x.label==='하이라이트'; })[0]||secs.filter(function(x){ return x.label==='코러스'; })[0];
+        const _hookOpen=(_LO.seg===0) && _hk && (((_LO.h>>>0)%3)!==2);
+        /* 후렴으로 열 때도 인트로는 한 바퀴(네 마디 안팎) 남김: 여린 인트로에서 후렴으로 오르는 자리가 있어야 터짐 손질(팀파니 그란 카사 심벌 탐탐, 현 금관 스타카토 몰이, 터진 뒤 받침)이 붙음.
+           인트로를 빼고 후렴부터 두면 그 손질이 하나도 안 붙어 오히려 가벼웠음(시네마 벅차오름 12-24 잰 것: 첫 후렴 트랙 17, 뒤 후렴 25) */
+        if(_ii>=0){ secs[_ii].reps=1; secs[_ii].lobOpen='intro1'; }
+        if(_hookOpen){ const _c=Object.assign({}, _hk, {reps:1, lobOpen:'hook'}); secs.splice((_ii>=0)?_ii+1:0, 0, _c); } }
       secs=loungeStretch(secs, (gsel==='wellorch')?MOVE*wellMovMul(wellMovFor(k,_nW))*(4/wellQ(wellMovFor(k,_nW))):MOVE, sh);   /* 악장 빠르기와 박자 반영 */
       if(WAMB_G[gsel]){ const per=spBar/WAMB_MV[k%WAMB_MV.length], goal=7*60; const dur=function(){ return barsOf(secs)*per; }; let g=0, g2=0;   /* ★ 2026-10-19 웰니스 앰비언트 라운지: 편 하나 약 7분으로 줄이고 늘림 (템포가 60 바닥에서 풀리자 15분 설정이 28분이 됨. 앰비언트 형식이 반복을 x12 까지 써서 편 하나가 12분이었음) */
         while(dur()<goal*0.92 && g2++<60){ const mids=secs.filter(function(x){ return x.label!=='인트로' && x.label!=='아웃트로' && (x.reps||1)<12; }).sort(function(p2,q2){ return (p2.reps||1)-(q2.reps||1); }); if(!mids.length) break; mids[0].reps=(mids[0].reps||1)+1; }
@@ -89611,7 +89624,13 @@ LOUNGE_MODE=['major','minor','modal','major','modal','minor','major','modal'];
           let pc=wantMaj?KP.maj[ai]:KP.min[ai]; if(pc==null){ const other=wantMaj?KP.min[ai]:KP.maj[ai]; pc=(other==null)?(wantMaj?KP.H:0):KP.rel[other]; }   /* 주제가 선법을 바꾸면 같은 자리의 나란한조 */
           const T0=((tonic%12)+12)%12; let d=((pc-T0)%12+12)%12; if(d>6) d-=12; ks=d; }catch(e){} }   /* 조성 계획대로 (원조 기준 오프셋, 음역 유지 위해 -5~+6) */
       const nEst=Math.max(3, Math.round(TARGET/MOVE));
-      const arc=loungeArc(k,nEst);
+      let arc=loungeArc(k,nEst);
+      /* ★ 2026-12-24 로비 세기 곡선: 예전 아치(처음과 끝 0.86, 가운데 1.06)는 첫 곡이 가장 여렸음.
+         첫 구간: 첫 편 1.08, 둘째 1.04 로 세게 열고, 셋째에서 한 번 숨 돌린 뒤(0.90) 끝으로 갈수록 다시 오름(1.02), 구간 마지막 편 0.96.
+         둘째 구간부터: 첫 편과 둘째 편 1.0 으로 앞 구간 세기를 이어받고 같은 꼴로. 첫 두 편(둘째 구간부터는 첫 편)은 짜임 단계도 한 칸 올림(드럼 베이스 대선율이 같이 들어옴) */
+      if(_LO){ const _m=Math.max(1,nEst-3); const _mid=function(q){ return 0.90+0.12*Math.min(1,Math.max(0,(q-2)/_m)); };
+        arc=(k===0)?(_LO.seg===0?1.08:1.0):(k===1)?(_LO.seg===0?1.04:1.0):(_last?0.96:_mid(k));
+        if(k===0 || (k===1 && _LO.seg===0)) secs.forEach(function(x){ if(x.label!=='인트로' && x.label!=='아웃트로' && x.label!=='간주' && !x.still){ x.stage=Math.min(6,(x.stage||3)+1); applyStageFields(x); } }); }
       /* 화음을 순하게 만든 만큼 연주로 결을 바꾼다 — 편마다 반주 성격이 돌아간다. */
       /* 반주 성격은 장르가 정한다.
          예전에는 장르와 무관하게 8종을 고정 순서로 돌려
@@ -89678,8 +89697,8 @@ LOUNGE_MODE=['major','minor','modal','major','modal','minor','major','modal'];
         /* 마지막 편: 반주는 차분한 성격으로, 음역은 제자리로 돌아온다.
            배경음악이라도 끝은 맺어야 한다 — 절정에서 뚝 끊기면 다시 듣고 싶지 않다. */
         if(_last){ x.loungeComp=(gsel==='bossa')?'bossaB':'ballad'; x.loungeOct=0; }
-        else x.loungeOct=octRot[k%octRot.length];
-        if(x.label!=='인트로'&&x.label!=='아웃트로') x.density=_last?'sparse':denRot[k%denRot.length];
+        else x.loungeOct=_LO?[0,0,+12,-12,0,+12,0,-12][k%8]:octRot[k%octRot.length];   /* ★ 2026-12-24 로비: 첫 두 편은 반주 음역 제자리(둘째 편이 한 옥타브 떠서 가벼웠음) */
+        if(x.label!=='인트로'&&x.label!=='아웃트로') x.density=_last?'sparse':(_LO?((_LO.seg===0?['full','full','sparse','medium','full','medium','sparse','full']:['full','medium','sparse','medium','full','medium','sparse','full'])[k%8]):denRot[k%denRot.length]);   /* ★ 2026-12-24 로비: 첫 두 편 꽉 차게, 성긴 편은 셋째로(예전엔 둘째 편이 가장 성겼음) */
         if(gsel==='wellorch'){ const W=wellMovFor(k,_nW); x.sig=W.sig; x.movName=W.n; x.wellMov=W; if(x.label!=='인트로'&&x.label!=='아웃트로') x.density=W.dens; }   /* 웰니스 오케 악장 */
         x.keyShift=(gsel==='wellorch')?ks:((x.keyShift||0)+ks);   /* ★ 2026-10-02 공연판은 악장 안에서 조 하나 (구간 반음 올림 변주 없앰, 25현 조율 핸드팬 음계와 맞게) */
         x.intensity=Math.max(0.3, Math.min(1, (x.intensity||0.7)*arc));
@@ -107571,7 +107590,8 @@ function applyPreset(solo){
   /* ★ 2026-11-25 형 "로비 하루짜리는 앱이 팅긴다": 한 묶음을 만드는 동안 시도(라운지 한 벌)마다 화면에 숨 돌릴 틈을 줌(예전엔 16:00 시네마 묶음 하나가 6분 동안 페이지를 붙잡음) */
   const breathe=function(){ return new Promise(function(r){ setTimeout(r,0); }); };
   const lobEnd=function(x,g){ try{ return (window.__songEnd && x)?window.__songEnd(x,{lobby:1, g:g}):x; }catch(e){ return x; } };   /* ★ 2026-12-07 형 "로비도 다채로운 끝맺음": 묶음 맨 끝만(구간 사이 이음은 그대로) */
-  async function loungeUnit(u, seed, tgt, top){ let best=null;   /* top: 묶음 하나가 이 라운지 하나일 때만 끝맺음(구간 묶음 안의 라운지는 이어지게) */
+  async function loungeUnit(u, seed, tgt, top){ window.__LOB_OPEN={seg:(u.seg|0), h:(seed>>>0)}; try{ return await loungeUnit0(u, seed, tgt, top); } finally{ window.__LOB_OPEN=null; } }   /* ★ 2026-12-24 첫 두 편 세게(라운지 짓는 곳이 window.__LOB_OPEN 을 봄) */
+  async function loungeUnit0(u, seed, tgt, top){ let best=null;   /* top: 묶음 하나가 이 라운지 하나일 때만 끝맺음(구간 묶음 안의 라운지는 이어지게) */
     /* 시간대 빠르기 범위 안에서 길이를 못 맞추면 같은 씨앗으로 라운지 분만 고쳐 다시(같은 씨앗이면 길이가 분에 거의 비례, 씨앗을 바꾸면 곡 짜임이 달라 길이가 크게 흔들림), 같은 씨앗 넷까지, 그래도 안 되면 다음 씨앗, 씨앗 셋까지 */
     for(let sd=0;sd<6 && !(best && best.ok);sd++){ let opt=u.min; const seen={};   /* ★ 2026-11-04 크리스마스 B 11:00 뉴에이지 30분이 28.6분(씨앗 셋으로 못 맞춤): 씨앗 여섯, 같은 씨앗 여섯까지 */
       for(let tr=0;tr<6;tr++){ if(seen[opt]) break; seen[opt]=1; if(best) await breathe(); const r=genOne(u.g,true,opt,u.bpm,(seed+sd*7)>>>0,function(x){ return fitTempo(top?lobEnd(x,u.g):x,u.bpm,tgt,false); });   /* ★ 2026-12-07 끝맺음은 길이 맞춤 앞 */ if(!r) break;
@@ -107583,14 +107603,16 @@ function applyPreset(solo){
   /* 마지막 곡만 빠르기 범위를 조금 넓혀(로직 140 안: 굿거리 12/8 점4분 79 = 로직 118.5, 세마치 116) 남은 시간에 딱 맞게 */
   const FUS_LAST={semachi:[96,116], gutgeori:[68,79]};
   const FUS_LOCK={kit:'Drum Kit/Roots', bass:'Bass/Fingerstyle Bass'};   /* 로비 템플릿 자리: 퓨전 드럼 킷 베이스 하나로 */
+  /* ★ 2026-12-24 형 "첫번째 두번째 곡이 임팩트 있게": 설 추석 묶음 첫 두 곡에는 느린 뉴에이지 피아노와 가야금이 안 오게(다음 세부 장르로). 끄기 window.__LOB_OPEN_OFF */
+  const fsub=function(i,k){ let x=FUS_SUB[((i%FUS_SUB.length)+FUS_SUB.length)%FUS_SUB.length]; if(k<2 && x==='newage' && !window.__LOB_OPEN_OFF) x=FUS_SUB[((i+1)%FUS_SUB.length+FUS_SUB.length)%FUS_SUB.length]; return x; };
   function songsUnit(u, seed, tgt, ui){ const got=[]; let tot=0, avg=262; const GAP=1.0;   /* 앞 곡 끝 마디줄까지 남는 박 평균(쉼 없이 이어 울림) */
     /* ★ 2026-11-04 고침: 곡 길이는 세부 장르 구조로 거의 정해져(목표 초를 길게 줘도 빠르기 범위 끝에 걸려 짧게 나옴) 285초로 곡 수를 세면 끝에 남은 시간이 곡 하나보다 짧아져 넘쳤음.
        실제로 나온 곡 길이 평균으로 곡 수를 셈, 끝에서 둘째 곡은 후보 넷 가운데 마지막 곡이 맞추기 좋은 자리(약 255초)를 남기는 것, 마지막 곡은 넓힌 빠르기 범위로 남은 시간에 맞춤 */
     const mk=function(k,c,sub,T,R){ const L=window.__FUSION.make((seed+k*104729+c*7)>>>0, sub, {mel:FUS_MEL[(ui*3+k)%FUS_MEL.length], jg:true, kk:false, bpmR:R||FUS_BPM[sub], T:T, lock:FUS_LOCK}); return {L:L, sub:sub, sec:midiSec(L.B.u8)}; };
     for(let k=0;k<40;k++){ const rem=tgt-tot-(k>0?GAP:0); if(rem<120) break; const nLeft=(rem>avg*1.5)?Math.max(2,Math.round(rem/avg)):1; let pick=null;
       if(nLeft===1){ const subs=['semachi','gutgeori','semachi','gutgeori']; for(let c=0;c<subs.length;c++){ const r=mk(k,c,subs[c],rem,FUS_LAST[subs[c]]); if(!pick || Math.abs(r.sec-rem)<Math.abs(pick.sec-rem)) pick=r; if(Math.abs(r.sec-rem)<=3) break; } }
-      else if(nLeft===2){ const want=rem-GAP-255; for(let c=0;c<4;c++){ const r=mk(k,c,FUS_SUB[(ui+k+c)%FUS_SUB.length],Math.max(200,Math.min(330,want))); if(!pick || Math.abs(r.sec-want)<Math.abs(pick.sec-want)) pick=r; if(Math.abs(r.sec-want)<=15) break; } }
-      else pick=mk(k,0,FUS_SUB[(ui+k)%FUS_SUB.length],Math.max(200,Math.min(330,rem/nLeft)));
+      else if(nLeft===2){ const want=rem-GAP-255; for(let c=0;c<4;c++){ const r=mk(k,c,fsub(ui+k+c,k),Math.max(200,Math.min(330,want))); if(!pick || Math.abs(r.sec-want)<Math.abs(pick.sec-want)) pick=r; if(Math.abs(r.sec-want)<=15) break; } }
+      else pick=mk(k,0,fsub(ui+k,k),Math.max(200,Math.min(330,rem/nLeft)));
       got.push({u8:seatize(pick.L.B.u8,'fusionGugak').u8, sec:pick.sec, sheet:(window.__noDashText||String)(pick.L.txt||''), html:pick.L.html||null, sub:pick.sub}); tot+=pick.sec+(k>0?GAP:0);
       avg=got.reduce(function(x,r){ return x+r.sec; },0)/got.length; if(nLeft===1) break; }
     let one=got.length>1?concatMidi(got.map(function(r){ return r.u8; })):got[0].u8; const csT=got.length>1?concatMidi.starts.slice():[0]; try{ if(got.length>1 && window.__seamGlue) one=window.__seamGlue(one, {bnd:csT}); }catch(e){}   /* ★ 2026-11-25 형 "9시간짜리도 곡마다 넘김": 곡 사이 이음 패드 */ try{ if(window.__ccClean) one=window.__ccClean(one); if(window.__midiTrackSort) one=window.__midiTrackSort(one); if(window.__ccAlign) one=window.__ccAlign(one,{noTail:1}); }catch(e){} let sec=midiSec(one);
@@ -107687,7 +107709,7 @@ function applyPreset(solo){
       const VS=EXT[s.g]?[]:voxPick(u, s, k, seed).map(voxSong).filter(function(p){ return p && p.bpm>=u.bpm[0]-5 && p.bpm<=u.bpm[1]+5; });   /* 노래곡 먼저 만들고 남은 시간을 라운지가. 노래곡 빠르기가 그 시간대 범위(±5) 밖이면 안 씀 */
       let vsec=0; VS.forEach(function(p){ vsec+=p.sec+SEG_GAP; }); while(VS.length && tg-vsec<600){ const x=VS.pop(); vsec-=x.sec+SEG_GAP; }   /* 라운지는 10분 아래로 못 줄임(라운지 짜임) */
       const tgL=Math.max(90, tg-vsec), mnL=Math.max(2, Math.round(s.min*tgL/Math.max(1,tg)));
-      let r=EXT[s.g]?(await extUnit({g:s.g, min:Math.round(s.min), bpm:s.bpm}, sd, tg)):(await loungeUnit({g:s.g, min:mnL, bpm:s.bpm}, sd, tgL)); if(!r) return null;
+      let r=EXT[s.g]?(await extUnit({g:s.g, min:Math.round(s.min), bpm:s.bpm}, sd, tg)):(await loungeUnit({g:s.g, min:mnL, bpm:s.bpm, seg:k}, sd, tgL)); if(!r) return null;
       if(VS.length){ const order=(VS.length>=2)?[VS[0], r].concat(VS.slice(1)):[r, VS[0]]; let cu=concatMidi(order.map(function(p){ return p.u8; })); const st=concatMidi.starts.slice(); try{ if(window.__seamGlue) cu=window.__seamGlue(cu, {bnd:st}); }catch(e){} const Mi=tempoMapOf(cu);
         const ln=concatMidi.lens.slice(); const vl=[]; order.forEach(function(p,q){ if(p.vox) vl.push({id:p.e.id, title:p.e.title, v:p.e.v, lang:p.e.lang, g:p.e.g, at:secOfTick(Mi, st[q]), sec:p.sec, notes:p.vox.notes, tk:st[q], tl:ln[q]||0}); }); anyVox=true;
         const note='\n■ 노래곡 '+vl.length+'곡 (Vocal Guide 트랙에 노래 선율과 가사, 노래 구간에서는 선율 악기가 쉼)\n'+vl.map(function(x){ return '   '+x.title+' ('+(x.v==='m'?'남성':'여성')+', '+(x.lang==='ko'?'한국어':'영어')+') 이 구간 '+msS(x.at)+'부터 '+msS(x.sec)+' 동안'; }).join('\n');
